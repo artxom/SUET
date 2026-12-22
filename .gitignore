@@ -1,0 +1,39 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+build/
+out/
+release/
+coverage/
+*.tgz
+*.tar.gz
+*.tsbuildinfo
+
+# Secrets & local private credentials (never commit)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+.secrets/
+
+# Runtime state, encrypted vault, local databases & logs
+data/runtime/
+data/vault/
+*.db
+*.sqlite*
+*.log
+logs/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json

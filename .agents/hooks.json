@@ -1,0 +1,17 @@
+{
+  "git-and-secret-safety-guard": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/git_safety_guard.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

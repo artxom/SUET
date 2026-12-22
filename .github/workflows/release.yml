@@ -1,0 +1,112 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build, Smoke-Test & Publish Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Verify version parity across tag, package.json, and server/core/version.ts
+        shell: bash
+        run: |
+          set -euo pipefail
+          CODE_VER="$(node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const versionSrc = fs.readFileSync("server/core/version.ts", "utf8");
+            const match = versionSrc.match(/APP_VERSION\s*=\s*["\x27]([^"\x27]+)["\x27]/);
+            if (!match) {
+              console.error("APP_VERSION not found in server/core/version.ts");
+              process.exit(1);
+            }
+            const appVer = match[1];
+            if (pkg.version !== appVer) {
+              console.error(`Version mismatch: package.json=${pkg.version} vs server/core/version.ts=${appVer}`);
+              process.exit(1);
+            }
+            process.stdout.write(pkg.version);
+          ')"
+          echo "CODE_VER=${CODE_VER}" >> "$GITHUB_ENV"
+          echo "Verified code version: v${CODE_VER}"
+          if [[ "${GITHUB_REF_NAME}" == v* && "${GITHUB_REF_NAME}" != "v${CODE_VER}" ]]; then
+            echo "::error::Git tag (${GITHUB_REF_NAME}) does not match code version (v${CODE_VER})"
+            exit 1
+          fi
+
+      - name: Install dependencies, typecheck, build, and package
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm run package
+
+      - name: Smoke-test packaged runtime tarball
+        shell: bash
+        run: |
+          set -euo pipefail
+          TARBALL="release/campus-counselor-agent-h5-v${CODE_VER}.tar.gz"
+          test -f "${TARBALL}"
+          SMOKE_PKG="${RUNNER_TEMP}/smoke-pkg"
+          SMOKE_RUNTIME="${RUNNER_TEMP}/smoke-runtime"
+          SMOKE_VAULT="${RUNNER_TEMP}/smoke-vault"
+          rm -rf "${SMOKE_PKG}" "${SMOKE_RUNTIME}" "${SMOKE_VAULT}"
+          mkdir -p "${SMOKE_PKG}" "${SMOKE_RUNTIME}" "${SMOKE_VAULT}"
+          tar -xzf "${TARBALL}" -C "${SMOKE_PKG}"
+          cd "${SMOKE_PKG}"
+          npm ci --omit=dev
+          SMOKE_OUT="$(CAMPUS_RUNTIME_DIR="${SMOKE_RUNTIME}" CAMPUS_VAULT_DIR="${SMOKE_VAULT}" node dist/server/server/index.js --smoke-test)"
+          echo "${SMOKE_OUT}"
+          echo "${SMOKE_OUT}" | grep -q "\[SMOKE\] OK"
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const ver = process.env.CODE_VER;
+            let notes = `Release v${ver}`;
+            if (fs.existsSync("CHANGELOG.md")) {
+              const lines = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/);
+              const headingPrefix = `## [${ver}]`;
+              const start = lines.findIndex((line) => line.startsWith(headingPrefix));
+              if (start !== -1) {
+                let end = lines.length;
+                for (let i = start + 1; i < lines.length; i += 1) {
+                  if (lines[i].startsWith("## [")) {
+                    end = i;
+                    break;
+                  }
+                }
+                const body = lines.slice(start + 1, end).join("\n").trim();
+                if (body) notes = body;
+              }
+            }
+            fs.writeFileSync("release_notes.md", notes + "\n", "utf8");
+          '
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "v${{ env.CODE_VER }}"
+          body_path: release_notes.md
+          files: |
+            release/*
+          fail_on_unmatched_files: true

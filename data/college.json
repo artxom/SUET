@@ -1,0 +1,19 @@
+{
+  "universityName": "示范大学（待替换为贵校名称）",
+  "collegeName": "示范学院",
+  "assistantName": "新生事务智能助手",
+  "assistantTagline": "基于学院现行规章制度 · 严格溯源 · 隐私隔离",
+  "isDemoPlaceholder": true,
+  "cohorts": ["2026级新生", "2025级本科生", "2024级及以上"],
+  "defaultCohort": "2026级新生",
+  "counselorContact": {
+    "office": "学院楼 208 学生工作办公室",
+    "phone": "021-8888-6601（工作日接听）",
+    "workingHours": "周一至周五 08:30-11:30 / 13:30-17:00",
+    "emergencyHotline": "校园24小时应急值班电话：021-8888-0110",
+    "counselingCenterHotline": "校心理健康教育中心 24小时热线：021-8888-5250"
+  },
+  "noticeBoardName": "学院本科生教务与学工通知栏",
+  "noticeBoardUrl": "#official-notice-placeholder",
+  "disclaimerText": "回答严格基于学院现行入库制度生成，仅供参考；涉及学籍、奖助、处分等重大事项，请以学校/学院最新正式红头文件为准。"
+}

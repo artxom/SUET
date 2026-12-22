@@ -1,0 +1,78 @@
+---
+description: "SUET 学院新生事务智能助手项目架构记忆、模块边界、安全/测试红线、核心命令与版本基线快照。"
+---
+
+# SUET 项目记忆与工程规范 (AGENTS.md)
+
+> 本文件作为本仓库的活记忆，与全局 `GEMINI.md` 叠加生效；仅记录本项目特有的架构边界、安全红线、命令与基线快照，单文件严控在 `18 KB` 以内。
+
+## 1. 项目定位与核心原则
+
+- **项目名称与形态**：`campus-counselor-agent-h5`（学院新生事务智能助手，PC 工作台 / 手机浏览器 / 微信 H5 自适应 Web 应用；TypeScript + React 19 + Vite 6 + Tailwind CSS 4 + Express 5 + Node.js ESM）。
+- **发布产物**：干净的 Node.js 运行时压缩包 `release/campus-counselor-agent-h5-v<ver>.tar.gz` 与校验文件 `release/SHA256SUMS.txt`（不含 Dockerfile）。
+- **四大核心工程防线**：
+  1. **防幻觉与强制溯源**：人工核准 QA 库优先匹配，未命中时执行严格现行条款检索；置信度低于 `0.34` 拒绝作答并转接学工办联系方式；回答附带可点击核验的条款原文与合规免责声明。
+  2. **文档清洗与防过期治理**：制度文档强绑定适用年级、生效学年、归属部门与生效状态四维元数据；检索阶段硬过滤已归档及跨年级政策并回传被屏蔽旧规清单；内置红头文件清洗与条款切片流程，发布新版可关联归档旧版。
+  3. **前置与输出双层内容安全围栏**：在调用检索/模型前对 Unicode 规范化与去空白文本进行 6 类规则拦截（心理危机转接 24 小时热线最高优先级、提示词注入、涉政违规、诱导评价校领导、非校园闲聊、PII 泄露）；Live LLM 返回前再次经过 `evaluateOutputGuardrails` 复检，全部拦截事件脱敏落入安全审计日志。
+  4. **敏感隐私硬隔离表单**：对话中检出身份证号、银行卡号或敏感语境手机号时立即脱敏拦截，禁止送入模型，引导至独立原生 `<dialog>` 结构化表单；提交走服务端独立接口并使用 `AES-256-GCM`（`scrypt` 派生密钥 + 随机盐 + 随机 IV + AAD 绑定）加密落盘，原始明文不经过模型上下文，后台默认仅展示脱敏台账。
+- **界面交互约定**：
+  - 默认打开为无提示文案的简洁界面；顶栏提供独立的「演示模式」开关，开启后才展示四项防线场景触发卡片、年级对比及示例数据填充入口。
+  - MVP 演示阶段辅导员后台不设登录鉴权门禁；面向公网正式部署前需在网关或应用层补齐统一身份认证。
+
+## 2. 分层架构与目录边界
+
+| 目录 / 文件 | 职责说明 | 边界约束 |
+| :--- | :--- | :--- |
+| `server/core/` | 共享底座：`version.ts`、`config.ts`、`crypto.ts`、`storage.ts`、`llmClient.ts`、`security.ts` | **严禁反向导入 `server/modules/` 或 `server/app.ts`** |
+| `server/modules/` | 独立业务模块：`guardrails/`、`ingestion/`、`rag/`、`privacyForms/` | **兄弟模块之间严禁直接互引**；跨模块协作经 `server/app.ts` 依赖注入与 `shared/types.ts` 契约完成 |
+| `server/app.ts` / `server/index.ts` | Express 应用装配（`createApp`）与 CLI 启动入口（含 `--smoke-test`） | `server/index.ts` 保持薄入口，导入模块时不产生磁盘写入副作用 |
+| `shared/types.ts` | 前后端共享 TypeScript 契约类型 | 仅向后兼容增量演进 |
+| `src/` & `index.html` | React 前端界面（学生端对话、条款溯源面板、原生 `<dialog>` 加密表单、模块化辅导员后台 `src/components/admin/`） | **严禁导入 `server/`**；遵守 `apple-hig-ux` 规范与浅/深双色语义 Token |
+| `data/` | 只读种子文件（`college.json`、`forms.json`、`policies.json`、`verifiedQAs.json`） | `data/runtime/` 与 `data/vault/` 为运行期目录，禁止提交与打包 |
+| `tests/` | Vitest 自动化测试（核心单测、API 集成测试、静态架构与安全守卫测试） | 发布构建与打包时严格排除 |
+| `tools/` | 内部打包与运维脚本（`tools/package-release.mjs`） | 发布构建与打包时严格排除 |
+| `.github/workflows/release.yml` | `v*` 标签驱动的 CI 校验、打包、成品冒烟与 GitHub Release 流水线 | 强制校验 Tag、`package.json` 与 `server/core/version.ts` 一致 |
+
+## 3. 三层数据物理分离与安全红线
+
+1. **三层存储边界**：
+   - **Layer 1（无状态程序包）**：`dist/`、`data/{college,forms,policies,verifiedQAs}.json`、`package*.json`、`.env.example`、`README.md`、`CHANGELOG.md`，运行期只读。
+   - **Layer 2（本机私有保险箱）**：默认 `data/vault/`（`CAMPUS_VAULT_DIR`），保存加密表单归档 `submissions.json` 与本地密钥 `.vault.key`（权限 `0o600`），严禁入库、严禁导出、严禁打包。
+   - **Layer 3（运行期业务数据）**：默认 `data/runtime/`（`CAMPUS_RUNTIME_DIR`），保存 `college.json`、`policies.json`、`verifiedQAs.json`、`audit-logs.json`；所有 JSON 落盘使用同目录临时文件 + 原子 `renameSync`（含 `EPERM`/`EBUSY` 重试）及 UTF-8 编码。
+2. **数据协议版本锁定**：
+   - `APP_VERSION = "1.0.0"` 与 `DATA_SCHEMA_VERSION = "1.0.0"` 在 `server/core/version.ts` 中独立维护。
+   - 常规功能或修复发版**严禁改动 `DATA_SCHEMA_VERSION`**；仅在存储结构发生不兼容变更时单独升级并提供幂等迁移。
+3. **密钥、网络与前端安全底线**：
+   - `NODE_ENV=production` 下（非 `--smoke-test`），若 `PRIVACY_ENCRYPTION_SECRET` 缺失、短于 32 字符或仍为示例占位值，服务启动立即失败退出。
+   - 服务默认监听 `127.0.0.1`，关闭 `x-powered-by`，输出安全响应头并对 `/api/*` 设置 `Cache-Control: no-store`；外部表单 Webhook 强制校验 `https://` 与 8 秒超时。
+   - 前端 `src/` 与 `index.html` 严禁出现 `dangerouslySetInnerHTML`、`innerHTML`、`outerHTML`、`insertAdjacentHTML`、`document.write`、`window.alert/confirm/prompt`、`eval(`、`new Function`。
+   - `.gitignore` 必须持续覆盖 `.env`、`.env.*`（保留 `!.env.example`）、`*.key`、`*.pem`、`data/runtime/`、`data/vault/`、`*.log`。
+
+## 4. 核心命令与验证门禁
+
+- **本地开发（API `:3001` + Vite `:5173`）**：`npm run dev`
+- **类型检查**：`npm run typecheck`
+- **全量自动化测试（合并前 100% 必过）**：`npm test`（监听模式：`npm run test:watch`）
+- **源码冒烟自检（< 3 秒，隔离临时目录）**：`npm run smoke`
+- **前后端生产构建**：`npm run build`（产物冒烟：`npm run smoke:dist`）
+- **生产单进程启动**：`npm start`
+- **生成干净发布包与 SHA-256 校验和**：`npm run package`
+
+## 5. 版本声明同步清单（配合 `release-and-ship` Skill）
+
+每次升版 `vX.Y.Z` 时，必须同步检查并更新以下 5 处：
+1. `package.json`（`"version"` 字段）
+2. `server/core/version.ts`（`APP_VERSION` 常量，保持 `DATA_SCHEMA_VERSION` 不变）
+3. `CHANGELOG.md`（将 `[Unreleased]` 晋升为 `## [X.Y.Z] - YYYY-MM-DD`）
+4. `README.md`（版本演进表与自动化测试项数）
+5. 本文件第 6 节基线快照（确认单文件体积 `< 18 KB`）
+
+## 6. 当前代码基线快照
+
+- **当前主干最新正式版本**：`v1.0.0`（`APP_VERSION = 1.0.0` / `DATA_SCHEMA_VERSION = 1.0.0`）
+- **核心模块清单**：
+  - 服务端底座：`server/core/{version,config,crypto,storage,llmClient,security}.ts`
+  - 服务端业务：`server/modules/{guardrails,ingestion,rag,privacyForms}/index.ts`、`server/app.ts`、`server/index.ts`
+  - 前端视图：`src/App.tsx`、`StudentChatView`、`CitationPanel`、`RichText`、`SecureFormModal`、`AdminWorkbench` + `src/components/admin/*`
+  - 工程与交付：`vitest.config.ts`、`tools/package-release.mjs`、`.github/workflows/release.yml`
+- **自动化测试套件 (`tests/`，共 60 项全绿)**：`tests/guardrails.test.ts`（18）、`tests/privacy-forms.test.ts`（11）、`tests/architecture-guardrails.test.ts`（10）、`tests/rag-engine.test.ts`（8）、`tests/storage-and-api.test.ts`（8）、`tests/doc-ingestion.test.ts`（5）。

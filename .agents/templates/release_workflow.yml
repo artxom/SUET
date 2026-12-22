@@ -1,0 +1,102 @@
+# Tag-driven Build, Packaged Smoke-Test & GitHub Release Pipeline
+# Place at: .github/workflows/release.yml
+# Strategy: Full unit tests run locally before merging to main;
+#           CI triggers on annotated `v*` tags to verify version parity,
+#           package clean deliverables, smoke-test the built artifact,
+#           and publish a GitHub Release automatically.
+
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  build-and-release:
+    name: Build, Smoke-Test & Publish Release
+    # Switch to windows-latest / macos-latest / ubuntu-latest or a matrix as needed
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      # Replace runtime setup with setup-node / dtolnay/rust-toolchain / setup-go as needed
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Verify Git tag matches source code version
+        shell: bash
+        run: |
+          set -euo pipefail
+          CODE_VER="$(python3 -c 'import pathlib, re; txt=pathlib.Path("app.py").read_text(encoding="utf-8"); print(re.search(r"APP_VERSION\s*=\s*\"([^\"]+)\"", txt).group(1))')"
+          echo "CODE_VER=${CODE_VER}" >> "$GITHUB_ENV"
+          if [[ "${GITHUB_REF_NAME}" == v* && "${GITHUB_REF_NAME}" != "v${CODE_VER}" ]]; then
+            echo "::error::Git tag (${GITHUB_REF_NAME}) does not match code version (v${CODE_VER})"
+            exit 1
+          fi
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Build clean release artifact
+        run: |
+          # Replace with your project's build/packaging script (exclude tests/ & dev tools)
+          echo "Building release v${CODE_VER}..."
+          mkdir -p dist
+
+      - name: Run fast smoke test against packaged artifact
+        run: |
+          # Replace with executing the BUILT artifact (not just raw source) in an isolated temp home
+          # Example: MYAPP_HOME="$RUNNER_TEMP/smoke_home" ./dist/myapp --smoke-test
+          python3 app.py --smoke-test
+
+      - name: Generate SHA-256 checksums
+        working-directory: dist
+        run: |
+          if ls -A . >/dev/null 2>&1; then
+            sha256sum * > SHA256SUMS.txt || true
+          fi
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          python3 - <<'PY' > release_notes.md
+          import os, pathlib, re
+          ver = os.environ["CODE_VER"]
+          path = pathlib.Path("CHANGELOG.md")
+          if path.exists():
+              text = path.read_text(encoding="utf-8")
+              m = re.search(
+                  rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)",
+                  text,
+                  flags=re.M | re.S,
+              )
+              if m:
+                  print(m.group(1).strip())
+                  raise SystemExit(0)
+          print(f"Release v{ver}")
+          PY
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "v${{ env.CODE_VER }}"
+          body_path: release_notes.md
+          files: |
+            dist/*
+          fail_on_unmatched_files: false

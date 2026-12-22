@@ -1,0 +1,242 @@
+[
+  {
+    "id": "leave_request",
+    "title": "本科生请假预登记与申请单生成",
+    "subtitle": "填写后自动生成标准纸质/电子请假单，并按天数提示对应审批人",
+    "category": "考勤请假",
+    "privacyNotice": "本表单直连服务端 AES-256 加密存储，学号、手机号与病情说明绝不进入大模型对话上下文。",
+    "requiredMaterials": [
+      "请假单（提交后自动生成可打印回执）",
+      "病假1-2天：校医院门诊病历或挂号凭证",
+      "病假≥3天：校医院或二甲及以上医院正式诊断证明书"
+    ],
+    "triggerKeywords": ["请假", "病假", "事假", "销假", "请几天假"],
+    "targetPlatformHint": "已预留标准 Webhook 接口，后续可对接学院飞书多维表格 / 钉钉审批 / 校内学工请假系统",
+    "fields": [
+      {
+        "key": "studentName",
+        "label": "学生姓名",
+        "type": "text",
+        "required": true,
+        "placeholder": "请输入真实姓名",
+        "isSensitive": false,
+        "maskType": "none"
+      },
+      {
+        "key": "studentId",
+        "label": "学号",
+        "type": "text",
+        "required": true,
+        "placeholder": "如 2026010123",
+        "isSensitive": true,
+        "maskType": "studentId"
+      },
+      {
+        "key": "phone",
+        "label": "本人手机号",
+        "type": "tel",
+        "required": true,
+        "placeholder": "11位手机号码",
+        "isSensitive": true,
+        "maskType": "phone"
+      },
+      {
+        "key": "leaveType",
+        "label": "请假类型",
+        "type": "radio",
+        "required": true,
+        "options": ["病假", "事假", "公假"],
+        "isSensitive": false,
+        "maskType": "none"
+      },
+      {
+        "key": "startDate",
+        "label": "开始日期",
+        "type": "date",
+        "required": true,
+        "isSensitive": false,
+        "maskType": "none"
+      },
+      {
+        "key": "endDate",
+        "label": "结束日期",
+        "type": "date",
+        "required": true,
+        "isSensitive": false,
+        "maskType": "none"
+      },
+      {
+        "key": "emergencyPhone",
+        "label": "家长/紧急联系人电话",
+        "type": "tel",
+        "required": true,
+        "placeholder": "用于离校或重病情况紧急核实",
+        "isSensitive": true,
+        "maskType": "phone"
+      },
+      {
+        "key": "reason",
+        "label": "具体事由 / 病情说明",
+        "type": "textarea",
+        "required": true,
+        "placeholder": "请简述请假原因（若为病假请说明就诊医院及休假天数建议）",
+        "isSensitive": true,
+        "maskType": "sensitiveText"
+      }
+    ]
+  },
+  {
+    "id": "financial_aid_precheck",
+    "title": "家庭经济困难认定预登记（隐私加密通道）",
+    "subtitle": "用于辅导员一对一私密核对材料，严格保护学生尊严与个人隐私",
+    "category": "资助帮扶",
+    "privacyNotice": "高敏感隐私表单：身份证号与家庭情况仅通过加密通道提交，后台默认脱敏展示，严禁经过任何第三方公有大模型。",
+    "requiredMaterials": [
+      "《家庭经济困难学生认定申请表》（可由辅导员核对后打印签字）",
+      "相关佐证材料复印件（低保证/残疾证/突发大病医疗票据等，如有）"
+    ],
+    "triggerKeywords": ["贫困生", "助学金", "困难认定", "困难补助", "家庭经济困难"],
+    "targetPlatformHint": "已预留加密接口位，后续仅允许对接校内资助系统或学院内网加密表格",
+    "fields": [
+      {
+        "key": "studentName",
+        "label": "学生姓名",
+        "type": "text",
+        "required": true,
+        "placeholder": "请输入真实姓名",
+        "isSensitive": false,
+        "maskType": "none"
+      },
+      {
+        "key": "studentId",
+        "label": "学号",
+        "type": "text",
+        "required": true,
+        "placeholder": "如 2026010123",
+        "isSensitive": true,
+        "maskType": "studentId"
+      },
+      {
+        "key": "idCard",
+        "label": "身份证号",
+        "type": "text",
+        "required": true,
+        "placeholder": "18位居民身份证号（自动脱敏存储）",
+        "isSensitive": true,
+        "maskType": "idCard",
+        "helperText": "仅用于资助身份核验，后台列表默认隐藏中间10位"
+      },
+      {
+        "key": "phone",
+        "label": "联系电话",
+        "type": "tel",
+        "required": true,
+        "placeholder": "11位手机号码",
+        "isSensitive": true,
+        "maskType": "phone"
+      },
+      {
+        "key": "difficultyCategory",
+        "label": "主要困难情形",
+        "type": "select",
+        "required": true,
+        "options": [
+          "城乡低保 / 特困供养 / 孤儿",
+          "脱贫不稳定户 / 边缘易致贫户",
+          "家庭成员重大疾病或突发意外变故",
+          "多子女就学且家庭收入偏低",
+          "其他需要说明的经济困难情形"
+        ],
+        "isSensitive": true,
+        "maskType": "none"
+      },
+      {
+        "key": "familyDetail",
+        "label": "家庭经济情况简述",
+        "type": "textarea",
+        "required": true,
+        "placeholder": "简述家庭人口、主要经济来源及困难原因（仅辅导员可见）",
+        "isSensitive": true,
+        "maskType": "sensitiveText"
+      }
+    ]
+  },
+  {
+    "id": "major_transfer_intent",
+    "title": "本科生转专业意向预评估登记",
+    "subtitle": "提前核查 GPA 排名与资格条件，避免错过大一下学期第3周报名窗口",
+    "category": "学籍教务",
+    "privacyNotice": "学号与联系方式通过独立加密表单提交，不进入 AI 对话历史。",
+    "requiredMaterials": [
+      "教务系统导出的一年级第一学期官方成绩单及专业排名证明",
+      "《本科生转专业申请表》（开放期于教务处下载）"
+    ],
+    "triggerKeywords": ["转专业", "换专业"],
+    "targetPlatformHint": "已预留标准接口位，后续可同步至学院教务预审台账",
+    "fields": [
+      {
+        "key": "studentName",
+        "label": "学生姓名",
+        "type": "text",
+        "required": true,
+        "placeholder": "请输入真实姓名",
+        "isSensitive": false,
+        "maskType": "none"
+      },
+      {
+        "key": "studentId",
+        "label": "学号",
+        "type": "text",
+        "required": true,
+        "placeholder": "如 2026010123",
+        "isSensitive": true,
+        "maskType": "studentId"
+      },
+      {
+        "key": "phone",
+        "label": "联系电话",
+        "type": "tel",
+        "required": true,
+        "placeholder": "11位手机号码",
+        "isSensitive": true,
+        "maskType": "phone"
+      },
+      {
+        "key": "currentMajor",
+        "label": "现就读专业",
+        "type": "text",
+        "required": true,
+        "placeholder": "例如：信息管理与信息系统",
+        "isSensitive": false,
+        "maskType": "none"
+      },
+      {
+        "key": "targetMajor",
+        "label": "拟转入专业（限1个）",
+        "type": "text",
+        "required": true,
+        "placeholder": "例如：计算机科学与技术",
+        "isSensitive": false,
+        "maskType": "none"
+      },
+      {
+        "key": "gpaRankBand",
+        "label": "预估专业 GPA 排名",
+        "type": "radio",
+        "required": true,
+        "options": ["前10%", "前10%-30%（符合门槛）", "30%以后（暂不满足）", "暂未出成绩"],
+        "isSensitive": false,
+        "maskType": "none"
+      },
+      {
+        "key": "hasFailedCourse",
+        "label": "是否有挂科或违纪记录",
+        "type": "radio",
+        "required": true,
+        "options": ["无挂科、无违纪", "存在挂科或违纪记录"],
+        "isSensitive": false,
+        "maskType": "none"
+      }
+    ]
+  }
+]
