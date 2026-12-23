@@ -12,6 +12,7 @@ import {
   Loader2,
   MapPin,
   Play,
+  Plus,
   Sparkles,
   Trash2,
   Upload,
@@ -109,6 +110,8 @@ const SOURCE_LABELS: Record<'seed' | 'uploaded' | 'external', string> = {
   external: '外部视频',
 };
 
+type DetailSubTab = 'steps' | 'map' | 'materials' | 'storyboard';
+
 export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
   college,
   guides,
@@ -117,9 +120,11 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
   onToast,
 }) => {
   const [filter, setFilter] = useState<'all' | 'with_video' | 'no_video'>('all');
+  const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<DetailSubTab>('steps');
   const [failedPosters, setFailedPosters] = useState<Record<string, boolean>>({});
-  const [cardDragId, setCardDragId] = useState<string | null>(null);
-  const [cardUploadingId, setCardUploadingId] = useState<string | null>(null);
+  const [dragTargetId, setDragTargetId] = useState<string | null>(null);
+  const [uploadingGuideId, setUploadingGuideId] = useState<string | null>(null);
 
   // Dialog states
   const [previewGuide, setPreviewGuide] = useState<CampusProcessGuide | null>(null);
@@ -187,7 +192,28 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
     return guides;
   }, [guides, filter]);
 
+  const selectedGuide = useMemo(() => {
+    if (filteredGuides.length === 0) return null;
+    if (selectedGuideId) {
+      const hit = filteredGuides.find((g) => g.id === selectedGuideId);
+      if (hit) return hit;
+    }
+    return filteredGuides[0];
+  }, [filteredGuides, selectedGuideId]);
+
   const withVideoCount = useMemo(() => guides.filter((g) => Boolean(g.video)).length, [guides]);
+
+  // Reset detail sub-tab if storyboard is not present on newly selected guide
+  useEffect(() => {
+    if (
+      detailTab === 'storyboard' &&
+      selectedGuide &&
+      (!selectedGuide.storyboard || selectedGuide.storyboard.length === 0) &&
+      !selectedGuide.externalVideoPrompt
+    ) {
+      setDetailTab('steps');
+    }
+  }, [detailTab, selectedGuide]);
 
   // Sync native <dialog> open/close states
   useEffect(() => {
@@ -222,14 +248,14 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
     else if (!aiOpen && el.open) el.close();
   }, [aiOpen]);
 
-  // Direct card drag-and-drop upload
-  const handleDirectCardUpload = async (guide: CampusProcessGuide, file: File) => {
+  // Direct drag-and-drop upload
+  const handleDirectUpload = async (guide: CampusProcessGuide, file: File) => {
     const err = validateMediaFile(file);
     if (err) {
       onToast(err, 'error');
       return;
     }
-    setCardUploadingId(guide.id);
+    setUploadingGuideId(guide.id);
     try {
       await uploadGuideMedia(file, { title: guide.title, guideId: guide.id });
       setFailedPosters((prev) => ({ ...prev, [guide.id]: false }));
@@ -238,7 +264,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
     } catch (e) {
       onToast(e instanceof Error ? e.message : '视频上传失败', 'error');
     } finally {
-      setCardUploadingId(null);
+      setUploadingGuideId(null);
     }
   };
 
@@ -333,8 +359,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
         setEditorMode('closed');
         onToast(`已更新《${targetGuide.title}》的视频`);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : '视频上传失败';
-        setEditorError(msg);
+        setEditorError(err instanceof Error ? err.message : '视频上传失败');
       } finally {
         setEditorBusy(false);
       }
@@ -372,6 +397,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
             guideId: created.guide.id,
           });
         }
+        setSelectedGuideId(created.guide.id);
         await onRefresh();
         setEditorMode('closed');
         onToast(
@@ -466,9 +492,10 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
         status: 'active',
         aiGenerated: true,
       });
+      setSelectedGuideId(res.guide.id);
       await onRefresh();
       setAiOpen(false);
-      onToast(`已发布导览《${res.guide.title}》，后续可直接点击上传本地视频`);
+      onToast(`已发布导览《${res.guide.title}》，可直接上传本地视频`);
     } catch (err) {
       setAiError(err instanceof Error ? err.message : '发布导览失败');
     } finally {
@@ -491,12 +518,26 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
     }
   };
 
+  const inputClass =
+    'w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none';
+
+  const selectedVideo = selectedGuide?.video;
+  const selectedIsGif =
+    selectedVideo?.type === 'image' || selectedVideo?.mimeType === 'image/gif';
+  const selectedPosterFailed = selectedGuide ? Boolean(failedPosters[selectedGuide.id]) : false;
+  const selectedUploading = selectedGuide ? uploadingGuideId === selectedGuide.id : false;
+  const selectedDragOver = selectedGuide ? dragTargetId === `stage-${selectedGuide.id}` : false;
+  const selectedHasStoryboard = Boolean(
+    selectedGuide &&
+      (selectedGuide.externalVideoPrompt || (selectedGuide.storyboard?.length ?? 0) > 0)
+  );
+
   return (
     <>
       <div className="space-y-4">
-        {/* Toolbar */}
+        {/* Desktop Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex rounded-xl bg-[var(--bg-subtle)] p-0.5">
+          <div className="inline-flex rounded-lg bg-[var(--bg-subtle)] p-0.5">
             {(
               [
                 ['all', `全部 ${guides.length}`],
@@ -508,7 +549,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                 key={id}
                 type="button"
                 onClick={() => setFilter(id)}
-                className={`tnum rounded-[10px] px-3 py-1.5 text-xs font-medium transition ${
+                className={`tnum rounded-[6px] px-3 py-1 text-xs font-medium transition ${
                   filter === id
                     ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -523,73 +564,73 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
             <button
               type="button"
               onClick={openCreateWithVideo}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)]"
             >
-              <Upload className="h-3.5 w-3.5" />
-              新建导览并上传视频
+              <Plus className="h-3.5 w-3.5" />
+              新建导览
             </button>
 
             <button
               type="button"
               onClick={openAiGenerator}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)]"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              AI 生成导览与分镜
+              AI 生成导览
             </button>
           </div>
         </div>
 
-        {/* Guide Cards Grid */}
+        {/* Desktop Master-Detail Split */}
         {filteredGuides.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-10 text-center text-xs text-[var(--text-muted)]">
-            <Clapperboard className="mx-auto mb-2 h-7 w-7 opacity-40" />
+          <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-12 text-center text-xs text-[var(--text-muted)]">
+            <Clapperboard className="mx-auto mb-2 h-7 w-7 opacity-35" />
             当前筛选条件下暂无办事导览
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {filteredGuides.map((guide) => {
-              const video = guide.video;
-              const isUploading = cardUploadingId === guide.id;
-              const isDragOver = cardDragId === guide.id;
-              const posterFailed = Boolean(failedPosters[guide.id]);
-              const isGif = video?.type === 'image' || video?.mimeType === 'image/gif';
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+            {/* Left Guide Master List */}
+            <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:col-span-5 xl:col-span-4">
+              {filteredGuides.map((guide) => {
+                const video = guide.video;
+                const isSelected = selectedGuide?.id === guide.id;
+                const isRowUploading = uploadingGuideId === guide.id;
+                const isRowDragOver = dragTargetId === `row-${guide.id}`;
+                const posterFailed = Boolean(failedPosters[guide.id]);
+                const isGif = video?.type === 'image' || video?.mimeType === 'image/gif';
 
-              return (
-                <article
-                  key={guide.id}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    if (cardDragId !== guide.id) setCardDragId(guide.id);
-                  }}
-                  onDragLeave={() => {
-                    if (cardDragId === guide.id) setCardDragId(null);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setCardDragId(null);
-                    const file = e.dataTransfer.files?.[0];
-                    if (file) {
-                      handleDirectCardUpload(guide, file);
-                    }
-                  }}
-                  className={`flex flex-col overflow-hidden rounded-2xl border bg-[var(--bg-surface)] shadow-[var(--shadow-card)] transition ${
-                    isDragOver
-                      ? 'border-[var(--accent)] ring-2 ring-[var(--accent-soft-strong)]'
-                      : 'border-[var(--border-subtle)]'
-                  }`}
-                >
-                  {/* Video Cover / Dropzone */}
-                  <div
-                    className={`relative aspect-video w-full overflow-hidden ${
-                      video
-                        ? 'bg-[var(--bg-code)]'
-                        : 'border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]'
+                return (
+                  <button
+                    key={guide.id}
+                    type="button"
+                    onClick={() => setSelectedGuideId(guide.id)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragTargetId !== `row-${guide.id}`) {
+                        setDragTargetId(`row-${guide.id}`);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragTargetId === `row-${guide.id}`) setDragTargetId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragTargetId(null);
+                      const file = e.dataTransfer.files?.[0];
+                      if (file) handleDirectUpload(guide, file);
+                    }}
+                    className={`relative flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors ${
+                      isRowDragOver
+                        ? 'bg-[var(--accent-soft)] ring-2 ring-inset ring-[var(--accent)]'
+                        : isSelected
+                          ? 'bg-[var(--accent-soft)]/70'
+                          : 'hover:bg-[var(--bg-subtle)]/50'
                     }`}
                   >
-                    {video ? (
-                      <>
-                        {isGif ? (
+                    {/* Compact 16:9 Thumbnail */}
+                    <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
+                      {video ? (
+                        isGif ? (
                           <img
                             src={video.url}
                             alt={guide.title}
@@ -613,51 +654,221 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                             preload="metadata"
                             className="h-full w-full object-cover"
                           />
+                        )
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
+                          <Video className="h-4 w-4 opacity-50" />
+                        </div>
+                      )}
+
+                      {isRowUploading && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-white">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Text Metadata */}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
+                        {guide.title}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11.5px] text-[var(--text-muted)]">
+                        {guide.subtitle}
+                      </div>
+                      <div className="tnum mt-1 flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                        <span className="inline-flex items-center gap-1">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              video
+                                ? 'bg-[var(--status-success-text)]'
+                                : 'bg-[var(--border-strong)]'
+                            }`}
+                          />
+                          {video ? (video.durationSec ? `${video.durationSec}s` : '已配视频') : '待配视频'}
+                        </span>
+                        <span>·</span>
+                        <span>{guide.steps.length} 步</span>
+                        <span>·</span>
+                        <span>{guide.mapNodes.length} 点</span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right Guide Studio & Preview Workspace */}
+            {selectedGuide && (
+              <section className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:col-span-7 xl:col-span-8">
+                {/* Studio Header */}
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] px-5 py-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                      <span>{selectedGuide.campus}</span>
+                      <span>·</span>
+                      <span>{selectedGuide.category}</span>
+                      <span>·</span>
+                      <span>{selectedGuide.targetCohorts.join(' / ')}</span>
+                      {selectedGuide.aiGenerated && (
+                        <>
+                          <span>·</span>
+                          <span className="text-[var(--accent)]">AI 辅助生成</span>
+                        </>
+                      )}
+                    </div>
+                    <h3 className="mt-1 text-[16px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                      {selectedGuide.title}
+                    </h3>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {selectedGuide.subtitle}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={selectedUploading}
+                      onClick={() => openUploadForGuide(selectedGuide)}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--accent-soft-strong)] disabled:opacity-50"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      {selectedVideo ? '替换视频' : '上传视频'}
+                    </button>
+
+                    {selectedHasStoryboard && (
+                      <button
+                        type="button"
+                        onClick={() => setStoryboardGuide(selectedGuide)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                      >
+                        <Film className="h-3.5 w-3.5" />
+                        分镜
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => openEditGuide(selectedGuide)}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      编辑
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(selectedGuide)}
+                      aria-label="删除导览"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-muted)] transition hover:border-[var(--status-danger-border)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Studio Body */}
+                <div className="space-y-5 p-5">
+                  {/* 16:9 Media Stage with Drag & Drop */}
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragTargetId !== `stage-${selectedGuide.id}`) {
+                        setDragTargetId(`stage-${selectedGuide.id}`);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragTargetId === `stage-${selectedGuide.id}`) setDragTargetId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragTargetId(null);
+                      const file = e.dataTransfer.files?.[0];
+                      if (file) handleDirectUpload(selectedGuide, file);
+                    }}
+                    className={`relative aspect-video w-full overflow-hidden rounded-xl border transition ${
+                      selectedDragOver
+                        ? 'border-[var(--accent)] ring-2 ring-[var(--accent-soft-strong)]'
+                        : 'border-[var(--border-subtle)]'
+                    } ${selectedVideo ? 'bg-[var(--bg-code)]' : 'bg-[var(--bg-subtle)]/55'}`}
+                  >
+                    {selectedVideo ? (
+                      <>
+                        {selectedIsGif ? (
+                          <img
+                            src={selectedVideo.url}
+                            alt={selectedGuide.title}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : selectedVideo.posterUrl && !selectedPosterFailed ? (
+                          <img
+                            src={selectedVideo.posterUrl}
+                            alt={selectedGuide.title}
+                            onError={() =>
+                              setFailedPosters((prev) => ({
+                                ...prev,
+                                [selectedGuide.id]: true,
+                              }))
+                            }
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <video
+                            key={selectedVideo.url}
+                            src={selectedVideo.url}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className="h-full w-full object-cover"
+                          />
                         )}
 
                         <button
                           type="button"
-                          onClick={() => setPreviewGuide(guide)}
-                          aria-label={`播放 ${guide.title}`}
-                          className="group absolute inset-0 flex items-center justify-center bg-black/25 transition hover:bg-black/40"
+                          onClick={() => setPreviewGuide(selectedGuide)}
+                          aria-label={`播放 ${selectedGuide.title}`}
+                          className="group absolute inset-0 flex items-center justify-center bg-black/25 transition hover:bg-black/38"
                         >
-                          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/92 text-slate-900 shadow-lg transition group-hover:scale-105">
+                          <span className="flex h-13 w-13 items-center justify-center rounded-full bg-white/95 text-slate-900 shadow-lg transition group-hover:scale-105">
                             <Play className="ml-0.5 h-5 w-5 fill-current" />
                           </span>
                         </button>
 
-                        {/* Bottom-right duration & file size */}
-                        {(video.durationSec || video.sizeBytes) && (
-                          <span className="tnum absolute right-2.5 bottom-2.5 rounded-md bg-black/65 px-2 py-0.5 text-[10.5px] font-medium text-white backdrop-blur-sm">
-                            {[
-                              video.durationSec ? `${video.durationSec}s` : '',
-                              formatBytes(video.sizeBytes),
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
+                        <div className="tnum absolute right-3 bottom-3 left-3 flex items-center justify-between gap-2">
+                          <span className="rounded-md bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+                            {SOURCE_LABELS[selectedVideo.source]} · {selectedVideo.filename}
                           </span>
-                        )}
+                          {(selectedVideo.durationSec || selectedVideo.sizeBytes) && (
+                            <span className="rounded-md bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+                              {[
+                                selectedVideo.durationSec ? `${selectedVideo.durationSec}s` : '',
+                                formatBytes(selectedVideo.sizeBytes),
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          )}
+                        </div>
                       </>
                     ) : (
                       <button
                         type="button"
-                        onClick={() => openUploadForGuide(guide)}
-                        className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--bg-subtle)] p-4 text-center transition hover:bg-[var(--bg-hover)]"
+                        onClick={() => openUploadForGuide(selectedGuide)}
+                        className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center transition hover:bg-[var(--bg-subtle)]"
                       >
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent)] shadow-[var(--shadow-card)]">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent)]">
                           <Upload className="h-4.5 w-4.5" />
                         </div>
-                        <div className="text-xs font-semibold text-[var(--text-primary)]">
+                        <div className="text-[13px] font-semibold text-[var(--text-primary)]">
                           暂未挂载演示视频
                         </div>
-                        <div className="text-[11px] font-medium text-[var(--text-secondary)]">
-                          拖拽文件至此或点击上传 MP4 / WebM / MOV / GIF（≤ 60 MB）
+                        <div className="text-xs text-[var(--text-muted)]">
+                          拖拽 MP4 / WebM / MOV / GIF 至此，或点击选择本地文件（≤ 60 MB）
                         </div>
                       </button>
                     )}
 
-                    {/* Uploading Overlay */}
-                    {isUploading && (
+                    {selectedUploading && (
                       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/65 text-xs font-semibold text-white backdrop-blur-sm">
                         <Loader2 className="h-6 w-6 animate-spin" />
                         <span>正在上传并绑定视频...</span>
@@ -665,119 +876,193 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                     )}
                   </div>
 
-                  {/* Card Content */}
-                  <div className="flex flex-1 flex-col justify-between p-4">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {video && (
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10.5px] font-semibold ${
-                              video.source === 'uploaded'
-                                ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
-                                : 'border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-text)]'
-                            }`}
-                          >
-                            <Video className="h-3 w-3" />
-                            {SOURCE_LABELS[video.source]}
-                          </span>
-                        )}
-                        <span className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)]">
-                          {guide.category}
-                        </span>
-                        {guide.docTitle && (
-                          <span className="truncate rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--accent)]">
-                            《{guide.docTitle}》
-                          </span>
-                        )}
-                        <span className="rounded-md border border-[var(--border-subtle)] px-2 py-0.5 text-[10.5px] text-[var(--text-muted)]">
-                          {guide.targetCohorts.join(' / ')}
-                        </span>
-                        {guide.aiGenerated && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--status-privacy-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--status-privacy-text)]">
-                            <Sparkles className="h-2.5 w-2.5" />
-                            AI 生成
-                          </span>
-                        )}
-                      </div>
+                  {/* Key Info Summary Grid */}
+                  <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--border-subtle)] text-xs sm:grid-cols-2">
+                    <div className="bg-[var(--bg-surface)] px-4 py-2.5">
+                      <dt className="text-[11px] text-[var(--text-muted)]">办理时间</dt>
+                      <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
+                        {selectedGuide.serviceHours || '—'}
+                      </dd>
+                    </div>
+                    <div className="bg-[var(--bg-surface)] px-4 py-2.5">
+                      <dt className="text-[11px] text-[var(--text-muted)]">联系窗口</dt>
+                      <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
+                        {selectedGuide.contactInfo || '—'}
+                      </dd>
+                    </div>
+                    <div className="bg-[var(--bg-surface)] px-4 py-2.5">
+                      <dt className="text-[11px] text-[var(--text-muted)]">关联制度</dt>
+                      <dd className="mt-0.5 truncate font-medium text-[var(--text-primary)]">
+                        {selectedGuide.docTitle ? `《${selectedGuide.docTitle}》` : '—'}
+                      </dd>
+                    </div>
+                    <div className="bg-[var(--bg-surface)] px-4 py-2.5">
+                      <dt className="text-[11px] text-[var(--text-muted)]">触发关键词</dt>
+                      <dd className="mt-0.5 truncate text-[var(--text-secondary)]">
+                        {selectedGuide.triggerKeywords.join('、') || '—'}
+                      </dd>
+                    </div>
+                  </dl>
 
-                      <div>
-                        <h4 className="text-sm font-semibold text-[var(--text-primary)]">
-                          {guide.title}
-                        </h4>
-                        <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-                          {guide.subtitle}
-                        </p>
-                      </div>
-
-                      {/* Structured Asset Counts */}
-                      <div className="tnum flex flex-wrap items-center gap-3 pt-0.5 text-[11px] text-[var(--text-muted)]">
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3 w-3 text-[var(--accent)]" />
-                          地图 {guide.mapNodes.length} 点
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <ListChecks className="h-3 w-3 text-[var(--accent)]" />
-                          流程 {guide.steps.length} 步
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <ClipboardList className="h-3 w-3 text-[var(--accent)]" />
-                          材料 {guide.materials.length} 项
-                        </span>
-                        {guide.storyboard && guide.storyboard.length > 0 && (
-                          <span className="inline-flex items-center gap-1 text-[var(--status-privacy-text)]">
-                            <Film className="h-3 w-3" />
-                            分镜 {guide.storyboard.length} 镜
-                          </span>
-                        )}
-                      </div>
+                  {/* Structured Guide Sub-Views */}
+                  <div className="space-y-3">
+                    <div className="inline-flex flex-wrap rounded-lg bg-[var(--bg-subtle)] p-0.5">
+                      {(
+                        [
+                          ['steps', `流程步骤 (${selectedGuide.steps.length})`],
+                          ['map', `地图点位 (${selectedGuide.mapNodes.length})`],
+                          ['materials', `必备材料 (${selectedGuide.materials.length})`],
+                          ...(selectedHasStoryboard
+                            ? [
+                                [
+                                  'storyboard',
+                                  `分镜脚本 (${selectedGuide.storyboard?.length ?? 0})`,
+                                ] as const,
+                              ]
+                            : []),
+                        ] as ReadonlyArray<readonly [DetailSubTab, string]>
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setDetailTab(id)}
+                          className={`tnum rounded-[6px] px-3 py-1 text-xs font-medium transition ${
+                            detailTab === id
+                              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
 
-                    {/* Footer Actions */}
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
-                      <button
-                        type="button"
-                        disabled={isUploading}
-                        onClick={() => openUploadForGuide(guide)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--accent-soft-strong)] disabled:opacity-50"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        {video ? '替换本地视频' : '上传本地视频'}
-                      </button>
-
-                      <div className="flex items-center gap-1.5">
-                        {(guide.externalVideoPrompt || (guide.storyboard?.length ?? 0) > 0) && (
-                          <button
-                            type="button"
-                            onClick={() => setStoryboardGuide(guide)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                          >
-                            <Film className="h-3 w-3" />
-                            分镜
-                          </button>
+                    {detailTab === 'steps' && (
+                      <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                        {selectedGuide.steps.length === 0 ? (
+                          <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+                            暂未配置分步指引
+                          </div>
+                        ) : (
+                          selectedGuide.steps.map((st) => (
+                            <div key={st.stepNo} className="flex gap-3 px-4 py-3 text-xs">
+                              <span className="tnum flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[11px] font-semibold text-[var(--accent)]">
+                                {st.stepNo}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-semibold text-[var(--text-primary)]">
+                                    {st.title}
+                                  </span>
+                                  {st.location && (
+                                    <span className="text-[11px] text-[var(--text-muted)]">
+                                      {st.location}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-1 leading-relaxed text-[var(--text-secondary)]">
+                                  {st.description}
+                                </p>
+                              </div>
+                            </div>
+                          ))
                         )}
-                        <button
-                          type="button"
-                          onClick={() => openEditGuide(guide)}
-                          aria-label="编辑导览"
-                          className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                        >
-                          <Edit3 className="h-3 w-3" />
-                          编辑
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(guide)}
-                          aria-label="删除导览"
-                          className="flex h-7 w-7 items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--text-muted)] transition hover:border-[var(--status-danger-border)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
                       </div>
-                    </div>
+                    )}
+
+                    {detailTab === 'map' && (
+                      <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                        {selectedGuide.mapNodes.length === 0 ? (
+                          <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+                            暂未配置校园地图点位
+                          </div>
+                        ) : (
+                          selectedGuide.mapNodes.map((node) => (
+                            <div
+                              key={node.id}
+                              className="flex items-start justify-between gap-3 px-4 py-3 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                                  <span>{node.name}</span>
+                                </div>
+                                <p className="mt-0.5 text-[var(--text-secondary)]">
+                                  {node.actionSummary}
+                                </p>
+                              </div>
+                              <div className="shrink-0 text-right text-[11px] text-[var(--text-muted)]">
+                                <div>{node.campus}</div>
+                                {node.hours && <div className="tnum mt-0.5">{node.hours}</div>}
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+
+                    {detailTab === 'materials' && (
+                      <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                        {selectedGuide.materials.length === 0 ? (
+                          <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+                            暂未配置必备材料清单
+                          </div>
+                        ) : (
+                          selectedGuide.materials.map((mat) => (
+                            <div
+                              key={mat.id}
+                              className="flex items-start justify-between gap-3 px-4 py-3 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                                  <span>{mat.name}</span>
+                                  {mat.required && (
+                                    <span className="text-[10.5px] font-medium text-[var(--status-danger-text)]">
+                                      必备
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-0.5 text-[var(--text-secondary)]">
+                                  {mat.sourceHint}
+                                </p>
+                              </div>
+                              {mat.note && (
+                                <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
+                                  {mat.note}
+                                </span>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+
+                    {detailTab === 'storyboard' && selectedHasStoryboard && (
+                      <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                        {(selectedGuide.storyboard ?? []).map((sc) => (
+                          <div key={sc.sceneNo} className="space-y-1 px-4 py-3 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[var(--text-primary)]">
+                                镜头 {sc.sceneNo} · {sc.title}
+                              </span>
+                              <span className="tnum text-[11px] text-[var(--text-muted)]">
+                                {sc.durationSec}s
+                              </span>
+                            </div>
+                            {sc.narration && (
+                              <p className="text-[var(--text-secondary)]">{sc.narration}</p>
+                            )}
+                            <p className="text-[11px] text-[var(--accent)]">
+                              字幕：{sc.overlayText}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </article>
-              );
-            })}
+                </div>
+              </section>
+            )}
           </div>
         )}
       </div>
@@ -798,7 +1083,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
           }}
         >
           <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-elevated)] md:rounded-2xl">
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-6 py-3.5">
               <div className="min-w-0">
                 <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">
                   {previewGuide.video.title || previewGuide.title}
@@ -815,13 +1100,13 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                 type="button"
                 onClick={() => setPreviewGuide(null)}
                 aria-label="关闭视频预览"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="subtle-scroll flex-1 overflow-y-auto p-4">
+            <div className="subtle-scroll flex-1 overflow-y-auto p-5">
               {previewGuide.video.type === 'image' ||
               previewGuide.video.mimeType === 'image/gif' ? (
                 <img
@@ -848,7 +1133,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
               )}
             </div>
 
-            <div className="pb-safe flex items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3">
+            <div className="pb-safe flex items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3">
               <button
                 type="button"
                 onClick={() => {
@@ -856,7 +1141,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                   setPreviewGuide(null);
                   openUploadForGuide(target);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               >
                 <Upload className="h-3.5 w-3.5" />
                 替换本地视频
@@ -864,7 +1149,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
               <button
                 type="button"
                 onClick={() => setPreviewGuide(null)}
-                className="rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)]"
+                className="h-8 rounded-lg bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)]"
               >
                 关闭
               </button>
@@ -873,7 +1158,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
         </dialog>
       )}
 
-      {/* 2. Existing Guide Storyboard & Prompt Inspector Dialog */}
+      {/* 2. Storyboard & Prompt Inspector Dialog */}
       {storyboardGuide && (
         <dialog
           ref={storyboardDialogRef}
@@ -889,7 +1174,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
           }}
         >
           <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-elevated)] md:rounded-2xl">
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 py-4">
               <div className="min-w-0">
                 <h3 className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
                   分镜脚本与视频 Prompt
@@ -902,18 +1187,18 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                 type="button"
                 onClick={() => setStoryboardGuide(null)}
                 aria-label="关闭分镜弹窗"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-6 py-5">
               {storyboardGuide.externalVideoPrompt && (
-                <div className="rounded-2xl border border-[var(--status-privacy-border)] bg-[var(--status-privacy-bg)]/50 p-4">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/45 p-4">
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[var(--status-privacy-text)]">
-                      外部 AI 视频工具 Prompt（适配可灵 / 即梦 / Veo / Sora）
+                    <span className="text-xs font-semibold text-[var(--text-primary)]">
+                      外部视频工具 Prompt（可灵 / 即梦 / Veo / Sora）
                     </span>
                     <button
                       type="button"
@@ -927,7 +1212,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                           window.setTimeout(() => setPromptCopied(false), 2000);
                         }
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] shadow-[var(--shadow-card)] hover:bg-[var(--bg-subtle)]"
+                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                     >
                       {promptCopied ? (
                         <>
@@ -942,7 +1227,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                       )}
                     </button>
                   </div>
-                  <p className="select-all rounded-xl bg-[var(--bg-surface)] p-3 font-mono text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
+                  <p className="select-all rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 font-mono text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
                     {storyboardGuide.externalVideoPrompt}
                   </p>
                 </div>
@@ -950,17 +1235,17 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
 
               {storyboardGuide.storyboard && storyboardGuide.storyboard.length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[var(--text-primary)]">
+                  <div className="text-xs font-semibold text-[var(--text-muted)]">
                     逐镜脚本（{storyboardGuide.storyboard.length} 镜）
                   </div>
-                  <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
+                  <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
                     {storyboardGuide.storyboard.map((scene) => (
-                      <div key={scene.sceneNo} className="space-y-1.5 p-3.5 text-xs">
+                      <div key={scene.sceneNo} className="space-y-1.5 p-4 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-[var(--text-primary)]">
                             镜头 {scene.sceneNo} · {scene.title}
                           </span>
-                          <span className="tnum rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-muted)]">
+                          <span className="tnum text-[11px] text-[var(--text-muted)]">
                             {scene.durationSec}s
                           </span>
                         </div>
@@ -985,11 +1270,11 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
               )}
             </div>
 
-            <div className="pb-safe flex justify-end border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3">
+            <div className="pb-safe flex justify-end border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3">
               <button
                 type="button"
                 onClick={() => setStoryboardGuide(null)}
-                className="rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)]"
+                className="h-8 rounded-lg bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)]"
               >
                 完成
               </button>
@@ -1016,13 +1301,13 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
             onSubmit={handleSubmitEditor}
             className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-elevated)] md:rounded-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 py-4">
               <div>
                 <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
                   {editorMode === 'upload'
                     ? '上传 / 替换本地视频'
                     : editorMode === 'create'
-                      ? '新建导览并上传视频'
+                      ? '新建办事导览'
                       : '编辑导览信息'}
                 </h3>
                 {editorMode === 'upload' && targetGuide && (
@@ -1034,100 +1319,99 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                 disabled={editorBusy}
                 onClick={() => setEditorMode('closed')}
                 aria-label="关闭窗口"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-6 py-5">
               {editorError && (
                 <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--status-danger-text)]">
                   {editorError}
                 </div>
               )}
 
-              {/* Metadata fields for create & edit */}
               {(editorMode === 'create' || editorMode === 'edit') && (
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                    <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                       导览标题
                     </label>
                     <input
                       value={formTitle}
                       onChange={(e) => setFormTitle(e.target.value)}
                       placeholder="例如：杨浦校区图书馆自助打印成绩单导览"
-                      className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                      className={inputClass}
                     />
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                    <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                       简要路径说明
                     </label>
                     <input
                       value={formSubtitle}
                       onChange={(e) => setFormSubtitle(e.target.value)}
                       placeholder="例如：图书馆 8 楼自助打印 → 致远楼 908 盖章"
-                      className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                      className={inputClass}
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                      <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                         业务分类
                       </label>
                       <input
                         value={formCategory}
                         onChange={(e) => setFormCategory(e.target.value)}
-                        className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        className={inputClass}
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                      <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                         办理校区 / 地点
                       </label>
                       <input
                         value={formCampus}
                         onChange={(e) => setFormCampus(e.target.value)}
-                        className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        className={inputClass}
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                      <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                         办理时间
                       </label>
                       <input
                         value={formServiceHours}
                         onChange={(e) => setFormServiceHours(e.target.value)}
                         placeholder="每周二、周四下午"
-                        className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        className={inputClass}
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                      <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                         联系窗口
                       </label>
                       <input
                         value={formContactInfo}
                         onChange={(e) => setFormContactInfo(e.target.value)}
                         placeholder="致远楼 908 · 辅导员"
-                        className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        className={inputClass}
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                      学生提问触发关键词（逗号分隔）
+                    <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                      触发关键词（逗号分隔）
                     </label>
                     <input
                       value={formKeywords}
                       onChange={(e) => setFormKeywords(e.target.value)}
                       placeholder="成绩单，排名证明，致远楼908"
-                      className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                      className={inputClass}
                     />
                   </div>
 
@@ -1143,7 +1427,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                             key={c}
                             type="button"
                             onClick={() => toggleCohort(formCohorts, setFormCohorts, c)}
-                            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                               active
                                 ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                                 : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
@@ -1158,14 +1442,13 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                 </div>
               )}
 
-              {/* Drag-and-drop Video Picker for upload & create */}
               {(editorMode === 'upload' || editorMode === 'create') && (
                 <div className="space-y-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                    <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                       {editorMode === 'create'
-                        ? '挂载本地视频（可选，支持 MP4 / WebM / MOV / GIF）'
-                        : '选择本地视频文件（支持 MP4 / WebM / MOV / GIF，最大 60 MB）'}
+                        ? '挂载本地视频（可选，MP4 / WebM / MOV / GIF）'
+                        : '本地视频文件（MP4 / WebM / MOV / GIF，上限 60 MB）'}
                     </label>
                     <input
                       ref={modalFileInputRef}
@@ -1198,7 +1481,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                         setUploadDragActive(false);
                         handleSelectModalFile(e.dataTransfer.files?.[0]);
                       }}
-                      className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition ${
+                      className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center transition ${
                         uploadDragActive
                           ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                           : 'border-[var(--border-strong)] bg-[var(--bg-subtle)]/40 hover:bg-[var(--bg-subtle)]/70'
@@ -1216,7 +1499,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                         </>
                       ) : (
                         <>
-                          <Upload className="h-7 w-7 text-[var(--accent)]" />
+                          <Upload className="h-6 w-6 text-[var(--accent)]" />
                           <div className="mt-2 text-xs font-semibold text-[var(--text-primary)]">
                             拖拽视频到此处，或点击浏览本地文件
                           </div>
@@ -1230,14 +1513,14 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
 
                   {uploadFile && (
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                      <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                         视频显示标题
                       </label>
                       <input
                         value={uploadMediaTitle}
                         onChange={(e) => setUploadMediaTitle(e.target.value)}
                         placeholder="在学生端播放器顶部展示的标题"
-                        className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        className={inputClass}
                       />
                     </div>
                   )}
@@ -1245,23 +1528,23 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
               )}
             </div>
 
-            <div className="pb-safe flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
+            <div className="pb-safe flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3.5">
               <button
                 type="button"
                 disabled={editorBusy}
                 onClick={() => setEditorMode('closed')}
-                className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
+                className="h-8 rounded-lg border border-[var(--border-subtle)] px-3.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
               >
                 取消
               </button>
               <button
                 type="submit"
                 disabled={editorBusy}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
               >
                 {editorBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {editorBusy
-                  ? '上传处理中...'
+                  ? '处理中...'
                   : editorMode === 'upload'
                     ? '开始上传'
                     : editorMode === 'create'
@@ -1275,7 +1558,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
         </dialog>
       )}
 
-      {/* 4. 3-Step AI Structured Guide & Storyboard Prompt Dialog */}
+      {/* 4. 3-Step AI Structured Guide & Storyboard Generator Dialog */}
       {aiOpen && (
         <dialog
           ref={aiDialogRef}
@@ -1297,64 +1580,82 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
           }}
         >
           <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-elevated)] md:rounded-2xl">
-            {/* Dialog Header + Stepper */}
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
-              <div className="flex items-center gap-3">
+            {/* Header + Stepper */}
+            <div className="border-b border-[var(--border-subtle)] px-6 py-4">
+              <div className="flex items-center justify-between gap-3">
                 <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
                   AI 生成导览与分镜
                 </h3>
-                <div className="tnum hidden items-center gap-1.5 text-[11px] sm:flex">
-                  {(
-                    [
-                      [1, '选择来源'],
-                      [2, '模型生成'],
-                      [3, '审校发布'],
-                    ] as const
-                  ).map(([num, label]) => (
-                    <span
-                      key={num}
-                      className={`rounded-full px-2.5 py-0.5 font-medium ${
-                        aiStep === num
-                          ? 'bg-[var(--accent)] text-[var(--accent-text)]'
-                          : aiStep > num
-                            ? 'bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
-                            : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-                      }`}
-                    >
-                      {num}. {label}
-                    </span>
-                  ))}
-                </div>
+                <button
+                  type="button"
+                  disabled={aiPublishing}
+                  onClick={() => {
+                    aiReqTokenRef.current += 1;
+                    setAiOpen(false);
+                  }}
+                  aria-label="关闭生成器"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={aiPublishing}
-                onClick={() => {
-                  aiReqTokenRef.current += 1;
-                  setAiOpen(false);
-                }}
-                aria-label="关闭生成器"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
+
+              <ol className="mt-3 flex items-center gap-2 text-xs">
+                {(
+                  [
+                    [1, '选择来源'],
+                    [2, '模型生成'],
+                    [3, '审校发布'],
+                  ] as const
+                ).map(([num, label], idx) => {
+                  const active = aiStep === num;
+                  const done = aiStep > num;
+                  return (
+                    <React.Fragment key={num}>
+                      <li className="flex items-center gap-1.5">
+                        <span
+                          className={`tnum flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold ${
+                            done
+                              ? 'bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
+                              : active
+                                ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                                : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {done ? <Check className="h-3 w-3" /> : num}
+                        </span>
+                        <span
+                          className={
+                            active
+                              ? 'font-semibold text-[var(--text-primary)]'
+                              : 'text-[var(--text-muted)]'
+                          }
+                        >
+                          {label}
+                        </span>
+                      </li>
+                      {idx < 2 && <span className="h-px flex-1 bg-[var(--border-subtle)]" />}
+                    </React.Fragment>
+                  );
+                })}
+              </ol>
             </div>
 
             {/* Step 1: Select Source */}
             {aiStep === 1 && (
               <>
-                <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-5 py-5">
+                <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-6 py-5">
                   {aiError && (
                     <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--status-danger-text)]">
                       {aiError}
                     </div>
                   )}
 
-                  <div className="flex rounded-xl bg-[var(--bg-subtle)] p-0.5">
+                  <div className="flex rounded-lg bg-[var(--bg-subtle)] p-0.5">
                     <button
                       type="button"
                       onClick={() => setAiSourceMode('policy')}
-                      className={`flex-1 rounded-[10px] py-1.5 text-xs font-semibold transition ${
+                      className={`flex-1 rounded-[6px] py-1.5 text-xs font-semibold transition ${
                         aiSourceMode === 'policy'
                           ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
                           : 'text-[var(--text-muted)]'
@@ -1365,7 +1666,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                     <button
                       type="button"
                       onClick={() => setAiSourceMode('raw')}
-                      className={`flex-1 rounded-[10px] py-1.5 text-xs font-semibold transition ${
+                      className={`flex-1 rounded-[6px] py-1.5 text-xs font-semibold transition ${
                         aiSourceMode === 'raw'
                           ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
                           : 'text-[var(--text-muted)]'
@@ -1383,7 +1684,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                       <select
                         value={aiDocId}
                         onChange={(e) => setAiDocId(e.target.value)}
-                        className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        className={inputClass}
                       >
                         {activePolicies.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -1401,21 +1702,21 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                         rows={6}
                         value={aiRawText}
                         onChange={(e) => setAiRawText(e.target.value)}
-                        placeholder="粘贴学院办事通知或规章原文，系统将自动提取办理地点、步骤、材料清单与视频分镜脚本..."
-                        className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        placeholder="粘贴办事通知或规章原文，系统自动提取地点、步骤、材料清单与视频分镜脚本..."
+                        className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
                       />
                     </div>
                   )}
 
                   <div>
                     <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-                      导览主题（选填，用于聚焦具体办事事项）
+                      导览主题（选填）
                     </label>
                     <input
                       value={aiTopic}
                       onChange={(e) => setAiTopic(e.target.value)}
                       placeholder="例如：大四政审表与就业推荐表办理"
-                      className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                      className={inputClass}
                     />
                   </div>
 
@@ -1431,7 +1732,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                             key={c}
                             type="button"
                             onClick={() => toggleCohort(aiCohorts, setAiCohorts, c)}
-                            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                               active
                                 ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                                 : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
@@ -1445,21 +1746,21 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                   </div>
                 </div>
 
-                <div className="pb-safe flex justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
+                <div className="pb-safe flex justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3.5">
                   <button
                     type="button"
                     onClick={() => setAiOpen(false)}
-                    className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                    className="h-8 rounded-lg border border-[var(--border-subtle)] px-3.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                   >
                     取消
                   </button>
                   <button
                     type="button"
                     onClick={handleGenerateAiGuide}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)]"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)]"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    调用大模型生成
+                    开始生成
                   </button>
                 </div>
               </>
@@ -1468,14 +1769,14 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
             {/* Step 2: Calm Progress View */}
             {aiStep === 2 && (
               <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
-                  <Loader2 className="h-7 w-7 animate-spin" />
+                <div className="flex h-13 w-13 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                  <Loader2 className="h-6 w-6 animate-spin" />
                 </div>
                 <h4 className="mt-4 text-sm font-semibold text-[var(--text-primary)]">
                   正在生成结构化办事导览与分镜脚本
                 </h4>
                 <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-[var(--text-muted)]">
-                  自动解析地点坐标、办理步骤、必带材料清单与外部 AI 视频工具 Prompt...
+                  提取办理点位、分步流程、必备材料清单与视频工具 Prompt...
                 </p>
                 <button
                   type="button"
@@ -1483,7 +1784,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                     aiReqTokenRef.current += 1;
                     setAiStep(1);
                   }}
-                  className="mt-6 rounded-xl border border-[var(--border-subtle)] px-4 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  className="mt-6 h-8 rounded-lg border border-[var(--border-subtle)] px-4 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                 >
                   取消返回
                 </button>
@@ -1493,19 +1794,18 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
             {/* Step 3: Review, Copy Prompt, Publish */}
             {aiStep === 3 && aiDraft && (
               <>
-                <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4">
+                <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-6 py-5">
                   {aiError && (
                     <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--status-danger-text)]">
                       {aiError}
                     </div>
                   )}
 
-                  {/* Generation Summary Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg-subtle)]/60 px-3.5 py-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg-subtle)]/55 px-3.5 py-2.5 text-xs">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 text-[var(--status-success-text)]" />
                       <span className="font-semibold text-[var(--text-primary)]">
-                        {aiMode === 'live_llm' ? '在线大模型生成完成' : '离线规则结构化生成完成'}
+                        {aiMode === 'live_llm' ? '在线模型生成完成' : '离线规则结构化生成完成'}
                       </span>
                     </div>
                     {aiUsage && (
@@ -1517,36 +1817,34 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                     )}
                   </div>
 
-                  {/* Quick Editable Title & Keywords */}
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                        导览标题（可微调）
+                      <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                        导览标题
                       </label>
                       <input
                         value={aiDraft.title}
                         onChange={(e) => setAiDraft({ ...aiDraft, title: e.target.value })}
-                        className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        className={inputClass}
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                      <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                         触发关键词（逗号分隔）
                       </label>
                       <input
                         value={aiDraftKeywords}
                         onChange={(e) => setAiDraftKeywords(e.target.value)}
-                        className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        className={inputClass}
                       />
                     </div>
                   </div>
 
-                  {/* External Video Tool Prompt Box */}
                   {aiDraft.externalVideoPrompt && (
-                    <div className="rounded-2xl border border-[var(--status-privacy-border)] bg-[var(--status-privacy-bg)]/50 p-4">
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/45 p-4">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[var(--status-privacy-text)]">
-                          外部 AI 视频工具 Prompt（适配可灵 / 即梦 / Veo / Sora）
+                        <span className="text-xs font-semibold text-[var(--text-primary)]">
+                          外部视频工具 Prompt（可灵 / 即梦 / Veo / Sora）
                         </span>
                         <button
                           type="button"
@@ -1558,7 +1856,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                               window.setTimeout(() => setAiPromptCopied(false), 2000);
                             }
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] shadow-[var(--shadow-card)] hover:bg-[var(--bg-subtle)]"
+                          className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                         >
                           {aiPromptCopied ? (
                             <>
@@ -1573,24 +1871,23 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                           )}
                         </button>
                       </div>
-                      <p className="select-all rounded-xl bg-[var(--bg-surface)] p-3 font-mono text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
+                      <p className="select-all rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 font-mono text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
                         {aiDraft.externalVideoPrompt}
                       </p>
                     </div>
                   )}
 
-                  {/* Map Nodes + Materials */}
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
                       <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
                         <MapPin className="h-3.5 w-3.5 text-[var(--accent)]" />
-                        地图节点预览（{aiDraft.mapNodes.length}）
+                        地图点位（{aiDraft.mapNodes.length}）
                       </div>
                       <div className="space-y-2">
                         {aiDraft.mapNodes.map((node) => (
                           <div
                             key={node.id}
-                            className="rounded-xl bg-[var(--bg-subtle)]/50 px-3 py-2 text-xs"
+                            className="rounded-lg bg-[var(--bg-subtle)]/50 px-3 py-2 text-xs"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-semibold text-[var(--text-primary)]">
@@ -1608,23 +1905,23 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
                       <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
                         <ClipboardList className="h-3.5 w-3.5 text-[var(--accent)]" />
-                        必带材料清单（{aiDraft.materials.length}）
+                        必备材料（{aiDraft.materials.length}）
                       </div>
                       <div className="space-y-2">
                         {aiDraft.materials.map((mat) => (
                           <div
                             key={mat.id}
-                            className="rounded-xl bg-[var(--bg-subtle)]/50 px-3 py-2 text-xs"
+                            className="rounded-lg bg-[var(--bg-subtle)]/50 px-3 py-2 text-xs"
                           >
                             <div className="flex items-center gap-1.5">
                               <span className="font-semibold text-[var(--text-primary)]">
                                 {mat.name}
                               </span>
                               {mat.required && (
-                                <span className="rounded bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-danger-text)]">
+                                <span className="text-[10px] font-semibold text-[var(--status-danger-text)]">
                                   必备
                                 </span>
                               )}
@@ -1638,8 +1935,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                     </div>
                   </div>
 
-                  {/* Process Steps */}
-                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
                     <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
                       <ListChecks className="h-3.5 w-3.5 text-[var(--accent)]" />
                       流程步骤（{aiDraft.steps.length}）
@@ -1648,9 +1944,9 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                       {aiDraft.steps.map((st) => (
                         <li
                           key={st.stepNo}
-                          className="flex gap-2.5 rounded-xl bg-[var(--bg-subtle)]/50 px-3 py-2 text-xs"
+                          className="flex gap-2.5 rounded-lg bg-[var(--bg-subtle)]/50 px-3 py-2 text-xs"
                         >
-                          <span className="tnum flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[10.5px] font-semibold text-[var(--accent-text)]">
+                          <span className="tnum flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[10.5px] font-semibold text-[var(--accent)]">
                             {st.stepNo}
                           </span>
                           <div className="min-w-0 flex-1">
@@ -1666,16 +1962,18 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                     </ol>
                   </div>
 
-                  {/* Video Storyboard Scenes */}
                   {aiDraft.storyboard && aiDraft.storyboard.length > 0 && (
-                    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
                       <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                        <Film className="h-3.5 w-3.5 text-[var(--status-privacy-text)]" />
-                        逐镜视频分镜脚本（{aiDraft.storyboard.length} 镜）
+                        <Film className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        逐镜分镜脚本（{aiDraft.storyboard.length} 镜）
                       </div>
                       <div className="divide-y divide-[var(--border-subtle)]">
                         {aiDraft.storyboard.map((sc) => (
-                          <div key={sc.sceneNo} className="space-y-1 py-2.5 first:pt-0 last:pb-0 text-xs">
+                          <div
+                            key={sc.sceneNo}
+                            className="space-y-1 py-2.5 text-xs first:pt-0 last:pb-0"
+                          >
                             <div className="flex items-center justify-between">
                               <span className="font-semibold text-[var(--text-primary)]">
                                 镜头 {sc.sceneNo} · {sc.title}
@@ -1703,18 +2001,14 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                       </div>
                     </div>
                   )}
-
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    发布后可在导览卡片点击「上传本地视频」，将外部视频工具生成的 MP4 直接挂载至学生端。
-                  </p>
                 </div>
 
-                <div className="pb-safe flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
+                <div className="pb-safe flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3.5">
                   <button
                     type="button"
                     disabled={aiPublishing}
                     onClick={() => setAiStep(1)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-3.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     返回修改
@@ -1724,10 +2018,10 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                     type="button"
                     disabled={aiPublishing}
                     onClick={handlePublishAiGuide}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
                   >
                     {aiPublishing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    {aiPublishing ? '发布中...' : '发布上线到学生端'}
+                    {aiPublishing ? '发布中...' : '发布至学生端'}
                   </button>
                 </div>
               </>

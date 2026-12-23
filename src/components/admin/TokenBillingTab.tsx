@@ -1,13 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  BarChart3,
-  Coins,
   Cpu,
   RefreshCw,
-  Sparkles,
   Trash2,
-  Zap,
 } from 'lucide-react';
 import type { LlmUsageRecord, LlmUsageScene, LlmUsageStats } from '@shared/types';
 import { fetchLlmUsage, resetLlmUsage } from '../../api/client';
@@ -22,29 +18,26 @@ interface TokenBillingTabProps {
 
 const SCENE_LABELS: Record<LlmUsageScene, string> = {
   student_chat: '学生问答',
-  guide_generation: 'AI 导览生成',
+  guide_generation: '导览生成',
   connectivity_test: '连通测试',
 };
 
-const MODE_META: Record<
-  LlmUsageRecord['mode'],
-  { label: string; cls: string }
-> = {
+const MODE_META: Record<LlmUsageRecord['mode'], { label: string; dot: string }> = {
   live_llm: {
     label: '在线模型',
-    cls: 'border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-text)]',
+    dot: 'bg-[var(--status-info-text)]',
   },
   verified_qa_bypass: {
     label: '核准直出',
-    cls: 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]',
+    dot: 'bg-[var(--status-success-text)]',
   },
   offline_fallback: {
     label: '离线降级',
-    cls: 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]',
+    dot: 'bg-[var(--status-warning-text)]',
   },
   guardrail_blocked: {
     label: '安全拦截',
-    cls: 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]',
+    dot: 'bg-[var(--status-danger-text)]',
   },
 };
 
@@ -76,9 +69,9 @@ function shortDate(dateStr: string): string {
 
 const BAR_COLORS = [
   'bg-[var(--accent)]',
-  'bg-[var(--status-privacy-text)]',
   'bg-[var(--status-info-text)]',
   'bg-[var(--status-success-text)]',
+  'bg-[var(--text-muted)]',
 ];
 
 export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
@@ -160,7 +153,7 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
 
   if (!stats) {
     return (
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-xs text-[var(--text-muted)]">
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center text-xs text-[var(--text-muted)]">
         正在加载 Token 用量与计费数据...
       </div>
     );
@@ -184,14 +177,11 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
 
   return (
     <>
-      <div className="space-y-4">
-        {/* Core 4-Card KPI Strip */}
+      <div className="space-y-5">
+        {/* Core 4-Metric Desktop Strip */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
-            <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-muted)]">
-              <span>累计消耗 Token</span>
-              <Cpu className="h-3.5 w-3.5 text-[var(--accent)]" />
-            </div>
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <div className="text-[11.5px] font-medium text-[var(--text-muted)]">累计消耗 Token</div>
             <div className="tnum mt-1.5 text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
               {stats.totalTokens.toLocaleString()}
             </div>
@@ -202,29 +192,23 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
-            <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-muted)]">
-              <span>累计预估费用</span>
-              <Coins className="h-3.5 w-3.5 text-[var(--accent)]" />
-            </div>
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <div className="text-[11.5px] font-medium text-[var(--text-muted)]">累计预估费用</div>
             <div className="tnum mt-1.5 text-2xl font-semibold tracking-tight text-[var(--accent)]">
               {formatCost(stats.totalEstimatedCost, currency)}
             </div>
-            <div className="tnum mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+            <div className="tnum mt-2 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
               <span>本月 {formatCost(stats.monthEstimatedCost, currency)}</span>
               <span>均耗 {Math.round(stats.avgLatencyMs)}ms</span>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
-            <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-muted)]">
-              <span>今日消耗</span>
-              <Zap className="h-3.5 w-3.5 text-[var(--status-info-text)]" />
-            </div>
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <div className="text-[11.5px] font-medium text-[var(--text-muted)]">今日消耗</div>
             <div className="tnum mt-1.5 text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
               {stats.todayTokens.toLocaleString()}
             </div>
-            <div className="tnum mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+            <div className="tnum mt-2 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
               <span>
                 {stats.todayRequests} 次（在线 {stats.todayLiveRequests}）
               </span>
@@ -234,16 +218,13 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
-            <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-muted)]">
-              <span>核准直出省流</span>
-              <Sparkles className="h-3.5 w-3.5 text-[var(--status-success-text)]" />
-            </div>
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <div className="text-[11.5px] font-medium text-[var(--text-muted)]">核准直出省流</div>
             <div className="tnum mt-1.5 text-2xl font-semibold tracking-tight text-[var(--status-success-text)]">
               {stats.verifiedQAHits.toLocaleString()}
-              <span className="ml-1 text-xs font-medium text-[var(--text-muted)]">次命中</span>
+              <span className="ml-1 text-xs font-medium text-[var(--text-muted)]">次</span>
             </div>
-            <div className="tnum mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+            <div className="tnum mt-2 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
               <span>省 {formatCompactTokens(stats.estimatedSavedTokens)} Token</span>
               <span className="font-medium text-[var(--status-success-text)]">
                 ≈ {formatCost(stats.estimatedSavedCost, currency)}
@@ -252,41 +233,31 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
           </div>
         </div>
 
-        {/* Monthly Budget Progress Card */}
+        {/* Monthly Budget Bar */}
         {budgetLimit > 0 && (
-          <section
-            className={`rounded-2xl border p-4 shadow-[var(--shadow-card)] ${
-              budgetAlert
-                ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50'
-                : budgetWarn
-                  ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/50'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
-            }`}
-          >
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 text-xs">
                 {(budgetAlert || budgetWarn) && (
                   <AlertTriangle
-                    className={`h-4 w-4 ${
+                    className={`h-3.5 w-3.5 ${
                       budgetAlert
                         ? 'text-[var(--status-danger-text)]'
                         : 'text-[var(--status-warning-text)]'
                     }`}
                   />
                 )}
-                <span className="text-xs font-semibold text-[var(--text-primary)]">
-                  月度预算使用进度
-                </span>
+                <span className="font-semibold text-[var(--text-primary)]">月度预算进度</span>
                 <span
-                  className={`rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${
+                  className={`text-[11px] font-medium ${
                     budgetAlert
-                      ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]'
+                      ? 'text-[var(--status-danger-text)]'
                       : budgetWarn
-                        ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
-                        : 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
+                        ? 'text-[var(--status-warning-text)]'
+                        : 'text-[var(--status-success-text)]'
                   }`}
                 >
-                  {budgetAlert ? '已超预算' : budgetWarn ? '接近上限' : '预算正常'}
+                  · {budgetAlert ? '已超预算' : budgetWarn ? '接近上限' : '正常'}
                 </span>
               </div>
 
@@ -299,7 +270,7 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
               </div>
             </div>
 
-            <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
                   budgetAlert
@@ -314,37 +285,34 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
 
             {(budgetAlert || budgetWarn) && (
               <p
-                className={`mt-2 text-[11px] font-medium ${
+                className={`mt-2 text-[11px] ${
                   budgetAlert
                     ? 'text-[var(--status-danger-text)]'
                     : 'text-[var(--status-warning-text)]'
                 }`}
               >
                 {budgetAlert
-                  ? '本月费用已触达预算上限；若在「模型接入」开启了预算保护，新对话将自动降级为离线条款检索。'
-                  : '本月费用已超过预算 80%，建议关注高单价推理模型调用频次。'}
+                  ? '本月费用已达上限；开启预算保护后新对话自动降级为离线条款检索。'
+                  : '本月费用已超预算 80%，请关注推理模型调用频次。'}
               </p>
             )}
           </section>
         )}
 
-        {/* Charts Row: 14-Day Trend + Model Distribution */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        {/* Charts Row: 14-Day Trend + Model Breakdown */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
           {/* 14-Day SVG Bar Chart */}
-          <section className="flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] lg:col-span-3">
+          <section className="flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-[var(--accent)]" />
-                <h4 className="text-sm font-semibold text-[var(--text-primary)]">
-                  近 14 天用量趋势
-                </h4>
-              </div>
+              <h4 className="text-[13px] font-semibold text-[var(--text-primary)]">
+                近 14 天用量趋势
+              </h4>
 
-              <div className="flex rounded-xl bg-[var(--bg-subtle)] p-0.5">
+              <div className="inline-flex rounded-lg bg-[var(--bg-subtle)] p-0.5">
                 <button
                   type="button"
                   onClick={() => setChartMetric('tokens')}
-                  className={`rounded-[9px] px-2.5 py-1 text-[11px] font-semibold transition ${
+                  className={`rounded-[6px] px-2.5 py-1 text-[11px] font-semibold transition ${
                     chartMetric === 'tokens'
                       ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -355,7 +323,7 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setChartMetric('cost')}
-                  className={`rounded-[9px] px-2.5 py-1 text-[11px] font-semibold transition ${
+                  className={`rounded-[6px] px-2.5 py-1 text-[11px] font-semibold transition ${
                     chartMetric === 'cost'
                       ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -366,8 +334,8 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
               </div>
             </div>
 
-            {/* Interactive Hover / Active Tooltip Bar */}
-            <div className="tnum mt-3 flex min-h-7 items-center justify-between rounded-xl bg-[var(--bg-subtle)]/50 px-3 py-1.5 text-[11px]">
+            {/* Interactive Hover Summary */}
+            <div className="tnum mt-3 flex min-h-7 items-center justify-between rounded-lg bg-[var(--bg-subtle)]/55 px-3 py-1.5 text-[11px]">
               {hoveredPoint ? (
                 <>
                   <span className="font-semibold text-[var(--text-primary)]">
@@ -403,7 +371,6 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                 role="img"
                 aria-label="近 14 天 Token 与费用趋势柱状图"
               >
-                {/* Horizontal gridlines & Y ticks */}
                 {[0, 0.5, 1].map((ratio) => {
                   const y = 165 - ratio * 135;
                   const val = chartMax * ratio;
@@ -438,12 +405,11 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                   );
                 })}
 
-                {/* Bars */}
                 {dailyPoints.map((point, idx) => {
                   const count = Math.max(dailyPoints.length, 1);
                   const plotWidth = 500;
                   const slotW = plotWidth / count;
-                  const barW = Math.min(22, Math.max(10, slotW - 10));
+                  const barW = Math.min(20, Math.max(10, slotW - 12));
                   const x = 48 + idx * slotW + (slotW - barW) / 2;
                   const rawValue =
                     chartMetric === 'tokens' ? point.totalTokens : point.estimatedCost;
@@ -463,7 +429,6 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                       onClick={() => setHoveredIdx(isActive ? null : idx)}
                       className="cursor-pointer"
                     >
-                      {/* Invisible full-height hit area */}
                       <rect
                         x={48 + idx * slotW}
                         y={20}
@@ -494,7 +459,7 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                               : 'var(--accent)'
                             : 'var(--border-strong)'
                         }
-                        opacity={rawValue > 0 ? (isActive ? 1 : 0.88) : 0.45}
+                        opacity={rawValue > 0 ? (isActive ? 1 : 0.85) : 0.45}
                       />
                       {showTick && (
                         <text
@@ -517,9 +482,11 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
           </section>
 
           {/* Model Breakdown Card */}
-          <section className="flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] lg:col-span-2">
+          <section className="flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-2">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-semibold text-[var(--text-primary)]">按模型用量分布</h4>
+              <h4 className="text-[13px] font-semibold text-[var(--text-primary)]">
+                按模型用量分布
+              </h4>
               <span className="tnum text-[11px] text-[var(--text-muted)]">
                 {sortedModels.length} 个模型
               </span>
@@ -527,7 +494,7 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
 
             {sortedModels.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center py-10 text-center text-xs text-[var(--text-muted)]">
-                <Cpu className="mb-2 h-7 w-7 opacity-35" />
+                <Cpu className="mb-2 h-6 w-6 opacity-35" />
                 暂无在线模型调用分布
               </div>
             ) : (
@@ -543,9 +510,9 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                           <div className="truncate font-mono text-xs font-semibold text-[var(--text-primary)]">
                             {item.model}
                           </div>
-                          <div className="text-[10.5px] text-[var(--text-muted)]">
-                            {item.providerName} · {item.requests} 次 · 均耗{' '}
-                            {Math.round(item.avgLatencyMs)}ms
+                          <div className="tnum text-[11px] text-[var(--text-muted)]">
+                            {item.providerName} · {item.requests} 次 · {Math.round(item.avgLatencyMs)}
+                            ms
                           </div>
                         </div>
                         <div className="tnum shrink-0 text-right">
@@ -558,7 +525,7 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                         </div>
                       </div>
 
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                         <div
                           className={`h-full rounded-full ${colorCls}`}
                           style={{ width: `${Math.max(4, share)}%` }}
@@ -570,9 +537,7 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                         <span>输入 {formatCompactTokens(item.inputTokens)}</span>
                         <span>输出 {formatCompactTokens(item.outputTokens)}</span>
                         {item.reasoningTokens > 0 && (
-                          <span className="text-[var(--status-privacy-text)]">
-                            思考 {formatCompactTokens(item.reasoningTokens)}
-                          </span>
+                          <span>思考 {formatCompactTokens(item.reasoningTokens)}</span>
                         )}
                       </div>
                     </div>
@@ -584,22 +549,20 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
         </div>
 
         {/* Recent Call Ledger Table */}
-        <section className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+        <section className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
             <div className="flex items-center gap-2">
-              <h4 className="text-sm font-semibold text-[var(--text-primary)]">最近调用明细</h4>
-              <span className="tnum rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-                {filteredRecords.length}
-              </span>
+              <h4 className="text-[13px] font-semibold text-[var(--text-primary)]">最近调用明细</h4>
+              <span className="tnum text-xs text-[var(--text-muted)]">{filteredRecords.length}</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-xl bg-[var(--bg-subtle)] p-0.5">
+              <div className="inline-flex rounded-lg bg-[var(--bg-subtle)] p-0.5">
                 {(
                   [
                     ['all', '全部'],
                     ['student_chat', '学生问答'],
-                    ['guide_generation', 'AI 导览'],
+                    ['guide_generation', '导览生成'],
                     ['connectivity_test', '连通测试'],
                   ] as const
                 ).map(([id, label]) => (
@@ -607,7 +570,7 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                     key={id}
                     type="button"
                     onClick={() => setSceneFilter(id)}
-                    className={`rounded-[9px] px-2.5 py-1 text-[11px] font-medium transition ${
+                    className={`rounded-[6px] px-2.5 py-1 text-[11px] font-medium transition ${
                       sceneFilter === id
                         ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -622,7 +585,7 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                 type="button"
                 disabled={loading}
                 onClick={() => loadUsage(false)}
-                className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
+                className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
               >
                 <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
                 刷新
@@ -638,25 +601,22 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
             <div className="subtle-scroll overflow-x-auto">
               <table className="w-full min-w-[680px] text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 text-[11px] font-medium text-[var(--text-muted)]">
-                    <th className="px-4 py-2.5">时间</th>
+                  <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/45 text-[11px] font-semibold text-[var(--text-muted)]">
+                    <th className="px-5 py-2.5">时间</th>
                     <th className="px-3 py-2.5">场景</th>
-                    <th className="px-3 py-2.5">模型 / 模式</th>
+                    <th className="px-3 py-2.5">模式 / 模型</th>
                     <th className="px-3 py-2.5 text-right">输入 / 输出 / 思考</th>
                     <th className="px-3 py-2.5 text-right">预估费用</th>
                     <th className="px-3 py-2.5 text-right">耗时</th>
-                    <th className="px-4 py-2.5 text-right">状态</th>
+                    <th className="px-5 py-2.5 text-right">状态</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
                   {filteredRecords.map((rec) => {
                     const modeMeta = MODE_META[rec.mode];
                     return (
-                      <tr
-                        key={rec.id}
-                        className="transition hover:bg-[var(--bg-subtle)]/40"
-                      >
-                        <td className="tnum whitespace-nowrap px-4 py-2.5 text-[var(--text-secondary)]">
+                      <tr key={rec.id} className="transition hover:bg-[var(--bg-subtle)]/40">
+                        <td className="tnum whitespace-nowrap px-5 py-2.5 text-[var(--text-secondary)]">
                           {formatDateTime(rec.timestamp)}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5">
@@ -664,19 +624,18 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                             {SCENE_LABELS[rec.scene]}
                           </span>
                           {rec.cohort && (
-                            <span className="ml-1.5 text-[10.5px] text-[var(--text-muted)]">
+                            <span className="ml-1.5 text-[11px] text-[var(--text-muted)]">
                               {rec.cohort}
                             </span>
                           )}
                         </td>
                         <td className="px-3 py-2.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${modeMeta.cls}`}
-                            >
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                              <span className={`h-1.5 w-1.5 rounded-full ${modeMeta.dot}`} />
                               {modeMeta.label}
                             </span>
-                            <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                            <span className="truncate font-mono text-[11px] text-[var(--text-muted)]">
                               {rec.model}
                             </span>
                           </div>
@@ -688,7 +647,7 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                           {rec.reasoningTokens > 0 && (
                             <>
                               <span className="mx-1 text-[var(--text-muted)]">/</span>
-                              <span className="text-[var(--status-privacy-text)]">
+                              <span className="text-[var(--accent)]">
                                 {rec.reasoningTokens.toLocaleString()}
                               </span>
                             </>
@@ -700,15 +659,15 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
                         <td className="tnum whitespace-nowrap px-3 py-2.5 text-right text-[var(--text-muted)]">
                           {rec.latencyMs}ms
                         </td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right">
+                        <td className="whitespace-nowrap px-5 py-2.5 text-right">
                           {rec.success ? (
-                            <span className="text-[11px] font-semibold text-[var(--status-success-text)]">
+                            <span className="text-[11px] font-medium text-[var(--status-success-text)]">
                               成功
                             </span>
                           ) : (
                             <span
                               title={rec.errorMessage}
-                              className="text-[11px] font-semibold text-[var(--status-danger-text)]"
+                              className="text-[11px] font-medium text-[var(--status-danger-text)]"
                             >
                               失败
                             </span>
@@ -722,7 +681,7 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]/30 px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]/35 px-5 py-3">
             <span className="tnum text-[11px] text-[var(--text-muted)]">
               统计更新于 {formatFullDateTime(stats.updatedAt)}
             </span>
@@ -730,9 +689,9 @@ export const TokenBillingTab: React.FC<TokenBillingTabProps> = ({
             <button
               type="button"
               onClick={() => setConfirmResetOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-1.5 text-xs font-medium text-[var(--status-danger-text)] transition hover:opacity-90"
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 text-xs font-medium text-[var(--status-danger-text)] transition hover:opacity-90"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-3 w-3" />
               清空统计记录
             </button>
           </div>

@@ -52,7 +52,7 @@ function renderInlineTokens(
       nodes.push(
         <code
           key={`c-${keyCounter++}`}
-          className="tnum rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[12.5px] text-[var(--text-primary)]"
+          className="tnum rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[13px] text-[var(--text-primary)]"
         >
           {token.slice(1, -1)}
         </code>,
@@ -64,7 +64,7 @@ function renderInlineTokens(
           href={mdUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium text-[var(--ai-accent-start)] underline decoration-[var(--ai-border)] underline-offset-3 transition hover:text-[var(--accent)]"
+          className="font-medium text-[var(--accent)] underline decoration-[var(--accent)]/35 underline-offset-3 transition hover:opacity-80"
         >
           {mdLabel}
         </a>,
@@ -77,18 +77,18 @@ function renderInlineTokens(
             key={`cit-${keyCounter++}`}
             type="button"
             onClick={() => onCitationClick(idx - 1)}
-            className="tnum mx-0.5 inline-flex items-center rounded-md border border-[var(--ai-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 align-baseline text-[11px] font-semibold leading-none text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-[var(--accent-text)]"
+            className="tnum mx-0.5 inline-flex items-center rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 align-baseline text-[11.5px] font-semibold leading-none text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-[var(--accent-text)]"
           >
-            引用 {idx}
+            依据 {idx}
           </button>,
         );
       } else {
         nodes.push(
           <span
             key={`cit-${keyCounter++}`}
-            className="tnum mx-0.5 inline-flex items-center rounded-md border border-[var(--ai-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 align-baseline text-[11px] font-semibold leading-none text-[var(--accent)]"
+            className="tnum mx-0.5 inline-flex items-center rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 align-baseline text-[11.5px] font-semibold leading-none text-[var(--accent)]"
           >
-            引用 {citeNum}
+            依据 {citeNum}
           </span>,
         );
       }
@@ -99,7 +99,7 @@ function renderInlineTokens(
           href={token}
           target="_blank"
           rel="noopener noreferrer"
-          className="break-all font-medium text-[var(--ai-accent-start)] underline decoration-[var(--ai-border)] underline-offset-3 transition hover:text-[var(--accent)]"
+          className="break-all font-medium text-[var(--accent)] underline decoration-[var(--accent)]/35 underline-offset-3 transition hover:opacity-80"
         >
           {token}
         </a>,
@@ -110,7 +110,7 @@ function renderInlineTokens(
         <a
           key={`p-${keyCounter++}`}
           href={telHref}
-          className="tnum inline-flex items-center rounded px-1 font-medium text-[var(--accent)] underline decoration-[var(--accent)]/30 underline-offset-2 transition hover:bg-[var(--accent-soft)]"
+          className="tnum inline-flex items-center rounded px-0.5 font-medium text-[var(--accent)] underline decoration-[var(--accent)]/30 underline-offset-2 transition hover:bg-[var(--accent-soft)]"
         >
           {token}
         </a>,
@@ -149,7 +149,7 @@ export const RichText: React.FC<RichTextProps> = ({
 
   if (lastNonEmptyIdx === -1) {
     return isStreaming ? (
-      <div className={`text-[14.5px] leading-[1.7] text-[var(--text-secondary)] ${className}`}>
+      <div className={`text-[15px] leading-[1.7] text-[var(--text-primary)] ${className}`}>
         {cursor}
       </div>
     ) : null;
@@ -157,7 +157,7 @@ export const RichText: React.FC<RichTextProps> = ({
 
   return (
     <div
-      className={`space-y-2 text-[14.5px] leading-[1.72] text-[var(--text-secondary)] ${className}`}
+      className={`space-y-2.5 text-[15px] leading-[1.72] text-[var(--text-primary)] ${className}`}
     >
       {lines.map((rawLine, idx) => {
         const line = rawLine.trim();
@@ -168,7 +168,7 @@ export const RichText: React.FC<RichTextProps> = ({
         }
 
         if (/^(-{3,}|\*{3,})$/.test(line)) {
-          return <hr key={idx} className="my-2 border-[var(--border-subtle)]" />;
+          return <hr key={idx} className="my-2.5 border-[var(--border-subtle)]" />;
         }
 
         const headingMatch = line.match(/^(#{1,3})\s+(.*)$/);
@@ -176,10 +176,10 @@ export const RichText: React.FC<RichTextProps> = ({
           const level = headingMatch[1].length;
           const headingSize =
             level === 1
-              ? 'text-[16px] font-semibold'
+              ? 'text-[16.5px] font-semibold'
               : level === 2
-                ? 'text-[15px] font-semibold'
-                : 'text-[14.5px] font-semibold';
+                ? 'text-[15.5px] font-semibold'
+                : 'text-[15px] font-semibold';
           return (
             <div
               key={idx}
@@ -197,10 +197,10 @@ export const RichText: React.FC<RichTextProps> = ({
           return (
             <div
               key={idx}
-              className={`rounded-xl border px-3.5 py-2.5 text-[13px] leading-relaxed ${
+              className={`rounded-xl border px-3.5 py-2.5 text-[13.5px] leading-relaxed ${
                 isWarning
                   ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
-                  : 'border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-text)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
               }`}
             >
               {renderInlineTokens(body, onCitationClick)}
@@ -212,8 +212,8 @@ export const RichText: React.FC<RichTextProps> = ({
         if (/^[-*•▪]\s+/.test(line)) {
           const body = line.replace(/^[-*•▪]\s+/, '');
           return (
-            <div key={idx} className="flex items-start gap-2.5 pl-1">
-              <span className="mt-[10px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ai-accent-start)] opacity-85" />
+            <div key={idx} className="flex items-start gap-2.5 pl-0.5">
+              <span className="mt-[10px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--text-muted)]" />
               <span className="min-w-0 flex-1">
                 {renderInlineTokens(body, onCitationClick)}
                 {isLast && cursor}
@@ -226,7 +226,7 @@ export const RichText: React.FC<RichTextProps> = ({
         if (circledMatch) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-0.5">
-              <span className="tnum shrink-0 font-semibold text-[var(--ai-accent-start)]">
+              <span className="tnum shrink-0 font-semibold text-[var(--accent)]">
                 {circledMatch[1]}
               </span>
               <span className="min-w-0 flex-1">

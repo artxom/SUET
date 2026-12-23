@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  GraduationCap,
-  MessageSquareText,
+  ChevronLeft,
+  Monitor,
   Moon,
-  Settings2,
   SlidersHorizontal,
-  Sparkles,
+  Smartphone,
   Sun,
 } from 'lucide-react';
 import type {
@@ -15,6 +14,7 @@ import type {
   SystemStatus,
 } from '@shared/types';
 import { fetchBootstrap } from './api/client';
+import { PortalHomeView } from './components/PortalHomeView';
 import { StudentChatView } from './components/StudentChatView';
 import { AdminWorkbench } from './components/AdminWorkbench';
 import {
@@ -24,8 +24,26 @@ import {
   type ThemeMode,
 } from './utils/theme';
 
+export type AppView = 'home' | 'student' | 'debug' | 'admin';
+
+function parseHashToView(hash: string): AppView {
+  const pathPart = hash.replace(/^#/, '').split('?')[0] ?? '';
+  const normalized = pathPart.replace(/\/+$/, '').toLowerCase();
+  if (normalized === '/student' || normalized === 'student') return 'student';
+  if (normalized === '/debug' || normalized === 'debug') return 'debug';
+  if (normalized === '/admin' || normalized === 'admin') return 'admin';
+  return 'home';
+}
+
+function viewToHash(view: AppView): string {
+  if (view === 'student') return '#/student';
+  if (view === 'debug') return '#/debug';
+  if (view === 'admin') return '#/admin';
+  return '#/';
+}
+
 export const App: React.FC = () => {
-  const [view, setView] = useState<'student' | 'admin'>('student');
+  const [view, setView] = useState<AppView>(() => parseHashToView(window.location.hash));
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [demoMode, setDemoMode] = useState(false);
   const [college, setCollege] = useState<CollegeConfig | null>(null);
@@ -33,6 +51,22 @@ export const App: React.FC = () => {
   const [guides, setGuides] = useState<CampusProcessGuide[]>([]);
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      setView(parseHashToView(window.location.hash));
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const navigateTo = useCallback((nextView: AppView) => {
+    setView(nextView);
+    const targetHash = viewToHash(nextView);
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+  }, []);
 
   useEffect(() => {
     applyTheme(theme, false);
@@ -52,11 +86,13 @@ export const App: React.FC = () => {
     return () => mq.removeEventListener('change', handleChange);
   }, []);
 
-  const toggleTheme = () => {
-    const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    applyTheme(next, true);
-  };
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
+      applyTheme(next, true);
+      return next;
+    });
+  }, []);
 
   const loadBootstrap = useCallback(async () => {
     try {
@@ -65,7 +101,6 @@ export const App: React.FC = () => {
       setForms(data.forms);
       setGuides(data.guides ?? []);
       setStatus(data.status);
-      document.title = `${data.college.universityName} · ${data.college.assistantName}`;
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : '无法连接后端服务');
@@ -75,6 +110,17 @@ export const App: React.FC = () => {
   useEffect(() => {
     loadBootstrap();
   }, [loadBootstrap]);
+
+  useEffect(() => {
+    if (!college) return;
+    if (view === 'debug') {
+      document.title = `调试端 · ${college.assistantName}`;
+    } else if (view === 'admin') {
+      document.title = `辅导员管理后台 · ${college.assistantName}`;
+    } else {
+      document.title = `${college.universityName} · ${college.assistantName}`;
+    }
+  }, [college, view]);
 
   if (error) {
     return (
@@ -98,13 +144,101 @@ export const App: React.FC = () => {
     return (
       <div className="flex h-full items-center justify-center bg-[var(--bg-canvas)] text-sm text-[var(--text-muted)]">
         <div className="flex items-center gap-2.5">
-          <span className="thinking-pulse-dot h-2 w-2 rounded-full bg-[var(--ai-accent-start)]" />
-          <span>正在连接校园服务...</span>
+          <span className="thinking-pulse-dot h-2 w-2 rounded-full bg-[var(--accent)]" />
+          <span>正在连接校园服务…</span>
         </div>
       </div>
     );
   }
 
+  // 1. Three-Portal Home Landing View (full-height, no redundant app bar)
+  if (view === 'home') {
+    return (
+      <PortalHomeView
+        college={college}
+        status={status}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onSelectView={navigateTo}
+      />
+    );
+  }
+
+  // 2. Desktop-first Counselor Admin Workbench (owns its own macOS sidebar & toolbar)
+  if (view === 'admin') {
+    return (
+      <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        <AdminWorkbench
+          college={college}
+          status={status}
+          demoMode={demoMode}
+          onDataUpdated={loadBootstrap}
+          onCollegeUpdated={(next) => setCollege(next)}
+          onNavigate={navigateTo}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
+      </div>
+    );
+  }
+
+  // 3. Production Student View (mobile-first, strictly clean navigation bar)
+  if (view === 'student') {
+    return (
+      <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        <header className="no-print pt-safe z-30 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-xl">
+          <div className="mx-auto grid h-12 max-w-3xl grid-cols-[minmax(4.5rem,1fr)_minmax(0,auto)_minmax(4.5rem,1fr)] items-center gap-2 px-3 sm:h-13 sm:px-5">
+            <div className="flex items-center justify-start">
+              <button
+                type="button"
+                onClick={() => navigateTo('home')}
+                aria-label="返回入口首页"
+                className="inline-flex h-10 items-center gap-0.5 rounded-lg px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] sm:h-9"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span>首页</span>
+              </button>
+            </div>
+
+            <h1 className="truncate text-center text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
+              <span className="sm:hidden">{college.assistantName}</span>
+              <span className="hidden sm:inline">
+                {college.universityName} · {college.assistantName}
+              </span>
+            </h1>
+
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
+                title={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <StudentChatView
+            key="student"
+            college={college}
+            forms={forms}
+            guides={guides}
+            status={status}
+            mode="student"
+            demoMode={false}
+            onExitDemoMode={() => setDemoMode(false)}
+            onRefreshStatus={loadBootstrap}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  // 4. Counselor / Developer Debug View (full telemetry & demo controls)
   const isLiveLlm = status.llmMode === 'live_llm';
   const modelTooltip = isLiveLlm
     ? `在线模型：${status.llmProvider} · ${status.llmModel}${status.enableReasoning ? '（深度思考已开启）' : ''}`
@@ -112,34 +246,37 @@ export const App: React.FC = () => {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Calm, frosted glass top bar (PC + 375px WeChat H5) */}
       <header className="no-print pt-safe z-30 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-xl">
-        <div className="flex h-13 items-center justify-between gap-2 px-3 sm:px-5 md:grid md:grid-cols-[1fr_auto_1fr]">
-          {/* Left: SUET Brand & restrained live model indicator */}
+        <div className="flex h-13 items-center justify-between gap-2 px-3 sm:px-5">
+          {/* Left: Home back + Debug view title + status pill */}
           <div className="flex min-w-0 items-center gap-2">
-            <div className="ai-brand-mark relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[var(--accent-text)]">
-              <GraduationCap className="h-4 w-4" />
-              <span
-                title={modelTooltip}
-                aria-hidden="true"
-                className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-surface)] ${
-                  isLiveLlm ? 'bg-emerald-500' : 'bg-sky-400'
-                }`}
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => navigateTo('home')}
+              aria-label="返回入口首页"
+              className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-lg px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">首页</span>
+            </button>
+
+            <span className="h-4 w-px shrink-0 bg-[var(--border-subtle)]" aria-hidden="true" />
 
             <div className="flex min-w-0 items-center gap-2">
               <h1 className="truncate text-[13.5px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-sm">
-                <span className="sm:hidden">{college.universityName}</span>
+                <span className="sm:hidden">{college.assistantName}</span>
                 <span className="hidden sm:inline">
                   {college.universityName} · {college.assistantName}
                 </span>
               </h1>
 
-              {/* Quiet model status capsule (desktop) */}
+              <span className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                调试端
+              </span>
+
               <span
                 title={modelTooltip}
-                className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium xl:inline-flex ${
+                className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium lg:inline-flex ${
                   isLiveLlm
                     ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)]'
@@ -147,59 +284,23 @@ export const App: React.FC = () => {
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    isLiveLlm
-                      ? 'thinking-pulse-dot bg-[var(--status-success-text)]'
-                      : 'bg-[var(--ai-accent-start)]'
+                    isLiveLlm ? 'bg-[var(--status-success-text)]' : 'bg-[var(--accent)]'
                   }`}
                 />
-                <span className="max-w-[126px] truncate">
+                <span className="max-w-[140px] truncate">
                   {isLiveLlm ? status.llmModel : '本地条款引擎'}
                 </span>
-                {isLiveLlm && status.enableReasoning && (
-                  <Sparkles className="h-2.5 w-2.5 shrink-0 opacity-85" />
-                )}
               </span>
             </div>
           </div>
 
-          {/* Center: Single Segmented Control */}
-          <nav
-            aria-label="主视图切换"
-            className="flex shrink-0 rounded-xl bg-[var(--bg-subtle)] p-0.5"
-          >
-            <button
-              type="button"
-              onClick={() => setView('student')}
-              className={`inline-flex items-center gap-1 rounded-[10px] px-2.5 py-1.5 text-xs font-semibold transition sm:px-3.5 ${
-                view === 'student'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <MessageSquareText className="hidden h-3.5 w-3.5 sm:inline" />
-              <span>学生端</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('admin')}
-              className={`inline-flex items-center gap-1 rounded-[10px] px-2.5 py-1.5 text-xs font-semibold transition sm:px-3.5 ${
-                view === 'admin'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Settings2 className="hidden h-3.5 w-3.5 sm:inline" />
-              <span>辅导员后台</span>
-            </button>
-          </nav>
-
-          {/* Right: Quiet Demo Mode & Theme controls */}
-          <div className="flex shrink-0 items-center justify-end gap-1.5">
+          {/* Right: Demo toggle + Quick jump (Student / Admin) + Theme */}
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               aria-pressed={demoMode}
               onClick={() => setDemoMode((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
                 demoMode
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
@@ -210,12 +311,31 @@ export const App: React.FC = () => {
               <span className="hidden sm:inline">演示模式</span>
             </button>
 
+            <div className="hidden items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-0.5 md:flex">
+              <button
+                type="button"
+                onClick={() => navigateTo('student')}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                <span>学生端</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('admin')}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+              >
+                <Monitor className="h-3.5 w-3.5" />
+                <span>管理后台</span>
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
               title={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -223,27 +343,18 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {view === 'student' ? (
-          <StudentChatView
-            college={college}
-            forms={forms}
-            guides={guides}
-            status={status}
-            demoMode={demoMode}
-            onExitDemoMode={() => setDemoMode(false)}
-            onRefreshStatus={loadBootstrap}
-          />
-        ) : (
-          <AdminWorkbench
-            college={college}
-            status={status}
-            demoMode={demoMode}
-            onDataUpdated={loadBootstrap}
-            onCollegeUpdated={(next) => setCollege(next)}
-          />
-        )}
+        <StudentChatView
+          key="debug"
+          college={college}
+          forms={forms}
+          guides={guides}
+          status={status}
+          mode="debug"
+          demoMode={demoMode}
+          onExitDemoMode={() => setDemoMode(false)}
+          onRefreshStatus={loadBootstrap}
+        />
       </main>
     </div>
   );

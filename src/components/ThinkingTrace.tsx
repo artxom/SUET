@@ -10,7 +10,6 @@ import {
   Loader2,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import type { TraceStep, TraceStepStage } from '@shared/types';
 
@@ -64,7 +63,6 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
   const startTimeRef = useRef<number>(Date.now());
   const reasoningBoxRef = useRef<HTMLDivElement | null>(null);
 
-  // Track live thinking/retrieval timer while streaming
   useEffect(() => {
     if (!isStreaming) return;
     startTimeRef.current = Date.now();
@@ -75,7 +73,6 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
     return () => window.clearInterval(timer);
   }, [isStreaming]);
 
-  // Smoothly auto-expand while streaming, then gently collapse when answer completes (unless user manually toggled)
   useEffect(() => {
     if (userToggledRef.current) return;
     if (isStreaming) {
@@ -85,7 +82,6 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
     }
   }, [isStreaming, hasSteps, hasReasoning]);
 
-  // Auto-scroll live reasoning stream
   useEffect(() => {
     if (isStreaming && expanded && reasoningBoxRef.current) {
       reasoningBoxRef.current.scrollTop = reasoningBoxRef.current.scrollHeight;
@@ -125,25 +121,22 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
   };
 
   return (
-    <div className="mb-3 overflow-hidden rounded-xl border border-[var(--ai-border)] bg-[var(--ai-thinking-bg)] transition-colors">
+    <div className="mb-3 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60">
       <button
         type="button"
         aria-expanded={expanded}
         onClick={toggleExpand}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition hover:bg-[var(--accent-soft)]/60"
+        className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-[var(--bg-hover)]/60"
       >
         <div className="flex min-w-0 items-center gap-2">
           {isStreaming ? (
-            <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-              <span className="thinking-pulse-dot absolute h-2.5 w-2.5 rounded-full bg-[var(--ai-accent-start)]/40" />
-              <Sparkles className="relative h-3.5 w-3.5 text-[var(--ai-accent-start)]" />
-            </span>
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--accent)]" />
           ) : hasBlocked ? (
             <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[var(--status-danger-text)]" />
           ) : hasWarning ? (
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--status-warning-text)]" />
           ) : (
-            <Brain className="h-3.5 w-3.5 shrink-0 text-[var(--ai-accent-start)]" />
+            <Brain className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
           )}
 
           <span className="tnum truncate text-xs font-medium text-[var(--text-primary)]">
@@ -151,8 +144,8 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
           </span>
 
           {!isStreaming && hasSteps && (
-            <span className="tnum hidden rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-muted)] sm:inline-flex">
-              {steps.length} 步校验
+            <span className="tnum hidden rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--text-muted)] sm:inline-flex">
+              {steps.length} 步
             </span>
           )}
         </div>
@@ -171,7 +164,6 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
 
       {expanded && (
         <div className="border-t border-[var(--border-subtle)] px-3 py-2.5">
-          {/* Real-time compliance & retrieval steps */}
           {hasSteps && (
             <ol className="space-y-1.5">
               {steps.map((step, index) => {
@@ -179,7 +171,7 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
                 const isLast = index === steps.length - 1;
                 const statusColor =
                   step.status === 'running'
-                    ? 'text-[var(--ai-accent-start)]'
+                    ? 'text-[var(--accent)]'
                     : step.status === 'done'
                       ? 'text-[var(--status-success-text)]'
                       : step.status === 'warning'
@@ -188,7 +180,7 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
 
                 const dotColor =
                   step.status === 'running'
-                    ? 'bg-[var(--ai-accent-start)]'
+                    ? 'bg-[var(--accent)]'
                     : step.status === 'done'
                       ? 'bg-[var(--status-success-text)]'
                       : step.status === 'warning'
@@ -197,7 +189,6 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
 
                 return (
                   <li key={step.id} className="relative flex items-start gap-2.5 text-xs">
-                    {/* Vertical timeline connector */}
                     {!isLast && (
                       <span
                         aria-hidden="true"
@@ -205,10 +196,9 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
                       />
                     )}
 
-                    {/* Status indicator */}
                     <span className="relative z-10 mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center">
                       {step.status === 'running' ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--ai-accent-start)]" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
                       ) : (
                         <span className={`h-2 w-2 rounded-full ${dotColor}`} />
                       )}
@@ -240,7 +230,6 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
             </ol>
           )}
 
-          {/* Live / collapsible deep reasoning content */}
           {hasReasoning && (
             <div
               className={
@@ -249,16 +238,13 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
             >
               <div className="mb-1.5 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                 <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
-                  {isActivelyReasoning && (
-                    <span className="thinking-pulse-dot h-1.5 w-1.5 rounded-full bg-[var(--ai-accent-start)]" />
-                  )}
                   <span>{llmMode === 'offline_demo' ? '条款推理依据' : '模型思考链'}</span>
                 </span>
                 <span className="tnum text-[10.5px]">{reasoning.length} 字</span>
               </div>
               <div
                 ref={reasoningBoxRef}
-                className="subtle-scroll max-h-52 overflow-y-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 px-3 py-2 font-mono text-[12px] italic leading-relaxed text-[var(--text-muted)] whitespace-pre-wrap"
+                className="subtle-scroll max-h-52 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-[12px] leading-relaxed text-[var(--text-muted)]"
               >
                 {reasoning}
                 {isActivelyReasoning && <span className="streaming-cursor" aria-hidden="true" />}

@@ -3,171 +3,161 @@
 :root {
   color-scheme: light;
 
-  /* Core surfaces */
-  --bg-canvas: #f4f6fa;
+  /* Core surfaces (Apple macOS / iOS Light neutral hierarchy) */
+  --bg-canvas: #f5f5f7;
   --bg-surface: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-subtle: #eef2f7;
-  --bg-hover: #e5ebf3;
+  --bg-subtle: #eceef2;
+  --bg-hover: #e5e7ec;
   --bg-glass: rgba(255, 255, 255, 0.84);
-  --bg-code: #0f172a;
+  --bg-code: #1d1d1f;
 
   /* Typography */
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --text-code: #e2e8f0;
+  --text-primary: #1d1d1f;
+  --text-secondary: #48484a;
+  --text-muted: #6e6e73;
+  --text-code: #f5f5f7;
 
-  /* Borders & dividers */
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
+  /* Borders & dividers (Apple hairline translucency) */
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
 
-  /* Brand accent (SUET Electric Navy) */
-  --accent: #163b6d;
-  --accent-hover: #102d54;
-  --accent-soft: rgba(22, 59, 109, 0.08);
-  --accent-soft-strong: rgba(22, 59, 109, 0.14);
+  /* Single restrained academic accent */
+  --accent: #1d4e89;
+  --accent-hover: #163d6d;
+  --accent-soft: rgba(29, 78, 137, 0.08);
+  --accent-soft-strong: rgba(29, 78, 137, 0.15);
   --accent-text: #ffffff;
 
-  /* AI tech-layer tokens */
-  --ai-accent-start: #0284c7;
-  --ai-accent-mid: #2563eb;
-  --ai-accent-end: #4f46e5;
-  --ai-glow: rgba(37, 99, 235, 0.13);
-  --ai-glow-strong: rgba(2, 132, 199, 0.22);
-  --ai-border: rgba(37, 99, 235, 0.22);
-  --ai-surface-tint: linear-gradient(
-    135deg,
-    rgba(2, 132, 199, 0.055) 0%,
-    rgba(37, 99, 235, 0.04) 55%,
-    rgba(79, 70, 229, 0.05) 100%
-  );
-  --ai-thinking-bg: #f8fafd;
+  /* Neutralized semantic accent tokens (backward-compatible names, zero neon soup) */
+  --ai-accent-start: #1d4e89;
+  --ai-accent-mid: #1d4e89;
+  --ai-accent-end: #2b62a3;
+  --ai-glow: rgba(29, 78, 137, 0.09);
+  --ai-glow-strong: rgba(29, 78, 137, 0.16);
+  --ai-border: rgba(15, 23, 42, 0.1);
+  --ai-surface-tint: none;
+  --ai-thinking-bg: #f5f5f7;
 
-  /* Interactive Campus SVG Map tokens */
-  --map-bg-start: #eef4fb;
-  --map-bg-end: #e5eef8;
-  --map-grid: rgba(22, 59, 109, 0.06);
+  /* Interactive Campus SVG Map tokens (Apple Maps Light palette) */
+  --map-bg-start: #f2f3f5;
+  --map-bg-end: #eceef2;
+  --map-grid: rgba(15, 23, 42, 0.04);
   --map-road: #ffffff;
-  --map-road-stroke: rgba(148, 163, 184, 0.34);
-  --map-park: rgba(16, 185, 129, 0.11);
-  --map-park-stroke: rgba(16, 185, 129, 0.24);
-  --map-building: #dce6f3;
-  --map-building-stroke: rgba(22, 59, 109, 0.22);
-  --map-building-active: #dbeafe;
-  --map-label: #1e293b;
-  --map-label-muted: #64748b;
+  --map-road-stroke: rgba(15, 23, 42, 0.1);
+  --map-park: rgba(52, 199, 89, 0.12);
+  --map-park-stroke: rgba(40, 167, 69, 0.22);
+  --map-building: #e2e5ea;
+  --map-building-stroke: rgba(15, 23, 42, 0.14);
+  --map-building-active: rgba(29, 78, 137, 0.14);
+  --map-label: #1d1d1f;
+  --map-label-muted: #6e6e73;
 
-  /* Semantic status tokens */
-  --status-success-bg: #ecfdf5;
-  --status-success-border: #a7f3d0;
-  --status-success-text: #047857;
+  /* Semantic status tokens (Apple HIG Light system colors) */
+  --status-success-bg: rgba(52, 199, 89, 0.1);
+  --status-success-border: rgba(36, 138, 61, 0.22);
+  --status-success-text: #1c7c35;
 
-  --status-warning-bg: #fffbeb;
-  --status-warning-border: #fde68a;
-  --status-warning-text: #b45309;
+  --status-warning-bg: rgba(255, 149, 0, 0.1);
+  --status-warning-border: rgba(178, 80, 0, 0.22);
+  --status-warning-text: #a15200;
 
-  --status-danger-bg: #fff1f2;
-  --status-danger-border: #fecdd3;
-  --status-danger-text: #be123c;
+  --status-danger-bg: rgba(255, 59, 48, 0.09);
+  --status-danger-border: rgba(215, 0, 21, 0.22);
+  --status-danger-text: #c41d15;
 
-  --status-info-bg: #f0f9ff;
-  --status-info-border: #bae6fd;
-  --status-info-text: #0369a1;
+  --status-info-bg: rgba(29, 78, 137, 0.08);
+  --status-info-border: rgba(29, 78, 137, 0.2);
+  --status-info-text: #1d4e89;
 
-  --status-privacy-bg: #eef2ff;
-  --status-privacy-border: #c7d2fe;
-  --status-privacy-text: #4338ca;
+  --status-privacy-bg: rgba(88, 86, 214, 0.08);
+  --status-privacy-border: rgba(88, 86, 214, 0.22);
+  --status-privacy-text: #4644b5;
 
-  /* Elevation & overlays */
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
-  --shadow-elevated: 0 14px 36px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
-  --backdrop-scrim: rgba(15, 23, 42, 0.46);
+  /* Quiet Apple elevation & overlays */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.03);
+  --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --backdrop-scrim: rgba(0, 0, 0, 0.36);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Core surfaces (Apple dark slate hierarchy) */
-  --bg-canvas: #0b0f17;
-  --bg-surface: #131924;
-  --bg-elevated: #1a2232;
-  --bg-subtle: #1e2738;
-  --bg-hover: #273247;
-  --bg-glass: rgba(19, 25, 36, 0.82);
-  --bg-code: #070a10;
+  /* Core surfaces (True Apple macOS / iOS Dark hierarchy) */
+  --bg-canvas: #000000;
+  --bg-surface: #1c1c1e;
+  --bg-elevated: #2c2c2e;
+  --bg-subtle: #242426;
+  --bg-hover: #323236;
+  --bg-glass: rgba(28, 28, 30, 0.84);
+  --bg-code: #141416;
 
   /* Typography */
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-code: #e2e8f0;
+  --text-primary: #f5f5f7;
+  --text-secondary: #c7c7cc;
+  --text-muted: #8e8e93;
+  --text-code: #f5f5f7;
 
-  /* Borders & dividers */
-  --border-subtle: rgba(148, 163, 184, 0.16);
-  --border-strong: rgba(148, 163, 184, 0.28);
+  /* Borders & dividers (Subtle translucent hairlines) */
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
 
-  /* Brand accent (High-legibility Academic Cobalt) */
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-soft: rgba(59, 130, 246, 0.16);
-  --accent-soft-strong: rgba(59, 130, 246, 0.24);
+  /* Single restrained accent (Apple iOS Dark Blue) */
+  --accent: #0a84ff;
+  --accent-hover: #3399ff;
+  --accent-soft: rgba(10, 132, 255, 0.15);
+  --accent-soft-strong: rgba(10, 132, 255, 0.24);
   --accent-text: #ffffff;
 
-  /* AI tech-layer tokens */
-  --ai-accent-start: #38bdf8;
-  --ai-accent-mid: #60a5fa;
-  --ai-accent-end: #818cf8;
-  --ai-glow: rgba(56, 189, 248, 0.2);
-  --ai-glow-strong: rgba(56, 189, 248, 0.34);
-  --ai-border: rgba(56, 189, 248, 0.28);
-  --ai-surface-tint: linear-gradient(
-    135deg,
-    rgba(56, 189, 248, 0.09) 0%,
-    rgba(59, 130, 246, 0.07) 55%,
-    rgba(129, 140, 248, 0.09) 100%
-  );
-  --ai-thinking-bg: rgba(15, 23, 42, 0.66);
+  /* Neutralized semantic accent tokens */
+  --ai-accent-start: #0a84ff;
+  --ai-accent-mid: #0a84ff;
+  --ai-accent-end: #409cff;
+  --ai-glow: rgba(10, 132, 255, 0.14);
+  --ai-glow-strong: rgba(10, 132, 255, 0.22);
+  --ai-border: rgba(255, 255, 255, 0.12);
+  --ai-surface-tint: none;
+  --ai-thinking-bg: #1c1c1e;
 
-  /* Interactive Campus SVG Map tokens */
-  --map-bg-start: #0a1222;
-  --map-bg-end: #101c31;
-  --map-grid: rgba(148, 163, 184, 0.08);
-  --map-road: #1b2a42;
-  --map-road-stroke: rgba(56, 189, 248, 0.16);
-  --map-park: rgba(16, 185, 129, 0.12);
-  --map-park-stroke: rgba(52, 211, 153, 0.24);
-  --map-building: #182741;
-  --map-building-stroke: rgba(148, 163, 184, 0.26);
-  --map-building-active: #1e3a5f;
-  --map-label: #e2e8f0;
-  --map-label-muted: #8aa0bf;
+  /* Interactive Campus SVG Map tokens (Apple Maps Dark palette) */
+  --map-bg-start: #141416;
+  --map-bg-end: #1c1c1e;
+  --map-grid: rgba(255, 255, 255, 0.04);
+  --map-road: #2c2c2e;
+  --map-road-stroke: rgba(255, 255, 255, 0.09);
+  --map-park: rgba(48, 209, 88, 0.12);
+  --map-park-stroke: rgba(48, 209, 88, 0.24);
+  --map-building: #262629;
+  --map-building-stroke: rgba(255, 255, 255, 0.12);
+  --map-building-active: rgba(10, 132, 255, 0.22);
+  --map-label: #f5f5f7;
+  --map-label-muted: #8e8e93;
 
-  /* Semantic status tokens */
-  --status-success-bg: rgba(16, 185, 129, 0.14);
-  --status-success-border: rgba(52, 211, 153, 0.28);
-  --status-success-text: #6ee7b7;
+  /* Semantic status tokens (Apple HIG Dark system colors) */
+  --status-success-bg: rgba(48, 209, 88, 0.14);
+  --status-success-border: rgba(48, 209, 88, 0.28);
+  --status-success-text: #4cd964;
 
-  --status-warning-bg: rgba(245, 158, 11, 0.14);
-  --status-warning-border: rgba(251, 191, 36, 0.28);
-  --status-warning-text: #fcd34d;
+  --status-warning-bg: rgba(255, 159, 10, 0.14);
+  --status-warning-border: rgba(255, 159, 10, 0.28);
+  --status-warning-text: #ffd60a;
 
-  --status-danger-bg: rgba(244, 63, 94, 0.14);
-  --status-danger-border: rgba(251, 113, 133, 0.28);
-  --status-danger-text: #fda4af;
+  --status-danger-bg: rgba(255, 69, 58, 0.14);
+  --status-danger-border: rgba(255, 69, 58, 0.28);
+  --status-danger-text: #ff6961;
 
-  --status-info-bg: rgba(14, 165, 233, 0.14);
-  --status-info-border: rgba(56, 189, 248, 0.28);
-  --status-info-text: #7dd3fc;
+  --status-info-bg: rgba(10, 132, 255, 0.14);
+  --status-info-border: rgba(10, 132, 255, 0.28);
+  --status-info-text: #64b5ff;
 
-  --status-privacy-bg: rgba(99, 102, 241, 0.16);
-  --status-privacy-border: rgba(129, 140, 248, 0.3);
-  --status-privacy-text: #a5b4fc;
+  --status-privacy-bg: rgba(94, 92, 230, 0.16);
+  --status-privacy-border: rgba(94, 92, 230, 0.3);
+  --status-privacy-text: #9c9aff;
 
-  /* Elevation & overlays */
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.55);
-  --backdrop-scrim: rgba(2, 6, 23, 0.72);
+  /* Quiet dark elevation & overlays */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.36);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.62);
+  --backdrop-scrim: rgba(0, 0, 0, 0.68);
 }
 
 @layer base {
@@ -181,8 +171,10 @@
     padding: 0;
     overflow: hidden;
     font-family:
-      -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB",
-      "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+      -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     -webkit-text-size-adjust: 100% !important;
     text-size-adjust: 100% !important;
     -webkit-tap-highlight-color: transparent;
@@ -210,35 +202,29 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle AI tech surfaces & luminous accents */
+/* Calm Apple HIG materials (neutralizing legacy AI tech-feel class names) */
 .ai-brand-mark {
-  background: linear-gradient(135deg, var(--accent) 0%, var(--ai-accent-start) 100%);
-  box-shadow: 0 4px 14px -2px var(--ai-glow-strong);
+  background: var(--accent);
+  box-shadow: none;
 }
 
 .ai-hero-aurora {
-  background:
-    radial-gradient(65% 50% at 50% 0%, var(--ai-glow) 0%, transparent 72%),
-    var(--bg-canvas);
+  background: var(--bg-canvas);
 }
 
 .ai-card-surface {
-  border-color: var(--ai-border);
-  background-image: var(--ai-surface-tint);
-  box-shadow:
-    var(--shadow-card),
-    0 0 0 1px rgba(56, 189, 248, 0.04),
-    0 10px 28px -18px var(--ai-glow-strong);
+  border-color: var(--border-subtle);
+  background-color: var(--bg-surface);
+  background-image: none;
+  box-shadow: var(--shadow-card);
 }
 
 .ai-focus-ring:focus-within {
-  border-color: var(--ai-accent-start);
-  box-shadow:
-    0 0 0 3px var(--ai-glow),
-    0 8px 24px -14px var(--ai-glow-strong);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft-strong);
 }
 
-/* Streaming cursor & thinking pulse animations */
+/* Restrained motion primitives */
 @keyframes suet-cursor-blink {
   0%,
   45% {
@@ -253,12 +239,10 @@
 @keyframes suet-breathe {
   0%,
   100% {
-    transform: scale(1);
-    opacity: 0.95;
+    opacity: 0.9;
   }
   50% {
-    transform: scale(1.22);
-    opacity: 0.45;
+    opacity: 0.35;
   }
 }
 
@@ -271,27 +255,16 @@
   }
 }
 
-@keyframes suet-radar-pulse {
-  0% {
-    transform: scale(0.85);
-    opacity: 0.72;
-  }
-  100% {
-    transform: scale(1.85);
-    opacity: 0;
-  }
-}
-
 .streaming-cursor {
   display: inline-block;
   width: 2px;
   height: 1em;
-  margin-left: 3px;
+  margin-left: 2px;
   vertical-align: -0.15em;
   border-radius: 9999px;
-  background: linear-gradient(180deg, var(--ai-accent-start), var(--ai-accent-end));
-  box-shadow: 0 0 8px var(--ai-glow-strong);
-  animation: suet-cursor-blink 0.95s ease-in-out infinite;
+  background: var(--accent);
+  box-shadow: none;
+  animation: suet-cursor-blink 1s ease-in-out infinite;
 }
 
 .thinking-pulse-dot {
@@ -299,13 +272,14 @@
 }
 
 .map-route-flow {
-  animation: suet-route-flow 1.4s linear infinite;
+  animation: suet-route-flow 2s linear infinite;
 }
 
+/* Quiet static map marker halo (replaces pulsing radar ring) */
 .map-radar-ring {
   transform-box: fill-box;
   transform-origin: center;
-  animation: suet-radar-pulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  opacity: 0.2;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -315,6 +289,37 @@
   .map-radar-ring {
     animation: none;
   }
+}
+
+/* 移动端横屏全屏视频影院辅助样式 */
+.landscape-theater-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background-color: #000000;
+  overscroll-behavior: contain;
+  touch-action: manipulation;
+}
+
+.landscape-theater-stage-rotated {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  height: 100dvw;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
+}
+
+.landscape-theater-stage-native {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
 }
 
 /* 移动端安全区适配 */
@@ -398,20 +403,20 @@ dialog.hig-dialog::backdrop {
     --bg-canvas: #ffffff !important;
     --bg-surface: #ffffff !important;
     --bg-elevated: #ffffff !important;
-    --bg-subtle: #f8fafc !important;
-    --text-primary: #0f172a !important;
-    --text-secondary: #334155 !important;
-    --text-muted: #64748b !important;
-    --border-subtle: #cbd5e1 !important;
-    --border-strong: #94a3b8 !important;
-    --accent: #163b6d !important;
+    --bg-subtle: #f5f5f7 !important;
+    --text-primary: #1d1d1f !important;
+    --text-secondary: #48484a !important;
+    --text-muted: #6e6e73 !important;
+    --border-subtle: #d1d5db !important;
+    --border-strong: #9ca3af !important;
+    --accent: #1d4e89 !important;
     --accent-soft: #eff6ff !important;
     --status-success-bg: #ecfdf5 !important;
     --status-success-border: #a7f3d0 !important;
-    --status-success-text: #047857 !important;
+    --status-success-text: #1c7c35 !important;
     --status-info-bg: #f0f9ff !important;
     --status-info-border: #bae6fd !important;
-    --status-info-text: #0369a1 !important;
+    --status-info-text: #1d4e89 !important;
   }
 
   html,
@@ -420,7 +425,7 @@ dialog.hig-dialog::backdrop {
     height: auto !important;
     overflow: visible !important;
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #1d1d1f !important;
   }
 
   .no-print {
@@ -454,9 +459,9 @@ dialog.hig-dialog::backdrop {
   .print-only-area {
     position: static !important;
     box-shadow: none !important;
-    border: 1px solid #cbd5e1 !important;
+    border: 1px solid #d1d5db !important;
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #1d1d1f !important;
     max-height: none !important;
     overflow: visible !important;
   }

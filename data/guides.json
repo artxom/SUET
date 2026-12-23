@@ -136,48 +136,64 @@
       "url": "/api/media/suet-senior-transcript-ranking.mp4",
       "posterUrl": "/api/media/suet-senior-transcript-ranking.png",
       "mimeType": "video/mp4",
-      "durationSec": 18,
+      "durationSec": 74,
       "width": 1280,
       "height": 720,
-      "sizeBytes": 2549119,
+      "sizeBytes": 2639299,
       "source": "seed",
-      "caption": "包含杨浦校区地图路径（杨浦图书馆 8F → 致远楼 908）、楼层定位剖面与必带材料清单"
+      "caption": "配 AI 教师中文语音讲解与同步底部字幕：含教务核对、杨浦图书馆 8F 自助打印、模板填写、致远楼 908 盖章路线与必带材料盘点"
     },
     "storyboard": [
       {
         "sceneNo": 1,
-        "durationSec": 3,
-        "title": "片头标题与制度溯源",
-        "visualPrompt": "深蓝科技网格背景，玻璃态卡片淡入，展示上海电力大学杨浦校区成绩单与排名盖章导览标题与制度文号。",
-        "overlayText": "上海电力大学 · 杨浦校区｜大四成绩单与成绩排名办理导览",
-        "narration": "依据《大四学年材料办理须知》，带你一分钟走通成绩单打印与排名盖章全流程。"
+        "durationSec": 9,
+        "title": "开篇总览与制度依据",
+        "visualPrompt": "Apple Keynote 浅灰白画布与纯白圆角卡片淡入，展示上海电力大学杨浦校区成绩单打印与排名盖章导览标题、制度文号与四步总览卡片。",
+        "overlayText": "成绩单打印与成绩排名盖章导览｜杨浦图书馆 8 楼 → 致远楼 908",
+        "narration": "同学们好，大四成绩单和排名盖章怎么办理？今天老师依据办理须知，带大家一步步走通。"
       },
       {
         "sceneNo": 2,
-        "durationSec": 6,
-        "title": "杨浦校区动态路线导航",
-        "visualPrompt": "科技感校园平面地图，亮青色流光轨迹从杨浦图书馆动态延伸至致远楼，节点弹出脉冲定位圈。",
-        "overlayText": "路线：杨浦图书馆 8 楼 → 致远楼 908 室",
-        "narration": "先前往杨浦图书馆八楼自助打印纸质成绩单，再前往致远楼九零八找文文老师盖章。"
+        "durationSec": 10,
+        "title": "教务系统核对电子成绩",
+        "visualPrompt": "左侧极简浏览器窗口展示教务系统电子成绩单三项核验项并随语音依次勾选，右侧说明线上提前核对学分与绩点。",
+        "overlayText": "STEP 01｜教务系统线上核对电子成绩单、学分与绩点",
+        "narration": "第一步，请先登录教务系统查看电子成绩单。提前核对各学期学分与绩点，确认准确无误。"
       },
       {
         "sceneNo": 3,
-        "durationSec": 5,
-        "title": "双楼栋楼层立体剖面定位",
-        "visualPrompt": "左右双楼栋 8F 与 9F 电梯指示灯逐层点亮，高亮标注图书馆 8 楼自助打印区与致远楼 908 集中盖章时间。",
-        "overlayText": "杨浦图书馆 8F 自助打印｜致远楼 908 周二/周四下午集中盖章（次日后领）",
-        "narration": "纸质成绩单无需找辅导员；排名盖章固定在每周二、周四下午办理，次日后领取。"
+        "durationSec": 14,
+        "title": "杨浦图书馆 8 楼自助打印",
+        "visualPrompt": "左侧杨浦校区矢量平面地图高亮杨浦图书馆并泛起柔和脉冲圈，右侧楼层电梯平滑升至 8F 并点亮约 5 分钟无需找辅导员提示。",
+        "overlayText": "STEP 02｜杨浦图书馆 8F 携一卡通自助打印（约 5 分钟，无需找辅导员）",
+        "narration": "第二步，带好校园一卡通前往杨浦图书馆 8 楼。在自助打印终端即可直接打印纸质版成绩单。整个过程约 5 分钟，不需要单独找辅导员。"
       },
       {
         "sceneNo": 4,
-        "durationSec": 4,
-        "title": "必带材料打勾盘点与绩点提醒",
-        "visualPrompt": "材料清单卡片依次弹出并触发翡翠绿勾选动效，底部亮起琥珀黄提醒横条。",
-        "overlayText": "☑ 纸质成绩单  ☑ 成绩排名个人证明  ⚠ 升学就业填报绩点须与成绩单完全一致",
-        "narration": "请务必核对升学与就业申报绩点，确保与官方成绩单完全一致。"
+        "durationSec": 11,
+        "title": "填写《成绩排名个人证明》",
+        "visualPrompt": "左侧展示《成绩排名个人证明》学院参考模板逐项填写动效，右侧高亮文文老师 15821102966 排名咨询卡片。",
+        "overlayText": "STEP 03｜按学院参考模板填写打印《成绩排名个人证明》",
+        "narration": "第三步，按学院参考模板填写成绩排名个人证明。填写打印好纸质版，有疑问可先咨询文文老师。"
+      },
+      {
+        "sceneNo": 5,
+        "durationSec": 16,
+        "title": "致远楼 908 集中盖章",
+        "visualPrompt": "杨浦校区地图动态绘制平滑曲线由杨浦图书馆 8F 延伸至致远楼 908，右侧依次点亮每周二/周四下午集中盖章、次日后领取与文文老师联系方式。",
+        "overlayText": "STEP 04｜周二/周四下午至致远楼 908 找文文老师（15821102966）盖章，次日后领取",
+        "narration": "第四步，带齐两份材料前往杨浦校区致远楼 908。每周二、周四下午，找文文老师集中办理盖章。材料次日后领取，联系可拨打屏幕上的联系电话。"
+      },
+      {
+        "sceneNo": 6,
+        "durationSec": 15,
+        "title": "必带材料盘点与绩点提醒",
+        "visualPrompt": "三张材料清单卡片随语音依次触发苹果绿勾选动效，底部淡入琥珀黄提醒横条强调升学就业填报绩点须与成绩单完全一致。",
+        "overlayText": "☑ 校园一卡通  ☑ 纸质版成绩单  ☑ 成绩排名个人证明｜⚠ 填报绩点须与成绩单完全一致",
+        "narration": "出发前核对三样：一卡通、成绩单和排名证明。最后提醒，升学就业填报绩点须与成绩单完全一致。祝同学们办理顺利！"
       }
     ],
-    "externalVideoPrompt": "Modern clean tech-blue motion graphics explainer video (16:9, 1280x720) for Shanghai University of Electric Power campus guide: animated isometric campus map route from Yangpu Library 8F self-service printer to Zhiyuan Building Room 908, crisp glassmorphism step cards, glowing cyan path line, emerald checklist animation, amber GPA accuracy reminder.",
+    "externalVideoPrompt": "Clean Apple Keynote light-neutral instructional video (16:9, 1280x720, 30fps) with warm Chinese female teacher voiceover and burned-in bottom subtitles for Shanghai University of Electric Power campus guide: calm step-by-step cards, animated Yangpu campus vector map from Yangpu Library 8F to Zhiyuan Building 908, 8F elevator bar, green material checklist animation, and amber GPA consistency reminder.",
     "aiGenerated": false,
     "updatedAt": "2026-09-01T08:00:00+08:00"
   },
@@ -348,48 +364,64 @@
       "url": "/api/media/suet-student-id-certificate.mp4",
       "posterUrl": "/api/media/suet-student-id-certificate.png",
       "mimeType": "video/mp4",
-      "durationSec": 20,
+      "durationSec": 91,
       "width": 1280,
       "height": 720,
-      "sizeBytes": 2825655,
+      "sizeBytes": 3067297,
       "source": "seed",
-      "caption": "包含行政楼 802 ⇄ 致远楼 908 双楼导航、学生证补办 5 步流程图与在读证明申请要点"
+      "caption": "配 AI 教师中文语音讲解与同步底部字幕：含杨浦 802 / 临港学术楼双校区交件、补办 5 步流转、致远楼 908 自助注册章与在读证明申领"
     },
     "storyboard": [
       {
         "sceneNo": 1,
-        "durationSec": 3,
-        "title": "片头标题与服务范围",
-        "visualPrompt": "深邃蓝灰科技网格背景，玻璃态卡片展示学生证补办、注册章与在读证明导览标题。",
-        "overlayText": "上海电力大学 · 办事导览｜学生证补办、注册章与在读证明",
-        "narration": "学生证丢失补办、学期注册盖章和在读证明怎么跑最省时？一图看懂办理路径。"
+        "durationSec": 11,
+        "title": "开篇总览与服务范围",
+        "visualPrompt": "Apple Keynote 浅灰白画布与纯白卡片淡入，展示学生证补办、常规学期注册章与在读证明三大事务范围卡片。",
+        "overlayText": "学生证补办、注册章与在读证明导览｜双校区事务中心 → 致远楼 908 · 一网通办",
+        "narration": "同学们好，学生证补办、注册章和在读证明怎么办？老师帮你把杨浦与临港校区的办理路线一次理清。"
       },
       {
         "sceneNo": 2,
-        "durationSec": 6,
-        "title": "双楼栋定位与临港校区指引",
-        "visualPrompt": "杨浦校区地图高亮流光双向连线行政中心 802 与致远楼 908，右侧楼层电梯动画定位 8F 与 9F，角落注记临港校区窗口。",
-        "overlayText": "行政中心 802（学生事务中心）⇄ 致远楼 908（学院盖章 & 桌台自助注册章）",
-        "narration": "杨浦校区在长阳行政中心 802 受理，临港校区在学术楼一楼大厅本科生事务窗口。"
+        "durationSec": 21,
+        "title": "双校区事务中心窗口交件",
+        "visualPrompt": "顶部呈现一卡通与一寸照片必带条，下方左右双校区卡片依次高亮杨浦长阳行政中心 802 室与临港学术楼一楼大厅本科生事务窗口，底部点亮填表及火车票优惠卡操作。",
+        "overlayText": "杨浦：长阳行政中心 802 室｜临港：学术楼一楼大厅“本科生事务”窗口｜携一卡通与一寸照",
+        "narration": "补办学生证，需携一卡通和一寸彩色免冠照片。杨浦校区请到长阳行政中心 802 室窗口办理。临港校区请到学术楼一楼大厅本科生事务窗口。现场填补办登记表，外地生同步领贴火车票优惠卡。"
       },
       {
         "sceneNo": 3,
-        "durationSec": 6,
-        "title": "学生证补办 5 步动态流程图",
-        "visualPrompt": "横向 5 节点流光流程图依次点亮，清晰标注 30 个工作日周期、火车票优惠卡写卡与致远楼 908 桌台自助盖章。",
-        "overlayText": "① 事务中心填表 → ② 学院审核 → ③ 学生处受理 → ④ 30工作日返院写卡盖章 → ⑤ 学院领取",
-        "narration": "补办实行五步试行流程，学生处受理约三十个工作日后返还学院写卡盖章，再由本人领取。"
+        "durationSec": 21,
+        "title": "学生证补办五步流转与周期",
+        "visualPrompt": "横向五节点进度轨道随语音从①交件平滑推进至②致远楼 908 审核、③学生处受理、④30 工作日返院写卡盖注册章、⑤致远楼 908 领证，下方卡片同步切换当前阶段详情。",
+        "overlayText": "① 事务中心交件 → ② 致远楼 908 审核 → ③ 学生处受理 → ④ 30 工作日返院写卡盖章 → ⑤ 领证",
+        "narration": "交件后，经办人员定期汇总送致远楼 908 审核。学院审核盖章后，交由学校学生处正式受理制证。约 30 个工作日返还学院，统一写卡并盖注册章。完成后至致远楼 908 领取新证，建议尽早办理。"
       },
       {
         "sceneNo": 4,
-        "durationSec": 5,
-        "title": "随身材料与在读证明线上要点",
-        "visualPrompt": "清单卡片逐条勾选一卡通、一寸照片与在读证明一网通办邮箱备注提示。",
-        "overlayText": "☑ 一卡通  ☑ 一寸彩色免冠照片  ☑ 一网通办【在读证明通用模板】备注邮箱收电子版",
-        "narration": "办理在读证明请在一网通办选择通用模板并备注个人邮箱，纸质版前往行政楼 802 领取。"
+        "durationSec": 11,
+        "title": "常规学期注册章自助盖章",
+        "visualPrompt": "左侧杨浦校区地图聚焦致远楼 908，右侧卡片强调常规学期注册章直接至致远楼 908 桌台自助盖章、无需预约集中时段。",
+        "overlayText": "常规学期注册章｜致远楼 908 桌台自助盖章（无需集中预约）",
+        "narration": "如果只是平时每学期盖注册章，流程就更快捷。直接到致远楼 908 桌台自助盖章，无需集中预约。"
+      },
+      {
+        "sceneNo": 5,
+        "durationSec": 17,
+        "title": "在读证明线上与纸质办理",
+        "visualPrompt": "三列极简步骤卡片随语音依次点亮：一网通办选【在读证明通用模板】→ 通知辅导员审核并备注个人邮箱收电子版 → 纸质版至行政楼 802 领取。",
+        "overlayText": "一网通办【在读证明通用模板】→ 备注邮箱收电子版｜纸质版：行政楼 802 领取",
+        "narration": "申请在读证明，登录一网通办选在读证明通用模板。提交后通知辅导员审核，备注个人邮箱收电子版。如需纸质版在读证明，前往行政楼 802 领取即可。"
+      },
+      {
+        "sceneNo": 6,
+        "durationSec": 11,
+        "title": "随身材料核对与办理贴士",
+        "visualPrompt": "三项随身材料清单依次勾选确认，底部展示致远楼 908 文文老师（15821102966）与补办约 30 工作日提前安排提示。",
+        "overlayText": "☑ 一卡通  ☑ 一寸彩色免冠照片  ☑ 个人常用邮箱｜致远楼 908 文文老师 15821102966",
+        "narration": "记得备齐一卡通、一寸照片，并留好个人常用邮箱。有疑问欢迎随时联系致远楼 908 文文老师。"
       }
     ],
-    "externalVideoPrompt": "Sleek futuristic tech-blue campus explainer video (16:9, 1280x720) for Shanghai University of Electric Power student ID replacement and enrollment certificate: animated two-building map connecting Admin Building 802 and Zhiyuan Building 908, glowing 5-step process pipeline highlighting 30 working days, checklist animation for campus card, 1-inch photo, and online e-hall email delivery.",
+    "externalVideoPrompt": "Clean Apple Keynote light-neutral instructional video (16:9, 1280x720, 30fps) with warm Chinese female teacher voiceover and burned-in bottom subtitles for Shanghai University of Electric Power student ID replacement, semester registration stamp, and enrollment certificate: dual-campus cards (Yangpu Admin Center 802 and Lingang Academic Building 1F), animated 5-step process pipeline highlighting 30 working days, Zhiyuan 908 self-service stamp highlight, and 3-column e-hall workflow.",
     "aiGenerated": false,
     "updatedAt": "2026-09-01T08:00:00+08:00"
   },
