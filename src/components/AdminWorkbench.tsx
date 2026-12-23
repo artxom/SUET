@@ -1,16 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BarChart3,
   CheckCircle2,
+  Clapperboard,
   Cpu,
   FileText,
   Lock,
   RefreshCw,
+  Settings,
   ShieldAlert,
 } from 'lucide-react';
 import type {
   AuditLogEntry,
+  CampusProcessGuide,
   CollegeConfig,
   FormSubmissionRecord,
+  LlmAdminConfig,
+  LlmProviderPreset,
+  LlmUsageStats,
   PolicyDocument,
   SystemStatus,
   VerifiedQA,
@@ -18,10 +25,16 @@ import type {
 import {
   fetchAuditLogs,
   fetchFormSubmissions,
+  fetchGuides,
+  fetchLlmConfig,
+  fetchLlmUsage,
   fetchPolicies,
   fetchVerifiedQAs,
 } from '../api/client';
 import { PolicyGovernanceTab } from './admin/PolicyGovernanceTab';
+import { MediaGuidesTab } from './admin/MediaGuidesTab';
+import { LlmConfigTab } from './admin/LlmConfigTab';
+import { TokenBillingTab } from './admin/TokenBillingTab';
 import { VerifiedQATab } from './admin/VerifiedQATab';
 import { AuditLogsTab } from './admin/AuditLogsTab';
 import { FormLedgerTab } from './admin/FormLedgerTab';
@@ -35,7 +48,30 @@ interface AdminWorkbenchProps {
   onCollegeUpdated: (college: CollegeConfig) => void;
 }
 
-type AdminTab = 'policies' | 'qas' | 'audit' | 'forms' | 'settings';
+type AdminTab =
+  | 'policies'
+  | 'guides'
+  | 'llm'
+  | 'billing'
+  | 'qas'
+  | 'audit'
+  | 'forms'
+  | 'settings';
+
+function formatCompactTokens(tokens: number): string {
+  if (!Number.isFinite(tokens) || tokens <= 0) return '0';
+  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(2)}M`;
+  if (tokens >= 10_000) return `${(tokens / 1_000).toFixed(1)}K`;
+  if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(2)}K`;
+  return tokens.toLocaleString();
+}
+
+function formatKpiCost(cost: number, currency: 'CNY' | 'USD'): string {
+  const sym = currency === 'USD' ? '$' : '¥';
+  if (!Number.isFinite(cost) || cost <= 0) return `${sym}0.00`;
+  if (cost < 0.01) return `${sym}${cost.toFixed(4)}`;
+  return `${sym}${cost.toFixed(2)}`;
+}
 
 export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
   college,
@@ -46,9 +82,14 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
 }) => {
   const [tab, setTab] = useState<AdminTab>('policies');
   const [policies, setPolicies] = useState<PolicyDocument[]>([]);
+  const [guides, setGuides] = useState<CampusProcessGuide[]>([]);
   const [qas, setQas] = useState<VerifiedQA[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [submissions, setSubmissions] = useState<FormSubmissionRecord[]>([]);
+  const [llmConfig, setLlmConfig] = useState<LlmAdminConfig | null>(null);
+  const [llmPresets, setLlmPresets] = useState<LlmProviderPreset[]>([]);
+  const [llmUsage, setLlmUsage] = useState<LlmUsageStats | null>(null);
+
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'info' | 'error' } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -75,18 +116,51 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [pRes, qRes, aRes, sRes] = await Promise.all([
+      const [pRes, gRes, llmRes, usageRes, qRes, aRes, sRes] = await Promise.allSettled([
         fetchPolicies(),
+        fetchGuides(),
+        fetchLlmConfig(),
+        fetchLlmUsage(),
         fetchVerifiedQAs(),
         fetchAuditLogs(),
         fetchFormSubmissions(),
       ]);
-      setPolicies(pRes.policies);
-      setQas(qRes.verifiedQAs);
-      setAuditLogs(aRes.logs);
-      setSubmissions(sRes.submissions);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '数据加载失败', 'error');
+
+      let firstErr: string | null = null;
+      const captureErr = (r: PromiseSettledResult<unknown>) => {
+        if (r.status === 'rejected' && !firstErr) {
+          firstErr = r.reason instanceof Error ? r.reason.message : '部分后台数据加载失败';
+        }
+      };
+
+      if (pRes.status === 'fulfilled') setPolicies(pRes.value.policies);
+      else captureErr(pRes);
+
+      if (gRes.status === 'fulfilled') setGuides(gRes.value.guides);
+      else captureErr(gRes);
+
+      if (llmRes.status === 'fulfilled') {
+        setLlmConfig(llmRes.value.config);
+        setLlmPresets(llmRes.value.presets);
+      } else {
+        captureErr(llmRes);
+      }
+
+      if (usageRes.status === 'fulfilled') setLlmUsage(usageRes.value.stats);
+      else captureErr(usageRes);
+
+      if (qRes.status === 'fulfilled') setQas(qRes.value.verifiedQAs);
+      else captureErr(qRes);
+
+      if (aRes.status === 'fulfilled') setAuditLogs(aRes.value.logs);
+      else captureErr(aRes);
+
+      if (sRes.status === 'fulfilled') setSubmissions(sRes.value.submissions);
+      else captureErr(sRes);
+
+      if (firstErr) {
+        showToast(firstErr, 'error');
+      }
     } finally {
       setLoading(false);
     }
@@ -97,36 +171,120 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
     onDataUpdated();
   }, [loadAll, onDataUpdated]);
 
+  const handleLlmConfigUpdated = useCallback(
+    async (nextConfig: LlmAdminConfig) => {
+      setLlmConfig(nextConfig);
+      onDataUpdated();
+      try {
+        const usageRes = await fetchLlmUsage();
+        setLlmUsage(usageRes.stats);
+      } catch {
+        // Ignore non-blocking refresh error
+      }
+    },
+    [onDataUpdated]
+  );
+
+  const handleUsageChange = useCallback(
+    (nextStats: LlmUsageStats, syncBootstrap = false) => {
+      setLlmUsage(nextStats);
+      if (syncBootstrap) {
+        onDataUpdated();
+      }
+    },
+    [onDataUpdated]
+  );
+
+  const handleUsageRefresh = useCallback(async () => {
+    try {
+      const usageRes = await fetchLlmUsage();
+      setLlmUsage(usageRes.stats);
+      onDataUpdated();
+    } catch {
+      // Ignore non-blocking refresh error
+    }
+  }, [onDataUpdated]);
+
   useEffect(() => {
     loadAll();
   }, [loadAll]);
 
-  const kpiItems = [
-    { label: '现行制度', value: status.stats.activeDocs, tone: 'text-[var(--accent)]' },
-    { label: '已归档', value: status.stats.archivedDocs, tone: 'text-[var(--text-secondary)]' },
+  const guideCount = guides.length > 0 ? guides.length : (status.stats.guideCount ?? 0);
+  const videoGuideCount =
+    guides.length > 0
+      ? guides.filter((g) => Boolean(g.video)).length
+      : (status.stats.videoGuideCount ?? 0);
+  const totalTokens = llmUsage?.totalTokens ?? status.stats.totalTokensUsed ?? 0;
+  const totalCost = llmUsage?.totalEstimatedCost ?? status.stats.totalEstimatedCost ?? 0;
+  const billingCurrency = llmUsage?.currency ?? status.stats.billingCurrency ?? 'CNY';
+  const llmOnline = llmConfig
+    ? llmConfig.enabled && llmConfig.hasApiKey
+    : status.llmMode === 'live_llm';
+
+  const kpiItems: Array<{
+    label: string;
+    value: string | number;
+    sub?: string;
+    tone: string;
+    targetTab: AdminTab;
+  }> = [
     {
-      label: '校准 QA',
-      value: status.stats.activeVerifiedQAs,
-      tone: 'text-[var(--status-success-text)]',
+      label: '现行制度',
+      value: status.stats.activeDocs,
+      sub: `归档 ${status.stats.archivedDocs}`,
+      tone: 'text-[var(--accent)]',
+      targetTab: 'policies',
+    },
+    {
+      label: '导览 / 视频',
+      value: `${guideCount} / ${videoGuideCount}`,
+      sub: '办事导览资产',
+      tone: 'text-[var(--status-info-text)]',
+      targetTab: 'guides',
     },
     {
       label: '安全拦截',
       value: status.stats.auditBlockedCount,
+      sub: `台账 ${status.stats.formSubmissionCount}`,
       tone: 'text-[var(--status-danger-text)]',
+      targetTab: 'audit',
     },
     {
-      label: '表单回执',
-      value: status.stats.formSubmissionCount,
-      tone: 'text-[var(--status-privacy-text)]',
+      label: '累计 Token',
+      value: formatCompactTokens(totalTokens),
+      sub: '点击查看计费',
+      tone: 'text-[var(--text-primary)]',
+      targetTab: 'billing',
+    },
+    {
+      label: '预估费用',
+      value: formatKpiCost(totalCost, billingCurrency),
+      sub: billingCurrency === 'USD' ? '美元计价' : '人民币计价',
+      tone: 'text-[var(--status-success-text)]',
+      targetTab: 'billing',
     },
   ];
 
-  const tabs: Array<{ id: AdminTab; label: string; count?: number; icon: React.ComponentType<{ className?: string }> }> = [
+  const tabs: Array<{
+    id: AdminTab;
+    label: string;
+    count?: number;
+    statusDot?: 'online' | 'offline';
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
     { id: 'policies', label: '制度版本', icon: FileText },
+    { id: 'guides', label: '视频导览', count: guideCount, icon: Clapperboard },
+    {
+      id: 'llm',
+      label: '模型接入',
+      statusDot: llmOnline ? 'online' : 'offline',
+      icon: Cpu,
+    },
+    { id: 'billing', label: '用量计费', icon: BarChart3 },
     { id: 'qas', label: '校准 QA', icon: CheckCircle2 },
     { id: 'audit', label: '安全审计', count: auditLogs.length, icon: ShieldAlert },
     { id: 'forms', label: '隐私台账', count: submissions.length, icon: Lock },
-    { id: 'settings', label: '学院设置', icon: Cpu },
+    { id: 'settings', label: '学院设置', icon: Settings },
   ];
 
   return (
@@ -150,17 +308,28 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
         {/* Compact tabular-nums KPI Strip */}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
           {kpiItems.map((item, idx) => (
-            <div
+            <button
               key={item.label}
-              className={`rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 shadow-[var(--shadow-card)] ${
-                idx === kpiItems.length - 1 ? 'col-span-2 sm:col-span-1' : ''
-              }`}
+              type="button"
+              onClick={() => setTab(item.targetTab)}
+              className={`group rounded-2xl border bg-[var(--bg-surface)] px-4 py-3 text-left shadow-[var(--shadow-card)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] ${
+                tab === item.targetTab
+                  ? 'border-[var(--accent)]/50'
+                  : 'border-[var(--border-subtle)]'
+              } ${idx === kpiItems.length - 1 ? 'col-span-2 sm:col-span-1' : ''}`}
             >
-              <div className="text-[11px] font-medium text-[var(--text-muted)]">{item.label}</div>
+              <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-[var(--text-muted)]">
+                <span>{item.label}</span>
+              </div>
               <div className={`tnum mt-1 text-2xl font-semibold tracking-tight ${item.tone}`}>
                 {item.value}
               </div>
-            </div>
+              {item.sub && (
+                <div className="tnum mt-0.5 text-[10.5px] text-[var(--text-muted)]">
+                  {item.sub}
+                </div>
+              )}
+            </button>
           ))}
         </div>
 
@@ -183,6 +352,20 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
                 >
                   <Icon className="h-3.5 w-3.5" />
                   <span>{item.label}</span>
+                  {item.statusDot && (
+                    <span
+                      aria-label={item.statusDot === 'online' ? '在线' : '离线'}
+                      className={`h-2 w-2 rounded-full ${
+                        item.statusDot === 'online'
+                          ? active
+                            ? 'bg-emerald-300'
+                            : 'bg-[var(--status-success-text)]'
+                          : active
+                            ? 'bg-white/45'
+                            : 'bg-[var(--border-strong)]'
+                      }`}
+                    />
+                  )}
                   {typeof item.count === 'number' && (
                     <span
                       className={`tnum rounded-full px-1.5 py-0.5 text-[10.5px] leading-none ${
@@ -221,6 +404,34 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
           />
         )}
 
+        {tab === 'guides' && (
+          <MediaGuidesTab
+            college={college}
+            guides={guides}
+            policies={policies}
+            onRefresh={handleRefreshAll}
+            onToast={showToast}
+          />
+        )}
+
+        {tab === 'llm' && (
+          <LlmConfigTab
+            config={llmConfig}
+            presets={llmPresets}
+            onUpdated={handleLlmConfigUpdated}
+            onUsageRefresh={handleUsageRefresh}
+            onToast={showToast}
+          />
+        )}
+
+        {tab === 'billing' && (
+          <TokenBillingTab
+            initialStats={llmUsage}
+            onStatsChange={handleUsageChange}
+            onToast={showToast}
+          />
+        )}
+
         {tab === 'qas' && (
           <VerifiedQATab qas={qas} onRefresh={handleRefreshAll} onToast={showToast} />
         )}
@@ -236,6 +447,7 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
             onCollegeUpdated={onCollegeUpdated}
             onRefresh={handleRefreshAll}
             onToast={showToast}
+            onOpenLlmConfig={() => setTab('llm')}
           />
         )}
       </div>

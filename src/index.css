@@ -4,12 +4,12 @@
   color-scheme: light;
 
   /* Core surfaces */
-  --bg-canvas: #f5f6f8;
+  --bg-canvas: #f4f6fa;
   --bg-surface: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-subtle: #eef1f5;
-  --bg-hover: #e6ebf2;
-  --bg-glass: rgba(255, 255, 255, 0.88);
+  --bg-subtle: #eef2f7;
+  --bg-hover: #e5ebf3;
+  --bg-glass: rgba(255, 255, 255, 0.84);
   --bg-code: #0f172a;
 
   /* Typography */
@@ -22,12 +22,41 @@
   --border-subtle: #e2e8f0;
   --border-strong: #cbd5e1;
 
-  /* Brand accent (Academic Navy) */
+  /* Brand accent (SUET Electric Navy) */
   --accent: #163b6d;
   --accent-hover: #102d54;
   --accent-soft: rgba(22, 59, 109, 0.08);
   --accent-soft-strong: rgba(22, 59, 109, 0.14);
   --accent-text: #ffffff;
+
+  /* AI tech-layer tokens */
+  --ai-accent-start: #0284c7;
+  --ai-accent-mid: #2563eb;
+  --ai-accent-end: #4f46e5;
+  --ai-glow: rgba(37, 99, 235, 0.13);
+  --ai-glow-strong: rgba(2, 132, 199, 0.22);
+  --ai-border: rgba(37, 99, 235, 0.22);
+  --ai-surface-tint: linear-gradient(
+    135deg,
+    rgba(2, 132, 199, 0.055) 0%,
+    rgba(37, 99, 235, 0.04) 55%,
+    rgba(79, 70, 229, 0.05) 100%
+  );
+  --ai-thinking-bg: #f8fafd;
+
+  /* Interactive Campus SVG Map tokens */
+  --map-bg-start: #eef4fb;
+  --map-bg-end: #e5eef8;
+  --map-grid: rgba(22, 59, 109, 0.06);
+  --map-road: #ffffff;
+  --map-road-stroke: rgba(148, 163, 184, 0.34);
+  --map-park: rgba(16, 185, 129, 0.11);
+  --map-park-stroke: rgba(16, 185, 129, 0.24);
+  --map-building: #dce6f3;
+  --map-building-stroke: rgba(22, 59, 109, 0.22);
+  --map-building-active: #dbeafe;
+  --map-label: #1e293b;
+  --map-label-muted: #64748b;
 
   /* Semantic status tokens */
   --status-success-bg: #ecfdf5;
@@ -52,8 +81,8 @@
 
   /* Elevation & overlays */
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
-  --shadow-elevated: 0 12px 32px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
-  --backdrop-scrim: rgba(15, 23, 42, 0.42);
+  --shadow-elevated: 0 14px 36px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --backdrop-scrim: rgba(15, 23, 42, 0.46);
 }
 
 [data-theme="dark"] {
@@ -65,7 +94,7 @@
   --bg-elevated: #1a2232;
   --bg-subtle: #1e2738;
   --bg-hover: #273247;
-  --bg-glass: rgba(19, 25, 36, 0.88);
+  --bg-glass: rgba(19, 25, 36, 0.82);
   --bg-code: #070a10;
 
   /* Typography */
@@ -84,6 +113,35 @@
   --accent-soft: rgba(59, 130, 246, 0.16);
   --accent-soft-strong: rgba(59, 130, 246, 0.24);
   --accent-text: #ffffff;
+
+  /* AI tech-layer tokens */
+  --ai-accent-start: #38bdf8;
+  --ai-accent-mid: #60a5fa;
+  --ai-accent-end: #818cf8;
+  --ai-glow: rgba(56, 189, 248, 0.2);
+  --ai-glow-strong: rgba(56, 189, 248, 0.34);
+  --ai-border: rgba(56, 189, 248, 0.28);
+  --ai-surface-tint: linear-gradient(
+    135deg,
+    rgba(56, 189, 248, 0.09) 0%,
+    rgba(59, 130, 246, 0.07) 55%,
+    rgba(129, 140, 248, 0.09) 100%
+  );
+  --ai-thinking-bg: rgba(15, 23, 42, 0.66);
+
+  /* Interactive Campus SVG Map tokens */
+  --map-bg-start: #0a1222;
+  --map-bg-end: #101c31;
+  --map-grid: rgba(148, 163, 184, 0.08);
+  --map-road: #1b2a42;
+  --map-road-stroke: rgba(56, 189, 248, 0.16);
+  --map-park: rgba(16, 185, 129, 0.12);
+  --map-park-stroke: rgba(52, 211, 153, 0.24);
+  --map-building: #182741;
+  --map-building-stroke: rgba(148, 163, 184, 0.26);
+  --map-building-active: #1e3a5f;
+  --map-label: #e2e8f0;
+  --map-label-muted: #8aa0bf;
 
   /* Semantic status tokens */
   --status-success-bg: rgba(16, 185, 129, 0.14);
@@ -109,7 +167,7 @@
   /* Elevation & overlays */
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
   --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.55);
-  --backdrop-scrim: rgba(2, 6, 23, 0.68);
+  --backdrop-scrim: rgba(2, 6, 23, 0.72);
 }
 
 @layer base {
@@ -152,6 +210,113 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Subtle AI tech surfaces & luminous accents */
+.ai-brand-mark {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--ai-accent-start) 100%);
+  box-shadow: 0 4px 14px -2px var(--ai-glow-strong);
+}
+
+.ai-hero-aurora {
+  background:
+    radial-gradient(65% 50% at 50% 0%, var(--ai-glow) 0%, transparent 72%),
+    var(--bg-canvas);
+}
+
+.ai-card-surface {
+  border-color: var(--ai-border);
+  background-image: var(--ai-surface-tint);
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 1px rgba(56, 189, 248, 0.04),
+    0 10px 28px -18px var(--ai-glow-strong);
+}
+
+.ai-focus-ring:focus-within {
+  border-color: var(--ai-accent-start);
+  box-shadow:
+    0 0 0 3px var(--ai-glow),
+    0 8px 24px -14px var(--ai-glow-strong);
+}
+
+/* Streaming cursor & thinking pulse animations */
+@keyframes suet-cursor-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes suet-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 0.45;
+  }
+}
+
+@keyframes suet-route-flow {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes suet-radar-pulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+.streaming-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, var(--ai-accent-start), var(--ai-accent-end));
+  box-shadow: 0 0 8px var(--ai-glow-strong);
+  animation: suet-cursor-blink 0.95s ease-in-out infinite;
+}
+
+.thinking-pulse-dot {
+  animation: suet-breathe 1.6s ease-in-out infinite;
+}
+
+.map-route-flow {
+  animation: suet-route-flow 1.4s linear infinite;
+}
+
+.map-radar-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: suet-radar-pulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .streaming-cursor,
+  .thinking-pulse-dot,
+  .map-route-flow,
+  .map-radar-ring {
+    animation: none;
+  }
+}
+
 /* 移动端安全区适配 */
 .pb-safe {
   padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
@@ -182,10 +347,14 @@ dialog.hig-dialog[data-size="lg"] {
   max-width: min(100vw, 52rem);
 }
 
+dialog.hig-dialog[data-size="xl"] {
+  max-width: min(100vw, 60rem);
+}
+
 dialog.hig-dialog::backdrop {
   background: var(--backdrop-scrim);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 @media (max-width: 767px) {

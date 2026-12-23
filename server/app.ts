@@ -3,19 +3,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Express } from 'express';
 import type {
+  CampusProcessGuide,
   ChatRequest,
   DocumentStatus,
+  LlmConfigUpdateRequest,
+  LlmProviderPresetId,
   PolicyDocument,
   SystemStatus,
   VerifiedQA,
 } from '../shared/types.js';
 import { loadConfig, type AppConfig } from './core/config.js';
-import { createLLMClient, type FetchLike, type LLMClient } from './core/llmClient.js';
+import {
+  createLLMClient,
+  isValidHttpUrl,
+  LLM_PROVIDER_PRESETS,
+  type FetchLike,
+  type LLMClient,
+  type RuntimeLlmConfig,
+} from './core/llmClient.js';
 import {
   AppError,
   applySecurityMiddleware,
   createErrorHandler,
   createRateLimiter,
+  sanitizeErrorMessage,
 } from './core/security.js';
 import { createStore, type CampusStore } from './core/storage.js';
 import { APP_VERSION, DATA_SCHEMA_VERSION } from './core/version.js';
@@ -25,8 +36,14 @@ import {
   maskPIIInText,
 } from './modules/guardrails/index.js';
 import { cleanAndChunkDocument } from './modules/ingestion/index.js';
+import {
+  generateGuideWithAI,
+  matchGuidesForQuery,
+  resolveMediaFilePath,
+  saveUploadedMedia,
+} from './modules/mediaGuides/index.js';
 import { submitPrivateForm } from './modules/privacyForms/index.js';
-import { handleChatQuery } from './modules/rag/index.js';
+import { handleChatQuery, streamChatQuery } from './modules/rag/index.js';
 
 export interface CreateAppOptions {
   rootDir?: string;
@@ -58,7 +75,22 @@ const MAX_SHORT_TEXT_LENGTH = 200;
 const MAX_QA_QUESTION_LENGTH = 500;
 const MAX_QA_ANSWER_LENGTH = 4000;
 
-function assertOptionalString(value: unknown, fieldLabel: string, maxLen: number): string | undefined {
+const VALID_PRESET_IDS = new Set<LlmProviderPresetId>([
+  'deepseek',
+  'dashscope',
+  'volcengine',
+  'siliconflow',
+  'moonshot',
+  'openai',
+  'gemini',
+  'custom',
+]);
+
+function assertOptionalString(
+  value: unknown,
+  fieldLabel: string,
+  maxLen: number
+): string | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== 'string') {
     throw new AppError(`${fieldLabel}格式无效`, 400);
@@ -99,6 +131,154 @@ function assertOptionalStringArray(
   return cleaned;
 }
 
+function assertOptionalNumber(
+  value: unknown,
+  fieldLabel: string,
+  min: number,
+  max: number
+): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num) || num < min || num > max) {
+    throw new AppError(`${fieldLabel}必须在 ${min} 到 ${max} 之间`, 400);
+  }
+  return num;
+}
+
+function safeDecodeHeader(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  try {
+    return decodeURIComponent(value.trim());
+  } catch {
+    return value.trim();
+  }
+}
+
+function parseLlmConfigUpdate(body: Record<string, unknown>): LlmConfigUpdateRequest {
+  const patch: LlmConfigUpdateRequest = {};
+
+  if (body.enabled !== undefined) patch.enabled = Boolean(body.enabled);
+  if (body.presetId !== undefined) {
+    if (typeof body.presetId !== 'string' || !VALID_PRESET_IDS.has(body.presetId as LlmProviderPresetId)) {
+      throw new AppError('不支持的大模型服务商预设标识', 400);
+    }
+    patch.presetId = body.presetId as LlmProviderPresetId;
+  }
+  const providerName = assertOptionalString(body.providerName, '服务商名称', 120);
+  if (providerName !== undefined && providerName.length > 0) {
+    patch.providerName = providerName;
+  }
+  const baseUrl = assertOptionalString(body.baseUrl, 'API Base URL', 300);
+  if (baseUrl !== undefined && baseUrl.length > 0) {
+    if (!isValidHttpUrl(baseUrl)) {
+      throw new AppError('API Base URL 必须为有效的 http:// 或 https:// 地址', 400);
+    }
+    patch.baseUrl = baseUrl;
+  }
+  const model = assertOptionalString(body.model, '模型名称', 160);
+  if (model !== undefined && model.length > 0) {
+    patch.model = model;
+  }
+  const apiKey = assertOptionalString(body.apiKey, 'API Key', 512);
+  if (apiKey !== undefined && apiKey.length > 0) {
+    patch.apiKey = apiKey;
+  }
+  if (body.clearApiKey === true) {
+    patch.clearApiKey = true;
+  }
+
+  const temperature = assertOptionalNumber(body.temperature, '温度参数', 0, 2);
+  if (temperature !== undefined) patch.temperature = temperature;
+
+  const maxTokens = assertOptionalNumber(body.maxTokens, '最大输出 Token', 128, 32_768);
+  if (maxTokens !== undefined) patch.maxTokens = Math.round(maxTokens);
+
+  const timeoutMs = assertOptionalNumber(body.timeoutMs, '超时时间', 3_000, 180_000);
+  if (timeoutMs !== undefined) patch.timeoutMs = Math.round(timeoutMs);
+
+  if (body.enableStreaming !== undefined) patch.enableStreaming = Boolean(body.enableStreaming);
+  if (body.enableReasoning !== undefined) patch.enableReasoning = Boolean(body.enableReasoning);
+  if (body.polishVerifiedQAWithLlm !== undefined) {
+    patch.polishVerifiedQAWithLlm = Boolean(body.polishVerifiedQAWithLlm);
+  }
+
+  if (body.pricing !== undefined && body.pricing !== null) {
+    if (typeof body.pricing !== 'object' || Array.isArray(body.pricing)) {
+      throw new AppError('计费单价配置格式无效', 400);
+    }
+    const rawPricing = body.pricing as Record<string, unknown>;
+    const pricingPatch: LlmConfigUpdateRequest['pricing'] = {};
+    if (rawPricing.currency !== undefined) {
+      if (rawPricing.currency !== 'CNY' && rawPricing.currency !== 'USD') {
+        throw new AppError('计费币种仅支持 CNY 或 USD', 400);
+      }
+      pricingPatch.currency = rawPricing.currency;
+    }
+    const inputPrice = assertOptionalNumber(rawPricing.inputPricePer1M, '输入单价', 0, 10_000);
+    if (inputPrice !== undefined) pricingPatch.inputPricePer1M = inputPrice;
+
+    const outputPrice = assertOptionalNumber(rawPricing.outputPricePer1M, '输出单价', 0, 10_000);
+    if (outputPrice !== undefined) pricingPatch.outputPricePer1M = outputPrice;
+
+    const cachePrice = assertOptionalNumber(
+      rawPricing.cacheHitInputPricePer1M,
+      '缓存命中单价',
+      0,
+      10_000
+    );
+    if (cachePrice !== undefined) pricingPatch.cacheHitInputPricePer1M = cachePrice;
+
+    const budgetLimit = assertOptionalNumber(
+      rawPricing.monthlyBudgetLimit,
+      '月度预算上限',
+      0,
+      1_000_000
+    );
+    if (budgetLimit !== undefined) pricingPatch.monthlyBudgetLimit = budgetLimit;
+
+    if (rawPricing.fallbackOfflineOnBudgetExceeded !== undefined) {
+      pricingPatch.fallbackOfflineOnBudgetExceeded = Boolean(
+        rawPricing.fallbackOfflineOnBudgetExceeded
+      );
+    }
+    patch.pricing = pricingPatch;
+  }
+
+  return patch;
+}
+
+function parseByteRange(
+  rangeHeader: string,
+  fileSize: number
+): { start: number; end: number } | 'unsatisfiable' | null {
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+  if (!match) return null;
+
+  const [, rawStart, rawEnd] = match;
+  if (!rawStart && !rawEnd) return 'unsatisfiable';
+
+  let start: number;
+  let end: number;
+
+  if (!rawStart) {
+    // Suffix byte range: bytes=-500
+    const suffixLen = Number.parseInt(rawEnd, 10);
+    if (!Number.isFinite(suffixLen) || suffixLen <= 0) return 'unsatisfiable';
+    start = Math.max(0, fileSize - suffixLen);
+    end = fileSize - 1;
+  } else {
+    start = Number.parseInt(rawStart, 10);
+    end = rawEnd ? Number.parseInt(rawEnd, 10) : fileSize - 1;
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return 'unsatisfiable';
+    end = Math.min(end, fileSize - 1);
+  }
+
+  if (start < 0 || start >= fileSize || end < start) {
+    return 'unsatisfiable';
+  }
+  return { start, end };
+}
+
 export function createApp(options: CreateAppOptions = {}): CreatedApp {
   const config = loadConfig({
     env: options.env,
@@ -129,7 +309,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
   const llmClient =
     options.llmClient ??
     createLLMClient({
-      env: options.env,
+      getConfig: () => store.getLlmRuntimeConfig(),
       fetcher: options.fetcher,
     });
 
@@ -159,10 +339,14 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
 
   function buildSystemStatus(): SystemStatus {
     const llmCfg = llmClient.getConfig();
+    const adminCfg = store.getLlmAdminConfig();
+    const usageStats = store.getLlmUsageStats(adminCfg.pricing);
     const activeDocs = store.policies.filter((d) => d.status === 'active').length;
     const archivedDocs = store.policies.filter((d) => d.status === 'archived').length;
     const totalChunks = store.policies.reduce((sum, d) => sum + d.chunks.length, 0);
     const activeVerifiedQAs = store.verifiedQAs.filter((q) => q.status === 'active').length;
+    const activeGuides = store.guides.filter((g) => g.status === 'active');
+    const videoGuideCount = activeGuides.filter((g) => Boolean(g.video)).length;
 
     return {
       appVersion: APP_VERSION,
@@ -170,6 +354,8 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
       llmMode: llmCfg.isLive ? 'live_llm' : 'offline_demo',
       llmProvider: llmCfg.providerName,
       llmModel: llmCfg.isLive ? llmCfg.model : 'grounded-offline-synthesizer',
+      enableReasoning: adminCfg.enableReasoning,
+      enableStreaming: adminCfg.enableStreaming,
       externalPlatformName: config.externalPlatformName,
       externalWebhookConfigured: Boolean(config.externalPlatformWebhookUrl),
       stats: {
@@ -179,7 +365,32 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
         activeVerifiedQAs,
         auditBlockedCount: store.auditLogs.length,
         formSubmissionCount: store.submissions.length,
+        guideCount: activeGuides.length,
+        videoGuideCount,
+        totalTokensUsed: usageStats.totalTokens,
+        totalEstimatedCost: usageStats.totalEstimatedCost,
+        billingCurrency: usageStats.currency,
       },
+    };
+  }
+
+  function createRagDependencies(abortSignal?: AbortSignal) {
+    return {
+      store,
+      guardrails: {
+        evaluateGuardrails,
+        evaluateOutputGuardrails,
+        maskPIIInText,
+      },
+      llmClient,
+      matchGuides: matchGuidesForQuery,
+      getLlmAdminConfig: () => store.getLlmAdminConfig(),
+      isBudgetExceeded: () => store.getLlmUsageStats(store.getLlmAdminConfig().pricing).budgetExceeded,
+      onUsageRecorded: (record: Parameters<CampusStore['recordLlmUsage']>[0]) =>
+        store.recordLlmUsage(record),
+      onVerifiedQaHit: (cohort?: string, latencyMs?: number) =>
+        store.recordVerifiedQaHit(cohort, latencyMs),
+      abortSignal,
     };
   }
 
@@ -198,6 +409,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     res.json({
       college: store.collegeConfig,
       forms: store.forms,
+      guides: store.guides,
       status: buildSystemStatus(),
     });
   });
@@ -212,20 +424,501 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
       }
       const cohort =
         assertOptionalString(body.cohort, '年级', 64) || store.collegeConfig.defaultCohort;
+      const enableReasoning =
+        body.enableReasoning !== undefined ? Boolean(body.enableReasoning) : undefined;
 
       const result = await handleChatQuery(
-        { message, cohort },
-        {
-          store,
-          guardrails: {
-            evaluateGuardrails,
-            evaluateOutputGuardrails,
-            maskPIIInText,
-          },
-          llmClient,
-        }
+        { message, cohort, enableReasoning },
+        createRagDependencies()
       );
       res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Student streaming chat endpoint (SSE text/event-stream with live trace, reasoning & answer deltas)
+  app.post('/api/chat/stream', chatRateLimiter, async (req, res, next) => {
+    let message: string | undefined;
+    let cohort: string;
+    let enableReasoning: boolean | undefined;
+
+    try {
+      const body = (req.body || {}) as Partial<ChatRequest>;
+      message = assertOptionalString(body.message, '提问内容', MAX_CHAT_MESSAGE_LENGTH);
+      if (!message) {
+        throw new AppError('请输入需要咨询的问题', 400);
+      }
+      cohort =
+        assertOptionalString(body.cohort, '年级', 64) || store.collegeConfig.defaultCohort;
+      enableReasoning =
+        body.enableReasoning !== undefined ? Boolean(body.enableReasoning) : undefined;
+    } catch (err) {
+      next(err);
+      return;
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.removeHeader('Pragma');
+    res.flushHeaders();
+
+    const abortController = new AbortController();
+    const onClientClose = () => {
+      if (!res.writableEnded) {
+        abortController.abort();
+      }
+    };
+    res.on('close', onClientClose);
+    req.on('aborted', onClientClose);
+
+    const writeEvent = (payload: unknown) => {
+      if (res.writableEnded || abortController.signal.aborted) return;
+      res.write(`data: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    try {
+      await streamChatQuery(
+        { message, cohort, enableReasoning },
+        createRagDependencies(abortController.signal),
+        (ev) => writeEvent(ev)
+      );
+    } catch (err) {
+      writeEvent({
+        type: 'error',
+        error: sanitizeErrorMessage(err, '流式对话处理失败，请稍后重试'),
+      });
+    } finally {
+      res.off('close', onClientClose);
+      req.off('aborted', onClientClose);
+      if (!res.writableEnded) {
+        res.end();
+      }
+    }
+  });
+
+  // =============================
+  // 辅导员端大模型配置与 Token 计费统计
+  // =============================
+
+  app.get('/api/llm/config', (_req, res) => {
+    res.json({
+      config: store.getLlmAdminConfig(),
+      presets: LLM_PROVIDER_PRESETS,
+    });
+  });
+
+  app.put('/api/llm/config', (req, res, next) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const patch = parseLlmConfigUpdate(body);
+      const updated = store.saveLlmConfig(patch);
+      res.json({
+        config: updated,
+        status: buildSystemStatus(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/llm/test', async (req, res, next) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const patch = parseLlmConfigUpdate(body);
+      const current = store.getLlmRuntimeConfig();
+
+      const override: Partial<RuntimeLlmConfig> = {
+        presetId: patch.presetId ?? current.presetId,
+        rawProviderName: patch.providerName ?? current.rawProviderName,
+        baseUrl: patch.baseUrl ?? current.baseUrl,
+        model: patch.model ?? current.model,
+        apiKey: patch.clearApiKey ? '' : (patch.apiKey ?? current.apiKey),
+        temperature: patch.temperature ?? current.temperature,
+        maxTokens: patch.maxTokens ?? current.maxTokens,
+        timeoutMs: patch.timeoutMs ?? current.timeoutMs,
+        enableReasoning: patch.enableReasoning ?? current.enableReasoning,
+        pricing: {
+          ...current.pricing,
+          ...(patch.pricing || {}),
+        },
+      };
+
+      const testResult = await llmClient.testConnection(override);
+
+      store.recordLlmUsage({
+        id: `usage-${crypto.randomUUID().slice(0, 8)}`,
+        timestamp: testResult.testedAt,
+        scene: 'connectivity_test',
+        providerName: testResult.providerName,
+        model: testResult.model,
+        mode: 'live_llm',
+        inputTokens: testResult.usage?.inputTokens ?? 0,
+        outputTokens: testResult.usage?.outputTokens ?? 0,
+        reasoningTokens: testResult.usage?.reasoningTokens ?? 0,
+        cachedInputTokens: testResult.usage?.cachedInputTokens,
+        totalTokens: testResult.usage?.totalTokens ?? 0,
+        estimatedCost: testResult.usage?.estimatedCost ?? 0,
+        currency: testResult.usage?.currency ?? current.pricing.currency,
+        latencyMs: testResult.latencyMs,
+        success: testResult.ok,
+        errorMessage: testResult.ok ? undefined : testResult.error,
+      });
+
+      res.json(testResult);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/llm/usage', (_req, res) => {
+    const adminCfg = store.getLlmAdminConfig();
+    res.json({
+      stats: store.getLlmUsageStats(adminCfg.pricing),
+    });
+  });
+
+  app.post('/api/llm/usage/reset', (_req, res, next) => {
+    try {
+      const adminCfg = store.getLlmAdminConfig();
+      const stats = store.resetLlmUsage(adminCfg.pricing);
+      res.json({ stats });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // =============================
+  // 结构化办事导览、AI 生成与本地视频管理
+  // =============================
+
+  app.get('/api/guides', (_req, res) => {
+    res.json({ guides: store.guides });
+  });
+
+  app.post('/api/guides/generate', async (req, res, next) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const docId = assertOptionalString(body.docId, '关联制度标识', 100);
+      const topic = assertOptionalString(body.topic, '导览主题', MAX_SHORT_TEXT_LENGTH);
+      const rawText = assertOptionalString(body.rawText, '制度正文', MAX_POLICY_CONTENT_LENGTH);
+      const targetCohorts = assertOptionalStringArray(body.targetCohorts, '适用年级', 20, 64);
+
+      if (!docId && !topic && !rawText) {
+        throw new AppError('请选择现行制度、填写导览主题或粘贴办事正文后再生成', 400);
+      }
+
+      const sourceDoc = docId ? store.policies.find((p) => p.id === docId) : undefined;
+      if (docId && !sourceDoc) {
+        throw new AppError('未找到指定的关联制度文档', 404);
+      }
+
+      const result = await generateGuideWithAI(
+        {
+          docId,
+          topic,
+          rawText,
+          targetCohorts,
+          sourceDoc,
+          college: store.collegeConfig,
+        },
+        {
+          llmClient,
+          onUsageRecorded: (record) => store.recordLlmUsage(record),
+        }
+      );
+
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/guides', (req, res, next) => {
+    try {
+      const body = (req.body || {}) as Partial<CampusProcessGuide>;
+      const title = assertOptionalString(body.title, '导览标题', MAX_SHORT_TEXT_LENGTH);
+      if (!title) {
+        throw new AppError('请填写办事导览标题', 400);
+      }
+
+      const subtitle =
+        assertOptionalString(body.subtitle, '导览副标题', 300) || '校园办事流程图与材料核对导览';
+      const category = assertOptionalString(body.category, '导览分类', 80) || '校园办事导览';
+      const campus = assertOptionalString(body.campus, '适用校区', 100) || '杨浦校区';
+      const serviceHours = assertOptionalString(body.serviceHours, '办理时间', 300);
+      const contactInfo = assertOptionalString(body.contactInfo, '联系方式', 300);
+      const docId = assertOptionalString(body.docId, '关联制度 ID', 100);
+      const docTitle = assertOptionalString(body.docTitle, '关联制度标题', MAX_SHORT_TEXT_LENGTH);
+      const docCode = assertOptionalString(body.docCode, '关联制度文号', 100);
+      const externalVideoPrompt = assertOptionalString(
+        body.externalVideoPrompt,
+        '视频生成提示词',
+        4000
+      );
+      const targetCohorts =
+        assertOptionalStringArray(body.targetCohorts, '适用年级', 20, 64) ?? ['全年级'];
+      const triggerKeywords =
+        assertOptionalStringArray(body.triggerKeywords, '触发关键词', 40, 80) ?? [title];
+      const importantWarnings =
+        assertOptionalStringArray(body.importantWarnings, '重要提醒', 20, 400) ?? [];
+
+      const newGuide: CampusProcessGuide = {
+        id: `guide-${crypto.randomUUID().slice(0, 8)}`,
+        title,
+        subtitle,
+        category,
+        docId,
+        docTitle,
+        docCode,
+        targetCohorts: targetCohorts.length > 0 ? targetCohorts : ['全年级'],
+        status: body.status === 'archived' ? 'archived' : 'active',
+        triggerKeywords: triggerKeywords.length > 0 ? triggerKeywords : [title],
+        campus,
+        serviceHours,
+        contactInfo,
+        importantWarnings,
+        mapNodes: Array.isArray(body.mapNodes) ? body.mapNodes : [],
+        materials: Array.isArray(body.materials) ? body.materials : [],
+        steps: Array.isArray(body.steps) ? body.steps : [],
+        video: body.video,
+        mediaAssets: Array.isArray(body.mediaAssets) ? body.mediaAssets : undefined,
+        storyboard: Array.isArray(body.storyboard) ? body.storyboard : undefined,
+        externalVideoPrompt,
+        aiGenerated: Boolean(body.aiGenerated),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const saved = store.addGuide(newGuide);
+      res.status(201).json({
+        guide: saved,
+        status: buildSystemStatus(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.patch('/api/guides/:id', (req, res, next) => {
+    try {
+      const body = (req.body || {}) as Partial<CampusProcessGuide>;
+      const patch: Partial<CampusProcessGuide> = {};
+
+      if (body.title !== undefined) {
+        const title = assertOptionalString(body.title, '导览标题', MAX_SHORT_TEXT_LENGTH);
+        if (!title) throw new AppError('导览标题不能为空', 400);
+        patch.title = title;
+      }
+      if (body.subtitle !== undefined) {
+        patch.subtitle = assertOptionalString(body.subtitle, '导览副标题', 300) ?? '';
+      }
+      if (body.category !== undefined) {
+        patch.category = assertOptionalString(body.category, '导览分类', 80) ?? '校园办事导览';
+      }
+      if (body.campus !== undefined) {
+        patch.campus = assertOptionalString(body.campus, '适用校区', 100) ?? '杨浦校区';
+      }
+      if (body.serviceHours !== undefined) {
+        patch.serviceHours = assertOptionalString(body.serviceHours, '办理时间', 300);
+      }
+      if (body.contactInfo !== undefined) {
+        patch.contactInfo = assertOptionalString(body.contactInfo, '联系方式', 300);
+      }
+      if (body.docId !== undefined) {
+        patch.docId = assertOptionalString(body.docId, '关联制度 ID', 100);
+      }
+      if (body.docTitle !== undefined) {
+        patch.docTitle = assertOptionalString(body.docTitle, '关联制度标题', MAX_SHORT_TEXT_LENGTH);
+      }
+      if (body.docCode !== undefined) {
+        patch.docCode = assertOptionalString(body.docCode, '关联制度文号', 100);
+      }
+      if (body.externalVideoPrompt !== undefined) {
+        patch.externalVideoPrompt = assertOptionalString(
+          body.externalVideoPrompt,
+          '视频生成提示词',
+          4000
+        );
+      }
+      if (body.status !== undefined) {
+        if (body.status !== 'active' && body.status !== 'archived') {
+          throw new AppError('导览状态必须为 active 或 archived', 400);
+        }
+        patch.status = body.status;
+      }
+      if (body.targetCohorts !== undefined) {
+        patch.targetCohorts = assertOptionalStringArray(body.targetCohorts, '适用年级', 20, 64);
+      }
+      if (body.triggerKeywords !== undefined) {
+        patch.triggerKeywords = assertOptionalStringArray(
+          body.triggerKeywords,
+          '触发关键词',
+          40,
+          80
+        );
+      }
+      if (body.importantWarnings !== undefined) {
+        patch.importantWarnings = assertOptionalStringArray(
+          body.importantWarnings,
+          '重要提醒',
+          20,
+          400
+        );
+      }
+      if (Array.isArray(body.mapNodes)) patch.mapNodes = body.mapNodes;
+      if (Array.isArray(body.materials)) patch.materials = body.materials;
+      if (Array.isArray(body.steps)) patch.steps = body.steps;
+      if (Array.isArray(body.storyboard)) patch.storyboard = body.storyboard;
+      if (body.video !== undefined) patch.video = body.video;
+      if (Array.isArray(body.mediaAssets)) patch.mediaAssets = body.mediaAssets;
+
+      const updated = store.updateGuide(req.params.id, patch);
+      if (!updated) {
+        throw new AppError('未找到指定的办事导览', 404);
+      }
+
+      res.json({
+        guide: updated,
+        status: buildSystemStatus(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.delete('/api/guides/:id', (req, res, next) => {
+    try {
+      const removed = store.deleteGuide(req.params.id);
+      if (!removed) {
+        throw new AppError('未找到指定的办事导览', 404);
+      }
+      res.json({
+        ok: true,
+        status: buildSystemStatus(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Local media upload (MP4 / WebM / MOV / GIF up to 60MB with magic-byte validation)
+  app.post(
+    '/api/media/upload',
+    express.raw({ type: 'application/octet-stream', limit: '62mb' }),
+    (req, res, next) => {
+      try {
+        const buffer = req.body;
+        if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+          throw new AppError('请通过二进制流上传有效的视频或动图文件', 400);
+        }
+
+        const filename = safeDecodeHeader(req.headers['x-file-name']);
+        const title = safeDecodeHeader(req.headers['x-media-title']);
+        const guideId = assertOptionalString(
+          typeof req.headers['x-guide-id'] === 'string' ? req.headers['x-guide-id'] : undefined,
+          '导览标识',
+          100
+        );
+        const mimeType =
+          typeof req.headers['x-mime-type'] === 'string' ? req.headers['x-mime-type'].trim() : undefined;
+
+        if (guideId && !store.guides.some((g) => g.id === guideId)) {
+          throw new AppError('未找到要绑定视频的目标导览卡片', 404);
+        }
+
+        const media = saveUploadedMedia(
+          buffer,
+          { filename, title, mimeType },
+          store.getRuntimeMediaDir()
+        );
+
+        let updatedGuide: CampusProcessGuide | undefined;
+        if (guideId) {
+          const result = store.updateGuide(guideId, { video: media });
+          if (result) {
+            updatedGuide = result;
+          }
+        }
+
+        res.status(201).json({
+          media,
+          guide: updatedGuide,
+          status: buildSystemStatus(),
+        });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  // Secure media streaming with full HTTP Range support (206 Partial Content / 200 OK)
+  app.get('/api/media/:filename', (req, res, next) => {
+    try {
+      const resolved = resolveMediaFilePath(
+        req.params.filename,
+        store.getRuntimeMediaDir(),
+        store.getSeedMediaDir()
+      );
+      if (!resolved) {
+        throw new AppError('未找到指定的媒体文件', 404);
+      }
+
+      const { filePath, mimeType, sizeBytes } = resolved;
+      res.setHeader('Content-Type', mimeType);
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.removeHeader('Pragma');
+
+      const rangeHeader = req.headers.range;
+      if (typeof rangeHeader === 'string' && rangeHeader.trim()) {
+        const parsedRange = parseByteRange(rangeHeader, sizeBytes);
+        if (parsedRange === 'unsatisfiable') {
+          res.setHeader('Content-Range', `bytes */${sizeBytes}`);
+          res.status(416).end();
+          return;
+        }
+        if (parsedRange) {
+          const { start, end } = parsedRange;
+          const chunkSize = end - start + 1;
+          res.status(206);
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${sizeBytes}`);
+          res.setHeader('Content-Length', String(chunkSize));
+          if (req.method === 'HEAD') {
+            res.end();
+            return;
+          }
+          const stream = fs.createReadStream(filePath, { start, end });
+          res.on('close', () => stream.destroy());
+          stream.on('error', () => {
+            if (!res.headersSent) {
+              res.status(500).end();
+            } else {
+              res.end();
+            }
+          });
+          stream.pipe(res);
+          return;
+        }
+      }
+
+      res.status(200);
+      res.setHeader('Content-Length', String(sizeBytes));
+      if (req.method === 'HEAD') {
+        res.end();
+        return;
+      }
+      const stream = fs.createReadStream(filePath);
+      res.on('close', () => stream.destroy());
+      stream.on('error', () => {
+        if (!res.headersSent) {
+          res.status(500).end();
+        } else {
+          res.end();
+        }
+      });
+      stream.pipe(res);
     } catch (err) {
       next(err);
     }
@@ -491,7 +1184,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
-  // Reset demo runtime state cleanly
+  // Reset demo runtime state cleanly (preserves Layer 2 vault LLM API key!)
   app.post('/api/demo/reset', (_req, res, next) => {
     try {
       store.resetRuntime();

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
+### Added
+
+- **上海电力大学实景案例与 720P 预置导览视频**：新增电子与信息工程学院配置及《大四学年材料办理须知》（`上电学工须知〔2026〕01号`），配套 3 套结构化办事导览（`data/guides.json`）与 2 条预置 720P 高清导览 MP4 及 PNG 封面（`data/media/`）。
+- **交互式校区地图、材料盘点卡与高清视频弹窗**：前端新增 `CampusMapVisualizer`（杨浦校区楼栋节点与楼层切换）、`CampusGuideCard`（可勾选材料准备清单、流程步骤与注意事项）及原生 `<dialog>` 播放弹窗 `VideoGuideModal`。
+- **Vercel AI SDK v7 流式深度思考与多厂商后台接入**：基于 `ai` 与 `@ai-sdk/openai-compatible` 重构 `server/core/llmClient.ts`，新增 `POST /api/chat/stream` SSE 流式接口与前端 `ThinkingTrace` 思考轨迹面板（同时兼容原生 `reasoning_content` 与 `<think>` 标签提取）；辅导员后台新增 `LlmConfigTab`，支持 DeepSeek、通义千问、火山方舟、硅基流动、Moonshot、OpenAI、Gemini 及自定义端点热配置、核准 QA 润色开关与 `POST /api/llm/test` 连通性测试。
+- **Token 与费用计费统计看板**：辅导员后台新增 `TokenBillingTab` 与 `GET /api/llm/usage`、`POST /api/llm/usage/reset` 接口，实时落账于 `data/runtime/llm-usage.json`，统计输入/输出/思考/缓存命中 Token、CNY/USD 估算费用、校准 QA 直答省流、14 天趋势与按模型分布，支持设置月度预算上限并在超限时自动降级为离线检索。
+- **校园媒体导览模块与 AI 分镜生成**：新增独立业务模块 `server/modules/mediaGuides/index.ts` 与辅导员后台 `MediaGuidesTab`，支持 `/api/guides` CRUD、`POST /api/media/upload` 本地视频/图片上传与 `GET /api/media/:filename` HTTP `Range` 206 流式分发，并提供 `POST /api/guides/generate` 基于制度文本生成导览与分镜脚本（经 Zod 校验，离线或异常时自动降级）。
+- **离线自动化测试扩充至 76 项**：新增 `tests/llm-and-billing.test.ts`（10 项）与 `tests/media-guides.test.ts`（6 项），全量测试套件增至 8 套 76 项。
+
+### Changed
+
+- **官方公开联系电话白名单校验与系统提示词优化**：安全围栏与 RAG 提示词明确放行学院配置及现行制度原文中公示的办公座机与经办老师工作手机号（如致远楼 908 文文老师公开工作电话），避免被误拦截或被推理模型主动省略，同时继续拦截私人号码与身份证号。
+- **发布打包白名单扩展**：`tools/package-release.mjs` 支持将只读种子 `data/guides.json` 与 `data/media/` 合法媒体资产打入运行时发布包，并继续阻断 `data/runtime/`、`data/vault/`、`.env`、`tests/` 与 `src/`。
+- **移动端排版与后台对比度优化**：精简 375px 手机 H5 输入框占位符防止折行截断，修复矢量地图节点与楼栋标注重叠，优化后台视频占位区对比度与封面角标布局。
+
+### Security
+
+- **大模型 API Key 保险箱加密落盘**：后台配置的大模型密钥使用 `AES-256-GCM`（`scrypt` 派生密钥）加密保存于 Layer 2 私有保险箱 `data/vault/llm-config.json`（文件权限 `0o600`），调用运行期重置不会清除密钥，接口与前端 DOM 仅展示脱敏掩码。
+- **媒体上传魔数校验与路径穿越防护**：本地上传强制限制 60 MB 上限并对 MP4/WebM/MOV/GIF 校验文件魔数头，拒绝伪造扩展名与空文件；媒体分发接口校验安全文件名与 `realpath` 边界，阻断路径穿越访问。
+
 ## [1.0.0] - 2026-12-22
 
 ### Added

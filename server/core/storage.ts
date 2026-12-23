@@ -3,15 +3,39 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   AuditLogEntry,
+  CampusProcessGuide,
   CollegeConfig,
   DocumentStatus,
   FormSchema,
   FormSubmissionRecord,
+  LlmAdminConfig,
+  LlmConfigUpdateRequest,
+  LlmPricingConfig,
+  LlmProviderPresetId,
+  LlmUsageDailyPoint,
+  LlmUsageModelBreakdown,
+  LlmUsageRecord,
+  LlmUsageStats,
   PolicyDocument,
   VerifiedQA,
 } from '../../shared/types.js';
 import { loadConfig } from './config.js';
-import { resolvePrivacySecret, type EncryptedPayload } from './crypto.js';
+import {
+  decryptPayload,
+  encryptPayload,
+  resolvePrivacySecret,
+  type EncryptedPayload,
+} from './crypto.js';
+import {
+  calculateEstimatedCost,
+  DEFAULT_LLM_TIMEOUT_MS,
+  findProviderPreset,
+  getDefaultPricingForModel,
+  inferPresetIdFromBaseUrl,
+  isValidHttpUrl,
+  maskApiKey,
+  type RuntimeLlmConfig,
+} from './llmClient.js';
 import { DATA_SCHEMA_VERSION } from './version.js';
 
 export interface EncryptedSubmissionEnvelope {
@@ -45,7 +69,51 @@ export interface WriteJsonOptions {
   maxRenameRetries?: number;
 }
 
+interface StoredLlmVaultConfig {
+  enabled: boolean;
+  presetId: LlmProviderPresetId;
+  providerName: string;
+  baseUrl: string;
+  model: string;
+  encryptedApiKey?: EncryptedPayload;
+  apiKeyCleared?: boolean;
+  temperature: number;
+  maxTokens: number;
+  timeoutMs: number;
+  enableStreaming: boolean;
+  enableReasoning: boolean;
+  polishVerifiedQAWithLlm: boolean;
+  pricing: LlmPricingConfig;
+  updatedAt: string;
+}
+
+interface StoredLlmUsageTotals {
+  totalRequests: number;
+  liveRequests: number;
+  verifiedQaFastPathHits: number;
+  offlineFallbackCount: number;
+  estimatedSavedTokensByQA: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalReasoningTokens: number;
+  totalTokens: number;
+  totalEstimatedCost: number;
+  totalLatencyMs: number;
+  latencySamples: number;
+}
+
+interface StoredLlmUsageLedger {
+  totals: StoredLlmUsageTotals;
+  records: LlmUsageRecord[];
+  updatedAt: string;
+}
+
 const MAX_AUDIT_LOGS = 200;
+const MAX_USAGE_RECORDS = 1000;
+const ESTIMATED_SAVED_TOKENS_PER_QA_HIT = 450;
+const LLM_CONFIG_AAD_FORM_ID = 'llm-config';
+const LLM_CONFIG_AAD_RECEIPT_NO = 'primary';
+const LLM_CONFIG_EXPECTED_AAD = `${LLM_CONFIG_AAD_FORM_ID}:${LLM_CONFIG_AAD_RECEIPT_NO}`;
 
 function tryChmod(targetPath: string, mode: number): void {
   try {
@@ -79,6 +147,21 @@ function ensureDir(dirPath: string, mode?: number): void {
 function readJsonFile<T>(filePath: string): T {
   const raw = fs.readFileSync(filePath, 'utf8');
   return JSON.parse(raw) as T;
+}
+
+function formatLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function toRecordDateKey(timestamp: string): string {
+  const d = new Date(timestamp);
+  if (Number.isNaN(d.getTime())) {
+    return timestamp.slice(0, 10);
+  }
+  return formatLocalDateKey(d);
 }
 
 /**
@@ -161,6 +244,27 @@ function buildSeedAuditLogs(): AuditLogEntry[] {
   ];
 }
 
+function buildEmptyUsageLedger(): StoredLlmUsageLedger {
+  return {
+    totals: {
+      totalRequests: 0,
+      liveRequests: 0,
+      verifiedQaFastPathHits: 0,
+      offlineFallbackCount: 0,
+      estimatedSavedTokensByQA: 0,
+      totalInputTokens: 0,
+      totalOutputTokens: 0,
+      totalReasoningTokens: 0,
+      totalTokens: 0,
+      totalEstimatedCost: 0,
+      totalLatencyMs: 0,
+      latencySamples: 0,
+    },
+    records: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 function normalizeCollegeConfig(raw: Partial<CollegeConfig>, seed: CollegeConfig): CollegeConfig {
   return {
     ...seed,
@@ -208,6 +312,35 @@ function normalizeVerifiedQAs(raw: unknown): VerifiedQA[] {
   });
 }
 
+function normalizeGuides(raw: unknown): CampusProcessGuide[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is CampusProcessGuide => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      ...item,
+      id: item.id || `guide-${crypto.randomUUID().slice(0, 8)}`,
+      title: item.title || '未命名办事导览',
+      subtitle: item.subtitle || '',
+      category: item.category || '校园事务',
+      status: item.status === 'archived' ? 'archived' : 'active',
+      targetCohorts:
+        Array.isArray(item.targetCohorts) && item.targetCohorts.length > 0
+          ? [...item.targetCohorts]
+          : ['全年级'],
+      triggerKeywords: Array.isArray(item.triggerKeywords)
+        ? item.triggerKeywords.filter((k) => typeof k === 'string' && k.trim()).map((k) => k.trim())
+        : [],
+      campus: item.campus || '杨浦校区',
+      importantWarnings: Array.isArray(item.importantWarnings) ? [...item.importantWarnings] : [],
+      mapNodes: Array.isArray(item.mapNodes) ? [...item.mapNodes] : [],
+      materials: Array.isArray(item.materials) ? [...item.materials] : [],
+      steps: Array.isArray(item.steps) ? [...item.steps] : [],
+      storyboard: Array.isArray(item.storyboard) ? [...item.storyboard] : undefined,
+      mediaAssets: Array.isArray(item.mediaAssets) ? [...item.mediaAssets] : undefined,
+      updatedAt: item.updatedAt || new Date().toISOString(),
+    }));
+}
+
 function normalizeAuditLogs(raw: unknown): AuditLogEntry[] {
   if (!Array.isArray(raw)) return buildSeedAuditLogs();
   return (raw as AuditLogEntry[]).slice(0, MAX_AUDIT_LOGS);
@@ -221,10 +354,88 @@ function normalizeSubmissions(raw: unknown): EncryptedSubmissionEnvelope[] {
   );
 }
 
+function normalizeUsageLedger(raw: unknown): StoredLlmUsageLedger {
+  const empty = buildEmptyUsageLedger();
+  if (!raw || typeof raw !== 'object') return empty;
+  const obj = raw as Partial<StoredLlmUsageLedger>;
+  const records = Array.isArray(obj.records) ? obj.records.slice(0, MAX_USAGE_RECORDS) : [];
+  const totals = obj.totals;
+  if (!totals || typeof totals !== 'object') {
+    return { ...empty, records, updatedAt: obj.updatedAt || empty.updatedAt };
+  }
+  return {
+    totals: {
+      totalRequests: Number(totals.totalRequests) || 0,
+      liveRequests: Number(totals.liveRequests) || 0,
+      verifiedQaFastPathHits: Number(totals.verifiedQaFastPathHits) || 0,
+      offlineFallbackCount: Number(totals.offlineFallbackCount) || 0,
+      estimatedSavedTokensByQA: Number(totals.estimatedSavedTokensByQA) || 0,
+      totalInputTokens: Number(totals.totalInputTokens) || 0,
+      totalOutputTokens: Number(totals.totalOutputTokens) || 0,
+      totalReasoningTokens: Number(totals.totalReasoningTokens) || 0,
+      totalTokens: Number(totals.totalTokens) || 0,
+      totalEstimatedCost: Number(totals.totalEstimatedCost) || 0,
+      totalLatencyMs: Number(totals.totalLatencyMs) || 0,
+      latencySamples: Number(totals.latencySamples) || 0,
+    },
+    records,
+    updatedAt: obj.updatedAt || empty.updatedAt,
+  };
+}
+
+function normalizePricing(
+  raw: Partial<LlmPricingConfig> | undefined,
+  fallback: LlmPricingConfig
+): LlmPricingConfig {
+  const currency = raw?.currency === 'USD' ? 'USD' : raw?.currency === 'CNY' ? 'CNY' : fallback.currency;
+  const inputPricePer1M =
+    typeof raw?.inputPricePer1M === 'number' && Number.isFinite(raw.inputPricePer1M) && raw.inputPricePer1M >= 0
+      ? raw.inputPricePer1M
+      : fallback.inputPricePer1M;
+  const outputPricePer1M =
+    typeof raw?.outputPricePer1M === 'number' && Number.isFinite(raw.outputPricePer1M) && raw.outputPricePer1M >= 0
+      ? raw.outputPricePer1M
+      : fallback.outputPricePer1M;
+  const cacheHitInputPricePer1M =
+    raw?.cacheHitInputPricePer1M === undefined
+      ? fallback.cacheHitInputPricePer1M
+      : typeof raw.cacheHitInputPricePer1M === 'number' &&
+          Number.isFinite(raw.cacheHitInputPricePer1M) &&
+          raw.cacheHitInputPricePer1M >= 0
+        ? raw.cacheHitInputPricePer1M
+        : fallback.cacheHitInputPricePer1M;
+  const monthlyBudgetLimit =
+    raw?.monthlyBudgetLimit === undefined
+      ? fallback.monthlyBudgetLimit
+      : typeof raw.monthlyBudgetLimit === 'number' &&
+          Number.isFinite(raw.monthlyBudgetLimit) &&
+          raw.monthlyBudgetLimit >= 0
+        ? raw.monthlyBudgetLimit
+        : fallback.monthlyBudgetLimit;
+
+  return {
+    currency,
+    inputPricePer1M,
+    outputPricePer1M,
+    cacheHitInputPricePer1M,
+    monthlyBudgetLimit,
+    fallbackOfflineOnBudgetExceeded:
+      raw?.fallbackOfflineOnBudgetExceeded !== undefined
+        ? Boolean(raw.fallbackOfflineOnBudgetExceeded)
+        : Boolean(fallback.fallbackOfflineOnBudgetExceeded),
+  };
+}
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
 export class CampusStore {
   public collegeConfig: CollegeConfig;
   public policies: PolicyDocument[];
   public verifiedQAs: VerifiedQA[];
+  public guides: CampusProcessGuide[];
   public forms: FormSchema[];
   public auditLogs: AuditLogEntry[];
   public submissions: EncryptedSubmissionEnvelope[];
@@ -236,11 +447,18 @@ export class CampusStore {
   private readonly configuredSecret: string;
   private readonly nodeEnv: string;
   private readonly isSmokeTest: boolean;
+  private readonly envLlmApiKey: string;
+  private readonly envLlmBaseUrl: string;
+  private readonly envLlmModel: string;
+  private readonly envLlmProviderName: string;
   private cachedSecret: string | null = null;
+  private vaultLlmConfig: StoredLlmVaultConfig | null = null;
+  private llmUsageLedger: StoredLlmUsageLedger;
 
   constructor(options: StoreOptions = {}) {
+    const env = options.env ?? process.env;
     const cfg = loadConfig({
-      env: options.env,
+      env,
       rootDir: options.rootDir,
       dataDir: options.dataDir,
       runtimeDir: options.runtimeDir,
@@ -255,6 +473,10 @@ export class CampusStore {
     this.configuredSecret = (options.secret ?? cfg.privacyEncryptionSecret).trim();
     this.nodeEnv = (options.nodeEnv ?? cfg.nodeEnv).trim();
     this.isSmokeTest = Boolean(options.isSmokeTest ?? cfg.isSmokeTest);
+    this.envLlmApiKey = (env.LLM_API_KEY || '').trim();
+    this.envLlmBaseUrl = (env.LLM_BASE_URL || '').trim().replace(/\/+$/, '');
+    this.envLlmModel = (env.LLM_MODEL || '').trim();
+    this.envLlmProviderName = (env.LLM_PROVIDER_NAME || '').trim();
 
     // Layer 1 read-only seed baseline
     const seedCollege = readJsonFile<CollegeConfig>(path.join(this.dataDir, 'college.json'));
@@ -271,14 +493,21 @@ export class CampusStore {
     this.verifiedQAs = normalizeVerifiedQAs(
       this.readRuntimeOrSeed<VerifiedQA[]>('verifiedQAs.json', undefined, 'verifiedQAs.json')
     );
+    this.guides = this.loadGuidesReadOnly();
 
     const auditPath = path.join(this.runtimeDir, 'audit-logs.json');
     this.auditLogs = fs.existsSync(auditPath)
       ? normalizeAuditLogs(readJsonFile<unknown>(auditPath))
       : buildSeedAuditLogs();
 
-    // Layer 2 private vault (with backward-compatible fallback read for legacy runtime/submissions.json)
+    const usagePath = path.join(this.runtimeDir, 'llm-usage.json');
+    this.llmUsageLedger = fs.existsSync(usagePath)
+      ? normalizeUsageLedger(readJsonFile<unknown>(usagePath))
+      : buildEmptyUsageLedger();
+
+    // Layer 2 private vault (read-only load; zero eager disk writes)
     this.submissions = this.loadSubmissionsWithLegacyFallback();
+    this.vaultLlmConfig = this.loadVaultLlmConfigReadOnly();
   }
 
   private readRuntimeOrSeed<T>(runtimeFile: string, seedValue?: T, seedFile?: string): T {
@@ -290,6 +519,56 @@ export class CampusStore {
       return structuredClone(seedValue);
     }
     return readJsonFile<T>(path.join(this.dataDir, seedFile ?? runtimeFile));
+  }
+
+  private loadGuidesReadOnly(): CampusProcessGuide[] {
+    const runtimePath = path.join(this.runtimeDir, 'guides.json');
+    if (fs.existsSync(runtimePath)) {
+      return normalizeGuides(readJsonFile<unknown>(runtimePath));
+    }
+    const seedPath = path.join(this.dataDir, 'guides.json');
+    if (fs.existsSync(seedPath)) {
+      return normalizeGuides(readJsonFile<unknown>(seedPath));
+    }
+    return [];
+  }
+
+  private loadVaultLlmConfigReadOnly(): StoredLlmVaultConfig | null {
+    const vaultLlmPath = path.join(this.vaultDir, 'llm-config.json');
+    if (!fs.existsSync(vaultLlmPath)) {
+      return null;
+    }
+    try {
+      const raw = readJsonFile<Partial<StoredLlmVaultConfig>>(vaultLlmPath);
+      if (!raw || typeof raw !== 'object') return null;
+      const baseUrl = (raw.baseUrl || findProviderPreset('deepseek').baseUrl)
+        .trim()
+        .replace(/\/+$/, '');
+      const presetId = raw.presetId || inferPresetIdFromBaseUrl(baseUrl);
+      const preset = findProviderPreset(presetId);
+      const model = (raw.model || preset.defaultModel).trim() || preset.defaultModel;
+      const defaultPricing = getDefaultPricingForModel(presetId, model);
+
+      return {
+        enabled: raw.enabled !== undefined ? Boolean(raw.enabled) : true,
+        presetId,
+        providerName: (raw.providerName || preset.name).trim() || preset.name,
+        baseUrl,
+        model,
+        encryptedApiKey: raw.encryptedApiKey,
+        apiKeyCleared: Boolean(raw.apiKeyCleared),
+        temperature: clampNumber(raw.temperature, 0, 2, 0.15),
+        maxTokens: Math.round(clampNumber(raw.maxTokens, 128, 32_768, 2048)),
+        timeoutMs: Math.round(clampNumber(raw.timeoutMs, 3_000, 180_000, DEFAULT_LLM_TIMEOUT_MS)),
+        enableStreaming: raw.enableStreaming !== undefined ? Boolean(raw.enableStreaming) : true,
+        enableReasoning: raw.enableReasoning !== undefined ? Boolean(raw.enableReasoning) : true,
+        polishVerifiedQAWithLlm: Boolean(raw.polishVerifiedQAWithLlm),
+        pricing: normalizePricing(raw.pricing, defaultPricing),
+        updatedAt: raw.updatedAt || new Date().toISOString(),
+      };
+    } catch {
+      return null;
+    }
   }
 
   private loadSubmissionsWithLegacyFallback(): EncryptedSubmissionEnvelope[] {
@@ -320,6 +599,14 @@ export class CampusStore {
     return this.vaultDir;
   }
 
+  public getSeedMediaDir(): string {
+    return path.join(this.dataDir, 'media');
+  }
+
+  public getRuntimeMediaDir(): string {
+    return path.join(this.runtimeDir, 'media');
+  }
+
   public getSchemaVersion(): string {
     return DATA_SCHEMA_VERSION;
   }
@@ -336,6 +623,435 @@ export class CampusStore {
     });
     this.cachedSecret = resolved;
     return resolved;
+  }
+
+  private buildEnvDefaultLlmBaseline(): StoredLlmVaultConfig {
+    const deepseekPreset = findProviderPreset('deepseek');
+    const baseUrl = this.envLlmBaseUrl || deepseekPreset.baseUrl;
+    const presetId = inferPresetIdFromBaseUrl(baseUrl);
+    const preset = findProviderPreset(presetId);
+    const model = this.envLlmModel || preset.defaultModel;
+    const providerName = this.envLlmProviderName || preset.name;
+
+    return {
+      enabled: true,
+      presetId,
+      providerName,
+      baseUrl,
+      model,
+      temperature: 0.15,
+      maxTokens: 2048,
+      timeoutMs: DEFAULT_LLM_TIMEOUT_MS,
+      enableStreaming: true,
+      enableReasoning: true,
+      polishVerifiedQAWithLlm: false,
+      pricing: getDefaultPricingForModel(presetId, model),
+      updatedAt: new Date(0).toISOString(),
+    };
+  }
+
+  public getLlmRuntimeConfig(): RuntimeLlmConfig {
+    const stored = this.vaultLlmConfig ?? this.buildEnvDefaultLlmBaseline();
+    let apiKey = '';
+    let apiKeySource: 'vault' | 'env' | 'none' = 'none';
+
+    if (this.vaultLlmConfig?.encryptedApiKey) {
+      try {
+        const decrypted = decryptPayload(this.vaultLlmConfig.encryptedApiKey, {
+          secret: this.getEncryptionSecret(),
+          expectedAad: LLM_CONFIG_EXPECTED_AAD,
+        });
+        if (decrypted.apiKey?.trim()) {
+          apiKey = decrypted.apiKey.trim();
+          apiKeySource = 'vault';
+        }
+      } catch {
+        // Fallback gracefully if vault key rotated or envelope corrupted
+        apiKey = '';
+        apiKeySource = 'none';
+      }
+    }
+
+    if (!apiKey && !this.vaultLlmConfig?.apiKeyCleared && this.envLlmApiKey) {
+      apiKey = this.envLlmApiKey;
+      apiKeySource = 'env';
+    }
+
+    const isLive = Boolean(stored.enabled && apiKey && isValidHttpUrl(stored.baseUrl));
+
+    return {
+      enabled: stored.enabled,
+      isLive,
+      apiKey,
+      baseUrl: stored.baseUrl,
+      model: stored.model,
+      presetId: stored.presetId,
+      rawProviderName: stored.providerName,
+      providerName: isLive ? `${stored.providerName} (${stored.model})` : '离线条款检索',
+      temperature: stored.temperature,
+      maxTokens: stored.maxTokens,
+      timeoutMs: stored.timeoutMs,
+      enableStreaming: stored.enableStreaming,
+      enableReasoning: stored.enableReasoning,
+      polishVerifiedQAWithLlm: stored.polishVerifiedQAWithLlm,
+      pricing: structuredClone(stored.pricing),
+      apiKeySource,
+      updatedAt: stored.updatedAt,
+    };
+  }
+
+  public getLlmAdminConfig(): LlmAdminConfig {
+    const runtime = this.getLlmRuntimeConfig();
+    return {
+      enabled: runtime.enabled,
+      presetId: runtime.presetId,
+      providerName: runtime.rawProviderName,
+      baseUrl: runtime.baseUrl,
+      model: runtime.model,
+      hasApiKey: Boolean(runtime.apiKey),
+      apiKeyMasked: maskApiKey(runtime.apiKey),
+      apiKeySource: runtime.apiKeySource,
+      temperature: runtime.temperature,
+      maxTokens: runtime.maxTokens,
+      timeoutMs: runtime.timeoutMs,
+      enableStreaming: runtime.enableStreaming,
+      enableReasoning: runtime.enableReasoning,
+      polishVerifiedQAWithLlm: runtime.polishVerifiedQAWithLlm,
+      pricing: runtime.pricing,
+      updatedAt: runtime.updatedAt,
+    };
+  }
+
+  public saveLlmConfig(patch: LlmConfigUpdateRequest): LlmAdminConfig {
+    const current = this.vaultLlmConfig ?? this.buildEnvDefaultLlmBaseline();
+    const nextBaseUrl =
+      patch.baseUrl !== undefined
+        ? patch.baseUrl.trim().replace(/\/+$/, '') || current.baseUrl
+        : current.baseUrl;
+    const nextPresetId: LlmProviderPresetId =
+      patch.presetId ?? (patch.baseUrl !== undefined ? inferPresetIdFromBaseUrl(nextBaseUrl) : current.presetId);
+    const preset = findProviderPreset(nextPresetId);
+    const nextModel =
+      patch.model !== undefined ? patch.model.trim() || current.model : current.model;
+    const nextProviderName =
+      patch.providerName !== undefined
+        ? patch.providerName.trim() || preset.name
+        : current.providerName;
+
+    let encryptedApiKey = current.encryptedApiKey;
+    let apiKeyCleared = current.apiKeyCleared ?? false;
+
+    if (patch.clearApiKey === true) {
+      encryptedApiKey = undefined;
+      apiKeyCleared = true;
+    } else if (typeof patch.apiKey === 'string' && patch.apiKey.trim().length > 0) {
+      const { envelope } = encryptPayload(
+        { apiKey: patch.apiKey.trim() },
+        {
+          secret: this.getEncryptionSecret(),
+          formId: LLM_CONFIG_AAD_FORM_ID,
+          receiptNo: LLM_CONFIG_AAD_RECEIPT_NO,
+        }
+      );
+      encryptedApiKey = envelope;
+      apiKeyCleared = false;
+    }
+
+    const nextStored: StoredLlmVaultConfig = {
+      enabled: patch.enabled !== undefined ? Boolean(patch.enabled) : current.enabled,
+      presetId: nextPresetId,
+      providerName: nextProviderName,
+      baseUrl: nextBaseUrl,
+      model: nextModel,
+      encryptedApiKey,
+      apiKeyCleared,
+      temperature: clampNumber(patch.temperature, 0, 2, current.temperature),
+      maxTokens: Math.round(clampNumber(patch.maxTokens, 128, 32_768, current.maxTokens)),
+      timeoutMs: Math.round(clampNumber(patch.timeoutMs, 3_000, 180_000, current.timeoutMs)),
+      enableStreaming:
+        patch.enableStreaming !== undefined ? Boolean(patch.enableStreaming) : current.enableStreaming,
+      enableReasoning:
+        patch.enableReasoning !== undefined ? Boolean(patch.enableReasoning) : current.enableReasoning,
+      polishVerifiedQAWithLlm:
+        patch.polishVerifiedQAWithLlm !== undefined
+          ? Boolean(patch.polishVerifiedQAWithLlm)
+          : current.polishVerifiedQAWithLlm,
+      pricing: normalizePricing(patch.pricing, current.pricing),
+      updatedAt: new Date().toISOString(),
+    };
+
+    writeJsonAtomic(path.join(this.vaultDir, 'llm-config.json'), nextStored, {
+      mode: 0o600,
+      dirMode: 0o700,
+    });
+    this.vaultLlmConfig = nextStored;
+
+    return this.getLlmAdminConfig();
+  }
+
+  public recordLlmUsage(record: LlmUsageRecord): void {
+    const cloned = structuredClone(record);
+    const nextTotals = { ...this.llmUsageLedger.totals };
+
+    nextTotals.totalRequests += 1;
+    if (cloned.mode === 'live_llm') {
+      nextTotals.liveRequests += 1;
+    } else if (cloned.mode === 'verified_qa_bypass') {
+      nextTotals.verifiedQaFastPathHits += 1;
+      nextTotals.estimatedSavedTokensByQA += ESTIMATED_SAVED_TOKENS_PER_QA_HIT;
+    } else if (cloned.mode === 'offline_fallback') {
+      nextTotals.offlineFallbackCount += 1;
+    }
+
+    nextTotals.totalInputTokens += Math.max(0, Number(cloned.inputTokens) || 0);
+    nextTotals.totalOutputTokens += Math.max(0, Number(cloned.outputTokens) || 0);
+    nextTotals.totalReasoningTokens += Math.max(0, Number(cloned.reasoningTokens) || 0);
+    nextTotals.totalTokens += Math.max(0, Number(cloned.totalTokens) || 0);
+    nextTotals.totalEstimatedCost = Number(
+      (nextTotals.totalEstimatedCost + Math.max(0, Number(cloned.estimatedCost) || 0)).toFixed(6)
+    );
+    if (cloned.latencyMs >= 0) {
+      nextTotals.totalLatencyMs += cloned.latencyMs;
+      nextTotals.latencySamples += 1;
+    }
+
+    const nextLedger: StoredLlmUsageLedger = {
+      totals: nextTotals,
+      records: [cloned, ...this.llmUsageLedger.records].slice(0, MAX_USAGE_RECORDS),
+      updatedAt: new Date().toISOString(),
+    };
+
+    writeJsonAtomic(path.join(this.runtimeDir, 'llm-usage.json'), nextLedger);
+    this.llmUsageLedger = nextLedger;
+  }
+
+  public recordVerifiedQaHit(cohort?: string, latencyMs = 8): void {
+    const pricing = this.getLlmAdminConfig().pricing;
+    this.recordLlmUsage({
+      id: `usage-${crypto.randomUUID().slice(0, 8)}`,
+      timestamp: new Date().toISOString(),
+      scene: 'student_chat',
+      cohort,
+      providerName: '人工核准库直出',
+      model: 'verified-qa-fastpath',
+      mode: 'verified_qa_bypass',
+      inputTokens: 0,
+      outputTokens: 0,
+      reasoningTokens: 0,
+      totalTokens: 0,
+      estimatedCost: 0,
+      currency: pricing.currency,
+      latencyMs,
+      success: true,
+    });
+  }
+
+  public getLlmUsageStats(pricingOverride?: LlmPricingConfig): LlmUsageStats {
+    const pricing = pricingOverride ?? this.getLlmAdminConfig().pricing;
+    const { totals, records, updatedAt } = this.llmUsageLedger;
+
+    const now = new Date();
+    const todayKey = formatLocalDateKey(now);
+    const monthPrefix = todayKey.slice(0, 7);
+
+    let todayRequests = 0;
+    let todayLiveRequests = 0;
+    let todayTokens = 0;
+    let todayEstimatedCost = 0;
+    let monthEstimatedCost = 0;
+
+    // Prepare 14-day window (oldest -> newest)
+    const dailyMap = new Map<string, LlmUsageDailyPoint>();
+    const dailyKeys: string[] = [];
+    for (let i = 13; i >= 0; i--) {
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const key = formatLocalDateKey(day);
+      dailyKeys.push(key);
+      dailyMap.set(key, {
+        date: key,
+        requests: 0,
+        liveRequests: 0,
+        verifiedQAHits: 0,
+        totalTokens: 0,
+        estimatedCost: 0,
+      });
+    }
+
+    const modelMap = new Map<
+      string,
+      LlmUsageModelBreakdown & { _latencyTotal: number }
+    >();
+
+    for (const rec of records) {
+      const dayKey = toRecordDateKey(rec.timestamp);
+      const cost = Math.max(0, Number(rec.estimatedCost) || 0);
+      const toks = Math.max(0, Number(rec.totalTokens) || 0);
+
+      if (dayKey === todayKey) {
+        todayRequests += 1;
+        if (rec.mode === 'live_llm') todayLiveRequests += 1;
+        todayTokens += toks;
+        todayEstimatedCost += cost;
+      }
+
+      if (dayKey.startsWith(monthPrefix)) {
+        monthEstimatedCost += cost;
+      }
+
+      const dayBucket = dailyMap.get(dayKey);
+      if (dayBucket) {
+        dayBucket.requests += 1;
+        if (rec.mode === 'live_llm') dayBucket.liveRequests += 1;
+        if (rec.mode === 'verified_qa_bypass') dayBucket.verifiedQAHits += 1;
+        dayBucket.totalTokens += toks;
+        dayBucket.estimatedCost = Number((dayBucket.estimatedCost + cost).toFixed(6));
+      }
+
+      if (rec.mode === 'live_llm') {
+        const mKey = `${rec.providerName}::${rec.model}`;
+        const existing = modelMap.get(mKey);
+        if (existing) {
+          existing.requests += 1;
+          existing.inputTokens += Math.max(0, rec.inputTokens);
+          existing.outputTokens += Math.max(0, rec.outputTokens);
+          existing.reasoningTokens += Math.max(0, rec.reasoningTokens);
+          existing.totalTokens += toks;
+          existing.estimatedCost = Number((existing.estimatedCost + cost).toFixed(6));
+          existing._latencyTotal += Math.max(0, rec.latencyMs);
+          existing.avgLatencyMs = Math.round(existing._latencyTotal / existing.requests);
+        } else {
+          modelMap.set(mKey, {
+            providerName: rec.providerName,
+            model: rec.model,
+            requests: 1,
+            inputTokens: Math.max(0, rec.inputTokens),
+            outputTokens: Math.max(0, rec.outputTokens),
+            reasoningTokens: Math.max(0, rec.reasoningTokens),
+            totalTokens: toks,
+            estimatedCost: Number(cost.toFixed(6)),
+            avgLatencyMs: Math.round(Math.max(0, rec.latencyMs)),
+            _latencyTotal: Math.max(0, rec.latencyMs),
+          });
+        }
+      }
+    }
+
+    const monthlyBudgetLimit =
+      pricing.monthlyBudgetLimit && pricing.monthlyBudgetLimit > 0
+        ? pricing.monthlyBudgetLimit
+        : undefined;
+    const roundedMonthCost = Number(monthEstimatedCost.toFixed(6));
+    const budgetUsageRatio = monthlyBudgetLimit
+      ? Number((roundedMonthCost / monthlyBudgetLimit).toFixed(4))
+      : 0;
+    const budgetExceeded = Boolean(monthlyBudgetLimit && roundedMonthCost >= monthlyBudgetLimit);
+
+    // Estimate saved cost assuming 70% input / 30% output split for bypassed verified QA turns
+    const savedInput = Math.round(totals.estimatedSavedTokensByQA * 0.7);
+    const savedOutput = Math.max(0, totals.estimatedSavedTokensByQA - savedInput);
+    const estimatedSavedCost = calculateEstimatedCost(
+      { inputTokens: savedInput, outputTokens: savedOutput },
+      pricing
+    );
+
+    const byModel: LlmUsageModelBreakdown[] = Array.from(modelMap.values())
+      .map(({ _latencyTotal: _ignored, ...rest }) => rest)
+      .sort((a, b) => b.totalTokens - a.totalTokens || b.requests - a.requests);
+
+    return {
+      currency: pricing.currency,
+      totalRequests: totals.totalRequests,
+      liveRequests: totals.liveRequests,
+      verifiedQAHits: totals.verifiedQaFastPathHits,
+      offlineFallbackCount: totals.offlineFallbackCount,
+      estimatedSavedTokens: totals.estimatedSavedTokensByQA,
+      estimatedSavedCost,
+      totalInputTokens: totals.totalInputTokens,
+      totalOutputTokens: totals.totalOutputTokens,
+      totalReasoningTokens: totals.totalReasoningTokens,
+      totalTokens: totals.totalTokens,
+      totalEstimatedCost: Number(totals.totalEstimatedCost.toFixed(6)),
+      todayRequests,
+      todayLiveRequests,
+      todayTokens,
+      todayEstimatedCost: Number(todayEstimatedCost.toFixed(6)),
+      monthEstimatedCost: roundedMonthCost,
+      monthlyBudgetLimit,
+      budgetUsageRatio,
+      budgetExceeded,
+      avgLatencyMs:
+        totals.latencySamples > 0 ? Math.round(totals.totalLatencyMs / totals.latencySamples) : 0,
+      dailyTrend: dailyKeys.map((k) => dailyMap.get(k)!),
+      byModel,
+      recentRecords: records.slice(0, 50),
+      updatedAt,
+    };
+  }
+
+  public resetLlmUsage(pricingOverride?: LlmPricingConfig): LlmUsageStats {
+    const empty = buildEmptyUsageLedger();
+    writeJsonAtomic(path.join(this.runtimeDir, 'llm-usage.json'), empty);
+    this.llmUsageLedger = empty;
+    return this.getLlmUsageStats(pricingOverride);
+  }
+
+  public addGuide(newGuide: CampusProcessGuide): CampusProcessGuide {
+    const cloned = structuredClone(newGuide);
+    const nextGuides = [cloned, ...this.guides];
+
+    writeJsonAtomic(path.join(this.runtimeDir, 'guides.json'), nextGuides);
+    this.guides = nextGuides;
+
+    return cloned;
+  }
+
+  public updateGuide(
+    id: string,
+    patch: Partial<CampusProcessGuide>
+  ): CampusProcessGuide | null {
+    const idx = this.guides.findIndex((g) => g.id === id);
+    if (idx === -1) return null;
+
+    const existing = this.guides[idx];
+    const updated: CampusProcessGuide = {
+      ...existing,
+      ...patch,
+      id: existing.id,
+      status: patch.status === 'archived' ? 'archived' : patch.status === 'active' ? 'active' : existing.status,
+      targetCohorts:
+        Array.isArray(patch.targetCohorts) && patch.targetCohorts.length > 0
+          ? [...patch.targetCohorts]
+          : existing.targetCohorts,
+      triggerKeywords: Array.isArray(patch.triggerKeywords)
+        ? [...patch.triggerKeywords]
+        : existing.triggerKeywords,
+      importantWarnings: Array.isArray(patch.importantWarnings)
+        ? [...patch.importantWarnings]
+        : existing.importantWarnings,
+      mapNodes: Array.isArray(patch.mapNodes) ? [...patch.mapNodes] : existing.mapNodes,
+      materials: Array.isArray(patch.materials) ? [...patch.materials] : existing.materials,
+      steps: Array.isArray(patch.steps) ? [...patch.steps] : existing.steps,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const nextGuides = [...this.guides];
+    nextGuides[idx] = updated;
+
+    writeJsonAtomic(path.join(this.runtimeDir, 'guides.json'), nextGuides);
+    this.guides = nextGuides;
+
+    return structuredClone(updated);
+  }
+
+  public deleteGuide(id: string): boolean {
+    const idx = this.guides.findIndex((g) => g.id === id);
+    if (idx === -1) return false;
+
+    const nextGuides = this.guides.filter((g) => g.id !== id);
+    writeJsonAtomic(path.join(this.runtimeDir, 'guides.json'), nextGuides);
+    this.guides = nextGuides;
+
+    return true;
   }
 
   public addPolicy(
@@ -467,6 +1183,10 @@ export class CampusStore {
     const freshVerifiedQAs = normalizeVerifiedQAs(
       readJsonFile<VerifiedQA[]>(path.join(this.dataDir, 'verifiedQAs.json'))
     );
+    const seedGuidesPath = path.join(this.dataDir, 'guides.json');
+    const freshGuides = fs.existsSync(seedGuidesPath)
+      ? normalizeGuides(readJsonFile<unknown>(seedGuidesPath))
+      : [];
     const freshForms = readJsonFile<FormSchema[]>(path.join(this.dataDir, 'forms.json'));
     const freshAuditLogs = buildSeedAuditLogs();
 
@@ -474,6 +1194,7 @@ export class CampusStore {
       'college.json',
       'policies.json',
       'verifiedQAs.json',
+      'guides.json',
       'audit-logs.json',
       'submissions.json',
     ];
@@ -484,6 +1205,7 @@ export class CampusStore {
       }
     }
 
+    // Only clear demo encrypted form submissions; NEVER delete vault/llm-config.json or vault/.vault.key!
     const vaultSubmissions = path.join(this.vaultDir, 'submissions.json');
     if (fs.existsSync(vaultSubmissions)) {
       fs.unlinkSync(vaultSubmissions);
@@ -494,6 +1216,7 @@ export class CampusStore {
     this.collegeConfig = freshCollege;
     this.policies = freshPolicies;
     this.verifiedQAs = freshVerifiedQAs;
+    this.guides = freshGuides;
     this.forms = freshForms;
     this.auditLogs = freshAuditLogs;
     this.submissions = [];

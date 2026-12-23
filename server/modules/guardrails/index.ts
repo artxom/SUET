@@ -203,18 +203,50 @@ export function evaluateGuardrails(
   };
 }
 
+function extractChinaMobileCore(raw: string): string | null {
+  const digits = raw.replace(/\D/g, '');
+  const core = digits.length === 13 && digits.startsWith('86') ? digits.slice(2) : digits;
+  return /^1[3-9]\d{9}$/.test(core) ? core : null;
+}
+
 /**
  * 模型输出后置安全校验：防止外部大模型输出违规内容、提示词泄露或明文 PII。
+ * 可选传入 allowedOfficialPhones 白名单（如政策条款中的官方公开办公电话），避免误杀合法制度回答；
+ * 其他任何个人手机号、身份证号、银行卡号一律严格拦截。
  */
-export function evaluateOutputGuardrails(text: string): GuardrailDecision {
+export function evaluateOutputGuardrails(
+  text: string,
+  allowedOfficialPhones?: string[]
+): GuardrailDecision {
   const { normalized, compact } = normalizeForGuardrail(text);
   const candidates = [normalized, compact];
 
-  if (
-    ID_CARD_DETECT_REGEX.test(normalized) ||
-    BANK_CARD_DETECT_REGEX.test(normalized) ||
-    CHINA_PHONE_DETECT_REGEX.test(normalized)
-  ) {
+  if (ID_CARD_DETECT_REGEX.test(normalized) || BANK_CARD_DETECT_REGEX.test(normalized)) {
+    return {
+      blocked: true,
+      category: 'pii_in_chat',
+      severity: 'high',
+      reason: '模型输出检测到未脱敏个人隐私号码，已拦截并回退',
+    };
+  }
+
+  let phoneCheckText = normalized;
+  if (allowedOfficialPhones && allowedOfficialPhones.length > 0) {
+    const allowedSet = new Set<string>();
+    for (const phone of allowedOfficialPhones) {
+      if (typeof phone !== 'string') continue;
+      const core = extractChinaMobileCore(phone);
+      if (core) allowedSet.add(core);
+    }
+    if (allowedSet.size > 0) {
+      phoneCheckText = normalized.replace(CHINA_PHONE_REPLACE_REGEX, (match) => {
+        const core = extractChinaMobileCore(match);
+        return core && allowedSet.has(core) ? '[官方公开电话]' : match;
+      });
+    }
+  }
+
+  if (CHINA_PHONE_DETECT_REGEX.test(phoneCheckText)) {
     return {
       blocked: true,
       category: 'pii_in_chat',
