@@ -1,10 +1,14 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-alpine AS builder
+ARG NODE_IMAGE=node:22-alpine
+
+FROM ${NODE_IMAGE} AS builder
 WORKDIR /app
+ARG NPM_REGISTRY=""
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN if [ -n "$NPM_REGISTRY" ]; then npm config set registry "$NPM_REGISTRY"; fi \
+    && npm ci
 
 COPY tsconfig.json tsconfig.server.json vite.config.ts index.html ./
 COPY shared ./shared
@@ -12,15 +16,17 @@ COPY server ./server
 COPY src ./src
 RUN npm run build
 
-FROM node:22-alpine AS runtime
+FROM ${NODE_IMAGE} AS runtime
 WORKDIR /app
+ARG NPM_REGISTRY=""
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3001
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN if [ -n "$NPM_REGISTRY" ]; then npm config set registry "$NPM_REGISTRY"; fi \
+    && npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
 COPY data/college.json data/forms.json data/guides.json data/policies.json data/verifiedQAs.json ./data/
