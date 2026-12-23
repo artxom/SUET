@@ -888,4 +888,6 @@ export interface BootstrapResponse {
   forms: FormSchema[];
   guides?: CampusProcessGuide[];
   status: SystemStatus;
+  /** 按年级动态汇总的现行高频单事项自然问法（零 Token，供学生端按需使用） */
+  cohortSuggestedPrompts?: Record<string, string[]>;
 }
