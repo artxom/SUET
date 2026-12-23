@@ -12,6 +12,7 @@ import type {
   LlmProviderPresetId,
   MediaStorageConfigUpdateRequest,
   MediaStoragePresetId,
+  PolicyChunk,
   PolicyDocument,
   SystemStatus,
   VerifiedQA,
@@ -185,6 +186,160 @@ function assertOptionalNumber(
 
 function paramString(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] || '' : value || '';
+}
+
+function matchesBootstrapCohort(targetCohorts: string[] | undefined, cohort: string): boolean {
+  if (!targetCohorts || targetCohorts.length === 0) return true;
+  if (targetCohorts.includes('全年级')) return true;
+  return targetCohorts.includes(cohort);
+}
+
+function normalizePromptKey(prompt: string): string {
+  return prompt
+    .trim()
+    .toLowerCase()
+    .replace(/[\s？?。！!，,、]+/g, '');
+}
+
+function scorePolicyChunkForCohort(
+  doc: PolicyDocument,
+  chunk: PolicyChunk,
+  cohort: string
+): number {
+  const isSenior = /大四|毕业|2023/.test(cohort);
+  const isFreshman = /新生|大一|2026/.test(cohort);
+  const isExactCohort =
+    chunk.targetCohorts.includes(cohort) || doc.targetCohorts.includes(cohort);
+  const matterId = chunk.matterId || '';
+  const combined = `${matterId} ${chunk.matterTitle || ''} ${chunk.heading} ${chunk.followUpQuestion || ''}`;
+
+  let score = isExactCohort ? 30 : 0;
+
+  if (isSenior) {
+    if (matterId === 'senior-transcript' || /成绩单/.test(combined)) {
+      score += 100;
+    } else if (matterId === 'senior-enrollment-cert' || /在读证明|在校证明/.test(combined)) {
+      score += 95;
+    } else if (matterId === 'senior-student-id-stamp' || /注册章/.test(combined)) {
+      score += 90;
+    } else if (matterId === 'senior-student-id-replace' || /学生证补办|补办学生证/.test(combined)) {
+      score += 80;
+    } else if (matterId === 'senior-recommendation' || /就业推荐表/.test(combined)) {
+      score += 75;
+    } else if (matterId === 'senior-tripartite' || /三方协议/.test(combined)) {
+      score += 70;
+    } else if (matterId === 'senior-ranking' || /成绩排名/.test(combined)) {
+      score += 65;
+    } else if (matterId === 'senior-political-review' || /政审表/.test(combined)) {
+      score += 60;
+    } else if (matterId === 'leave-approval-tiers') {
+      score += 40;
+    }
+    return score;
+  }
+
+  if (isFreshman) {
+    if (matterId === 'leave-approval-tiers' || /请假.*审批/.test(combined)) {
+      score += 130;
+    } else if (matterId === 'dorm-curfew' || /门禁|熄灯/.test(combined)) {
+      score += 95;
+    } else if (matterId === 'dorm-insurance' || /医保|参保/.test(combined)) {
+      score += 90;
+    } else if (matterId === 'dorm-appliances' || /违章电器|大功率/.test(combined)) {
+      score += 65;
+    } else if (matterId.startsWith('scholarship-') || /奖学金|综测/.test(combined)) {
+      score += 55;
+    } else if (matterId === 'aid-tiers-amount' || /助学金|困难认定/.test(combined)) {
+      score += 45;
+    } else if (matterId.startsWith('leave-') || /请假/.test(combined)) {
+      score += 35;
+    } else if (matterId === 'transfer-schedule-limit' || /转专业/.test(combined)) {
+      score += 30;
+    }
+
+    if (doc.title.includes('大四') && !doc.targetCohorts.includes(cohort)) {
+      score -= 40;
+    }
+    return score;
+  }
+
+  if (matterId === 'leave-approval-tiers' || /请假.*审批/.test(combined)) {
+    score += 110;
+  } else if (matterId === 'senior-enrollment-cert' || /在读证明|在校证明/.test(combined)) {
+    score += 95;
+  } else if (matterId.startsWith('scholarship-') || /奖学金|综测/.test(combined)) {
+    score += 90;
+  } else if (matterId === 'senior-transcript' || /成绩单/.test(combined)) {
+    score += 80;
+  } else if (matterId === 'senior-student-id-stamp' || /注册章/.test(combined)) {
+    score += 75;
+  } else if (matterId === 'aid-tiers-amount' || /助学金|困难认定/.test(combined)) {
+    score += 65;
+  } else if (matterId === 'transfer-schedule-limit' || /转专业/.test(combined)) {
+    score += 55;
+  }
+
+  return score;
+}
+
+export function buildCohortSuggestedPrompts(
+  policies: PolicyDocument[],
+  cohorts: string[],
+  maxPerCohort = 3
+): Record<string, string[]> {
+  const activePolicies = policies.filter((doc) => doc.status === 'active');
+  const uniqueCohorts = Array.from(new Set(cohorts.map((c) => c.trim()).filter(Boolean)));
+  const result: Record<string, string[]> = {};
+
+  for (const cohort of uniqueCohorts) {
+    const candidates: Array<{
+      prompt: string;
+      matterId?: string;
+      score: number;
+      order: number;
+    }> = [];
+    let order = 0;
+
+    for (const doc of activePolicies) {
+      if (!matchesBootstrapCohort(doc.targetCohorts, cohort)) continue;
+      for (const chunk of doc.chunks) {
+        if (chunk.isGeneralContext) continue;
+        if (!matchesBootstrapCohort(chunk.targetCohorts, cohort)) continue;
+        const prompt = chunk.followUpQuestion?.trim();
+        if (!prompt) continue;
+
+        candidates.push({
+          prompt,
+          matterId: chunk.matterId?.trim() || undefined,
+          score: scorePolicyChunkForCohort(doc, chunk, cohort),
+          order: order++,
+        });
+      }
+    }
+
+    candidates.sort((a, b) => b.score - a.score || a.order - b.order);
+
+    const seenPrompts = new Set<string>();
+    const seenMatters = new Set<string>();
+    const selected: string[] = [];
+
+    for (const candidate of candidates) {
+      const promptKey = normalizePromptKey(candidate.prompt);
+      if (!promptKey || seenPrompts.has(promptKey)) continue;
+      if (candidate.matterId && seenMatters.has(candidate.matterId)) continue;
+
+      seenPrompts.add(promptKey);
+      if (candidate.matterId) {
+        seenMatters.add(candidate.matterId);
+      }
+      selected.push(candidate.prompt);
+      if (selected.length >= maxPerCohort) break;
+    }
+
+    result[cohort] = selected;
+  }
+
+  return result;
 }
 
 function parseChatHistory(raw: unknown): ChatRequest['history'] {
@@ -693,11 +848,15 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
 
   // Bootstrap initial state for frontend
   app.get('/api/bootstrap', (_req, res) => {
+    const cohorts = Array.from(
+      new Set([...store.collegeConfig.cohorts, store.collegeConfig.defaultCohort].filter(Boolean))
+    );
     res.json({
       college: store.collegeConfig,
       forms: store.forms,
       guides: store.guides,
       status: buildSystemStatus(),
+      cohortSuggestedPrompts: buildCohortSuggestedPrompts(store.policies, cohorts),
     });
   });
 

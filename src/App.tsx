@@ -29,6 +29,9 @@ export const App: React.FC = () => {
   const [college, setCollege] = useState<CollegeConfig | null>(null);
   const [forms, setForms] = useState<FormSchema[]>([]);
   const [guides, setGuides] = useState<CampusProcessGuide[]>([]);
+  const [cohortSuggestedPrompts, setCohortSuggestedPrompts] = useState<Record<string, string[]>>(
+    {},
+  );
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,6 +74,7 @@ export const App: React.FC = () => {
       setCollege(data.college);
       setForms(data.forms);
       setGuides(data.guides ?? []);
+      setCohortSuggestedPrompts(data.cohortSuggestedPrompts ?? {});
       setStatus(data.status);
       setError(null);
     } catch (err) {
@@ -159,6 +163,7 @@ export const App: React.FC = () => {
         forms={forms}
         guides={guides}
         status={status}
+        cohortSuggestedPrompts={cohortSuggestedPrompts}
         theme={theme}
         onToggleTheme={toggleTheme}
         onNavigate={navigateTo}

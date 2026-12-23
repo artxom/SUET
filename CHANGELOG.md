@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-23
+
+### Changed
+
+- **学生端 0 秒纯净空屏改造**：
+  - 移除 `StudentPortalView` 首屏 2×2 预设题卡与静态「办事视频导览」列表，打开 `#/student` 后默认呈现聚焦提问输入区的纯净空屏，同步精简首页门户学生端描述文案与 `src/index.css` 样式。
+  - 保留单事项聚焦回答、视频章节跳转与条款原文核验机制，仍不暴露思考轨迹、模型遥测与调试控件。
+
+### Added
+
+- **15 秒前景感知「电子辅导员」静默会话破冰**：
+  - 服务端 `GET /api/bootstrap`（`server/app.ts`）新增 `buildCohortSuggestedPrompts` 与 `BootstrapResponse.cohortSuggestedPrompts`（`shared/types.ts`），基于现行有效政策条款零 Token 动态提取按年级排序的 3 条高频单事项问法，自动过滤已归档政策与 `isGeneralContext` 通用条文。
+  - 新增 `src/utils/studentIdleNudge.ts`（`STUDENT_IDLE_NUDGE_DELAY_MS = 15000`、`STUDENT_IDLE_TYPING_DURATION_MS = 380`、`buildCounselorOpener`）并接入 `StudentPortalView`：用户在空屏停留满 15 秒前景时长后，经 380ms 输入态过渡展示「电子辅导员」会话破冰气泡与 3 条可点击提问；输入任意字符立即取消推送，监听 `visibilitychange` 在切至后台标签页时自动暂停计时。
+- **回归测试扩充至 137 项**：
+  - 新增 `tests/student-idle-nudge.test.ts`（7 项），覆盖 15 秒/380ms 定时常量、分年级电子辅导员文案构造、系统术语禁词扫描、动态问法合并去重、空屏静态守卫、`buildCohortSuggestedPrompts` 已归档/通用条文过滤及 `/api/bootstrap` 与 `/api/chat` 端到端验证；全量测试增至 13 套 137 项。
+
 ## [1.6.0] - 2026-12-23
 
 ### Added

@@ -38,7 +38,7 @@ const PORTAL_CARDS: PortalCardSpec[] = [
     name: '学生端',
     tag: '正式服务版',
     subtitle: '在校学生 · 优先手机 / 微信 H5',
-    description: '单事项直达与步骤速览，聚焦高频事务办理。',
+    description: '纯净对话界面，按年级直答高频校园事务与步骤。',
     bullets: [
       '视频、地图与关键信息置顶',
       '结构化步骤与政策原文核验',
