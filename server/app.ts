@@ -53,7 +53,9 @@ import {
 import { createStore, type CampusStore } from './core/storage.js';
 import { APP_VERSION, DATA_SCHEMA_VERSION } from './core/version.js';
 import {
+  evaluateCriticalGuardrails,
   evaluateGuardrails,
+  evaluateOffTopicGuardrail,
   evaluateOutputGuardrails,
   maskPIIInText,
 } from './modules/guardrails/index.js';
@@ -94,6 +96,8 @@ export interface CreatedApp {
 }
 
 const MAX_CHAT_MESSAGE_LENGTH = 4000;
+const MAX_CHAT_HISTORY_ITEMS = 8;
+const MAX_CHAT_HISTORY_CONTENT_LENGTH = 1200;
 const MAX_POLICY_CONTENT_LENGTH = 200_000;
 const MAX_SHORT_TEXT_LENGTH = 200;
 const MAX_QA_QUESTION_LENGTH = 500;
@@ -180,6 +184,24 @@ function assertOptionalNumber(
 
 function paramString(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] || '' : value || '';
+}
+
+function parseChatHistory(raw: unknown): ChatRequest['history'] {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const role = (item as { role?: unknown }).role;
+    const content = (item as { content?: unknown }).content;
+    if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string') continue;
+    const trimmed = content.trim();
+    if (!trimmed) continue;
+    cleaned.push({
+      role,
+      content: maskPIIInText(trimmed.slice(0, MAX_CHAT_HISTORY_CONTENT_LENGTH)),
+    });
+  }
+  return cleaned.length > 0 ? cleaned.slice(-MAX_CHAT_HISTORY_ITEMS) : undefined;
 }
 
 function safeDecodeHeader(value: unknown): string | undefined {
@@ -608,6 +630,8 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
       store,
       guardrails: {
         evaluateGuardrails,
+        evaluateCriticalGuardrails,
+        evaluateOffTopicGuardrail,
         evaluateOutputGuardrails,
         maskPIIInText,
       },
@@ -685,11 +709,12 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
       }
       const cohort =
         assertOptionalString(body.cohort, '年级', 64) || store.collegeConfig.defaultCohort;
+      const history = parseChatHistory(body.history);
       const enableReasoning =
         body.enableReasoning !== undefined ? Boolean(body.enableReasoning) : undefined;
 
       const result = await handleChatQuery(
-        { message, cohort, enableReasoning },
+        { message, cohort, history, enableReasoning },
         createRagDependencies()
       );
       res.json(result);
@@ -702,6 +727,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
   app.post('/api/chat/stream', chatRateLimiter, async (req, res, next) => {
     let message: string | undefined;
     let cohort: string;
+    let history: ChatRequest['history'];
     let enableReasoning: boolean | undefined;
 
     try {
@@ -712,6 +738,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
       }
       cohort =
         assertOptionalString(body.cohort, '年级', 64) || store.collegeConfig.defaultCohort;
+      history = parseChatHistory(body.history);
       enableReasoning =
         body.enableReasoning !== undefined ? Boolean(body.enableReasoning) : undefined;
     } catch (err) {
@@ -742,7 +769,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
 
     try {
       await streamChatQuery(
-        { message, cohort, enableReasoning },
+        { message, cohort, history, enableReasoning },
         createRagDependencies(abortController.signal),
         (ev) => writeEvent(ev)
       );
@@ -1663,7 +1690,8 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
         throw new AppError('请填写标准问题和人工校准答案', 400);
       }
 
-      const variants = assertOptionalStringArray(body.variants, '相似问法', 20, 300) ?? [];
+      const rawVariants = assertOptionalStringArray(body.variants, '相似问法', 20, 300) ?? [];
+      const variants = Array.from(new Set(rawVariants.filter((v) => v !== question)));
       const docTitle =
         assertOptionalString(body.docTitle, '依据文档标题', MAX_SHORT_TEXT_LENGTH) ||
         '学院学工办人工核准细则';

@@ -61,16 +61,23 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!question.trim() || !answer.trim()) return;
+    const trimmedQuestion = question.trim();
+    const trimmedAnswer = answer.trim();
+    if (!trimmedQuestion || !trimmedAnswer) return;
     setSaving(true);
     try {
+      const parsedVariants = Array.from(
+        new Set(
+          variants
+            .split(/[\n，,；;]/)
+            .map((s) => s.trim())
+            .filter((s) => s.length > 0 && s !== trimmedQuestion),
+        ),
+      );
       const res = await createVerifiedQA({
-        question: question.trim(),
-        variants: variants
-          .split(/[\n，,]/)
-          .map((s) => s.trim())
-          .filter(Boolean),
-        answer: answer.trim(),
+        question: trimmedQuestion,
+        variants: parsedVariants,
+        answer: trimmedAnswer,
         docTitle: docTitle.trim() || '学院学工办核准细则',
         docCode: '人工校准',
         clauseNumber: '核准条文',
@@ -82,9 +89,15 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
       setVariants('');
       setAnswer('');
       setDocTitle('');
+      if (filter === 'archived') {
+        setFilter('active');
+      }
+      if (query) {
+        setQuery('');
+      }
       setSelectedId(res.qa.id);
       await onRefresh();
-      onToast('校准 QA 已生效');
+      onToast('校准 QA 已生效（最高优先级直出）');
     } catch (err) {
       onToast(err instanceof Error ? err.message : '保存失败', 'error');
     } finally {
@@ -221,6 +234,11 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
                       />
                       {selectedQA.status === 'active' ? '生效中' : '已停用'}
                     </span>
+                    {selectedQA.status === 'active' && (
+                      <span className="inline-flex items-center rounded-full border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--status-success-text)]">
+                        最高优先级 · 零思考直出
+                      </span>
+                    )}
                     <span>·</span>
                     <span className="tnum">{selectedQA.academicYear}</span>
                     <span>·</span>
@@ -248,7 +266,7 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
               <div className="space-y-4 p-5">
                 <div>
                   <div className="mb-2 text-[11px] font-semibold text-[var(--text-muted)]">
-                    核准标准答复
+                    核准标准答复（命中后原样直出）
                   </div>
                   <p className="whitespace-pre-wrap rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/45 p-4 text-[13px] leading-6 text-[var(--text-primary)]">
                     {selectedQA.answer}
@@ -318,7 +336,14 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
             className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-elevated)] md:rounded-2xl"
           >
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 py-4">
-              <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">新增校准 QA</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                  新增校准 QA
+                </h3>
+                <span className="inline-flex items-center rounded-full border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--status-success-text)]">
+                  最高优先级 · 零思考直出
+                </span>
+              </div>
               <button
                 type="button"
                 disabled={saving}
@@ -394,7 +419,7 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
               </button>
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || !question.trim() || !answer.trim()}
                 className="h-8 rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
               >
                 {saving ? '保存中...' : '保存生效'}
