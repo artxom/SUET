@@ -3,12 +3,16 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NPM_REGISTRY: "${NPM_REGISTRY:-}"
+        NODE_IMAGE: "${NODE_IMAGE:-node:22-alpine}"
     container_name: suet-campus-assistant
     restart: unless-stopped
     ports:
-      - "${PUBLIC_PORT:-3001}:3001"
+      - "${APP_BIND_PREFIX:-}${PUBLIC_PORT:-3001}:3001"
     environment:
       NODE_ENV: production
+      TZ: "${TZ:-Asia/Shanghai}"
       HOST: 0.0.0.0
       PORT: 3001
       CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-}"
@@ -36,7 +40,7 @@ services:
 
   # 可选自动 HTTPS 反向代理：有域名时执行 `DOMAIN=assistant.example.edu.cn docker compose --profile https up -d`
   caddy:
-    image: caddy:2-alpine
+    image: "${CADDY_IMAGE:-caddy:2-alpine}"
     container_name: suet-campus-caddy
     profiles:
       - https

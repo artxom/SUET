@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- **Linux 服务器一键交互式部署与运维脚本（`deploy.sh`）**：
+  - 兼容 `./deploy.sh` 与 `sh deploy.sh`（POSIX 入口自动切换至 `bash`，Alpine root 下缺失 `bash` 自动补装），覆盖 `apt`、`dnf`、`yum`、`apk`、`pacman`、`zypper` 主流 Linux 发行版。
+  - 提供 5 步交互式向导与非交互/演练模式（`--non-interactive`、`--dry-run`），支持国内镜像加速/海外直连切换、Docker Compose 与原生 Node.js + systemd 双运行模式、域名绑定 + 自动 HTTPS 证书（内置 Caddy / 宿主机 Caddy / 已有 Nginx 反代站点自动写入与 SELinux 放行）、IP+端口直连与 `127.0.0.1` 反代模式。
+  - 主动检测并补齐服务器缺失环境：自动安装缺失的 `curl`/`git`/`openssl`/`tar`/`gzip`/`iproute2`、Docker Engine + Compose 插件、SHA-256 校验的 Node.js 22 LTS 二进制包及国内 Docker/npm 镜像加速源；内存 `< 2GB` 且 Swap `< 1GB` 时主动创建 2GB `/swapfile`；执行公网 IP 与域名 DNS 解析预检、80/443/应用端口冲突识别以及 `ufw`/`firewalld` 端口放行。
+  - 安全配置持久化与 Day-2 运维闭环：无 `source` 安全读写 `.env`（权限 `0600`，变更前自动生成 `.env.bak.*` 备份，保留已有有效 `PRIVACY_ENCRYPTION_SECRET` 与自定义变量）；已部署主机再次运行自动进入运维菜单，支持 `./deploy.sh update`（拉取 GitHub 最新版无损重建重启并校验 `/api/health`）、`status`、`logs`、`restart`、`stop` 与只读体检 `doctor`。
+- **部署脚本自动化测试套件**：新增 `tests/deploy-script.test.ts`（10 项），覆盖语法检查、POSIX `sh` 自切换、`doctor` 只读校验、域名/端口/URL 严格校验、`.env` 安全读写与 `dotenv` 双向兼容、Docker/原生/本地反代/Nginx 演练流程、管道交互问答及隐私密钥防误轮换；全量测试套件增至 11 套 113 项。
+
+### Changed
+
+- **容器构建镜像源与端口绑定增强**：更新 `Dockerfile` 与 `docker-compose.yml` 支持可选 `NPM_REGISTRY`、`NODE_IMAGE`、`CADDY_IMAGE` 镜像加速参数、`APP_BIND_PREFIX`（域名 HTTPS 模式下仅将应用端口绑定在 `127.0.0.1:`）及默认 `TZ=Asia/Shanghai` 时区；`tools/package-release.mjs` 同步将 `deploy.sh` 纳入干净 Node 运行时发布包排除列表。
+
 ## [1.4.0] - 2026-12-23
 
 ### Added
