@@ -60,7 +60,9 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
 - **生产单进程启动**：`npm start`
 - **生成干净发布包与 SHA-256 校验和**：`npm run package`
 
-## 5. 版本声明同步清单（配合 `release-and-ship` Skill）
+## 5. 版本声明同步清单与默认提交约定（配合 `release-and-ship` Skill）
+
+- **默认自动提交与推送**：本项目每次完成变更并通过本地验证门禁后，默认直接提交至 Git、按 `release-and-ship` 合并至 `main` 并推送远端分支与标签，无需额外询问确认（仅在用户明确要求暂不提交/发版或远端网络不可达时例外）。
 
 每次升版 `vX.Y.Z` 时，必须同步检查并更新以下 5 处：
 1. `package.json` & `package-lock.json`（`"version"` 字段）
