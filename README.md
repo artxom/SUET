@@ -1,4 +1,4 @@
-# 学院新生事务智能助手（`campus-counselor-agent-h5` v1.5.0）
+# 学院新生事务智能助手（`campus-counselor-agent-h5` v1.6.0）
 
 面向高校辅导员与学院微信公众号挂载场景的校园事务问答、流程导览与表单办理 Web 应用，适配 **PC 端工作台**、**主流手机浏览器**与**微信内置 H5**。服务端默认零配置运行离线现行条款检索，也可通过环境变量或辅导员后台热配置接入多厂商 OpenAI 兼容大模型（支持流式深度思考与 Token 计费统计）。
 
@@ -6,10 +6,11 @@
 
 ## 核心工程防线
 
-1. **条款溯源与低置信拒答**
+1. **条款溯源、单事项聚焦与低置信拒答**
    - 人工校准高频 QA 库具备最高匹配优先级（先于非校园闲聊拦截与规章检索，默认零 Token 逐字直出，可选开启模型润色），未命中时进入现行规章条款检索，并在开启在线模型时支持多轮上下文与语义路由。
+   - 内置原子事项切分与单事项聚焦引擎（`matterScoper` / `answerOrganizer` / `mediaGuides/scoper`）：单事项提问自动锁定主事项、剥离同文档无关兄弟事项并将兄弟事项收纳为底部「相关事项」轻胶囊，显式多事项提问自动保留并集。
    - 检索置信度低于阈值（`< 0.34`）时拒绝作答，并输出学工办办公地点、工作时间与联系电话作为人工兜底。
-   - 回答附带可点击核验的条款原文面板与来源元数据。
+   - 回答按「亮点在上、结构化文字在下」组织，附带可点击核验的条款原文面板与来源元数据。
 2. **制度清洗与跨年级防过期治理**
    - 规章文档强绑定 `适用年级 / 生效学年 / 归属部门 / 生效状态` 四维元数据。
    - 检索层硬过滤已归档及跨年级政策，并在界面回传被自动屏蔽的旧版文件名称。
@@ -40,13 +41,13 @@
 
 ---
 
-## 三端分流门户与 Apple HIG 界面设计（v1.2.0 – v1.4.0）
+## 三端分流门户、亮点置顶与 Apple HIG 界面设计（v1.2.0 – v1.6.0）
 
-应用默认打开 **入口首页（`#/`）**，按角色与终端分为三个独立入口，整体采用 Apple HIG 浅/深双色语义 Token，默认外观独立于操作系统深浅色偏好且零闪屏加载（首页、学生端、调试端默认浅色，辅导员管理后台默认深色，前后台手动切换分别持久化互不覆盖）：
+应用默认打开 **入口首页（`#/`）**，按角色与终端物理解耦为三个独立视图，整体采用 Apple HIG 浅/深双色语义 Token，默认外观独立于操作系统深浅色偏好且零闪屏加载（首页、学生端、调试台默认浅色，辅导员管理后台默认深色，前后台手动切换分别持久化互不覆盖）：
 
-1. **学生端（`#/student` · 最终上线正式版）**：优先适配手机浏览器与微信 H5；顶栏仅保留首页返回、标题与外观切换，正文仅展示现行制度答复、政策原文核验、办事导览（校园地图与手机横屏视频）及隐私加密表单，不暴露思考轨迹、模型状态、Token、费用、置信度或演示控件。
-2. **导员 / 开发者调试端（`#/debug`）**：面向辅导员校对知识库与开发者联调；保留深度思考轨迹、在线模型状态、单次 Token 与预估费用、命中置信度、被过滤旧规明细、年级对比，并可通过顶栏「演示模式」开关调出四项防线快捷场景与示例数据填充入口。
-3. **辅导员管理后台（`#/admin` · 电脑端工作台）**：面向 PC 宽屏采用左侧分组导航栏 + 右侧宽屏工作区布局，覆盖制度版本清洗、视频导览、校准 QA、模型接入、用量计费、安全审计、隐私台账与学院设置，避免重复导航。
+1. **学生端（`#/student` · 最终上线正式版）**：由独立的 `StudentPortalView` 实现，优先适配手机浏览器与微信 H5；正文采用「亮点在上（精剪章节视频、路线地图预览与关键事实速览条）、结构化文字在下（核心结论、办理步骤、可勾选材料清单与折叠注意事项）」与底部「相关事项」轻胶囊，支持视频打开自动跳转章节区间并过滤无覆盖视频，不暴露思考轨迹、模型状态、Token、费用、置信度或演示控件。
+2. **演示与调试台（`#/debug`）**：由独立的桌面三栏工作台 `DebugWorkbenchView` 实现，面向辅导员校对知识库与开发者联调；左侧内置单事项聚焦、多事项联动、版本治理与安全防线场景剧本，右侧「AI 理解链路检视器」实时呈现意图判定、主事项锁定与兄弟事项剥离、亮点裁剪统计、被过滤旧规、思考轨迹、置信度与 Token/费用遥测。
+3. **辅导员管理后台（`#/admin` · 电脑端工作台）**：面向 PC 宽屏采用左侧分组导航栏 + 右侧宽屏工作区布局，覆盖制度版本清洗（含原子事项元数据自动提取）、视频导览与章节映射、校准 QA、模型接入、用量计费、安全审计、隐私台账与学院设置，避免重复导航。
 
 - **公网后台口令保护**：配置环境变量 `ADMIN_PASSWORD`（或通过 Docker Compose 默认首次启动自动生成）即可为 `#/admin` 及管理接口启用签名 HttpOnly Cookie 门禁（含登录限流），学生端继续保持免登录访问；本地开发留空时默认免密。
 
@@ -58,16 +59,20 @@
 .
 ├── server/
 │   ├── core/                 # 共享底座：version、config、crypto、storage、llmClient、modelCatalog、mediaStorage、adminAuth、security
-│   ├── modules/              # 独立业务模块：guardrails、ingestion、rag、privacyForms、mediaGuides（禁止互引）
+│   ├── modules/              # 独立业务模块：guardrails、ingestion、rag（含 matterScoper/answerOrganizer）、privacyForms、mediaGuides（含 scoper）
 │   ├── app.ts                # Express 5 应用装配、SSE 流式对话、CDN 推送与路由定义（createApp）
 │   └── index.ts              # 启动入口与 --smoke-test 冒烟自检
 ├── shared/
-│   └── types.ts              # 前后端共享 TypeScript 数据契约
+│   └── types.ts              # 前后端共享 TypeScript 数据契约（含单事项聚焦与结构化回答契约）
 ├── src/
-│   ├── components/           # PortalHomeView、StudentChatView、ThinkingTrace、CampusGuideCard、CampusMapVisualizer、VideoGuideModal、CitationPanel、RichText、SecureFormModal、AdminWorkbench
+│   ├── components/           # PortalHomeView、CampusMapVisualizer、VideoGuideModal、CitationPanel、RichText、SecureFormModal、ThinkingTrace、AdminWorkbench
+│   │   ├── student/          # 正式学生端视图（StudentPortalView）
+│   │   ├── debug/            # 桌面三栏演示与调试台（DebugWorkbenchView、DebugScenarioRail、DebugInspectorPanel）
+│   │   ├── chat/             # 共享回答组件（AnswerHighlightStrip、StructuredAnswerBody、RelatedMattersBar、AnswerAuxiliaryBlocks、MapPreviewModal、ChatComposer）
 │   │   └── admin/            # 制度版本、视频导览、视频源 CDN 弹窗、模型接入、用量计费、校准 QA、安全审计、隐私台账、学院设置与确认弹窗
+│   ├── hooks/                # useChatSession 对话状态与 SSE 流式消费 Hook
 │   ├── api/client.ts         # 前端 API 与 SSE 流式客户端封装
-│   ├── utils/theme.ts        # 三端哈希路由解析、独立默认主题与隔离持久化
+│   ├── utils/                # theme.ts（三端哈希路由与独立主题）、chatHelpers.ts（回答与章节时间格式化）
 │   ├── App.tsx & index.css   # 三端哈希路由壳层、Apple HIG 浅/深双色语义 Token 与打印样式
 ├── data/
 │   ├── *.json                # Layer 1 只读种子（college、forms、guides、policies、verifiedQAs）
@@ -77,7 +82,7 @@
 ├── docker/                   # Docker 启动脚本与可选 Caddy 自动 HTTPS 反向代理配置
 ├── deploy.sh                 # Linux 一键交互式部署与运维脚本（补齐依赖、域名/HTTPS、升级与体检）
 ├── Dockerfile & docker-compose.yml # 容器编排文件（支持镜像加速参数与自动 HTTPS）
-├── tests/                    # Vitest 核心单测、API 集成测试与静态架构/安全守卫测试（11 套 113 项）
+├── tests/                    # Vitest 核心单测、API 集成测试与静态架构/安全守卫测试（12 套 130 项）
 ├── tools/
 │   └── package-release.mjs   # 干净运行时打包脚本与归档自检
 ├── .github/workflows/
@@ -201,6 +206,7 @@ npm run package
 
 | 版本 | 发布日期 | 数据协议版本 | 自动化测试 | 关键变更 |
 | :--- | :--- | :--- | :--- | :--- |
+| `v1.6.0` | 2026-12-23 | `1.0.0` | 130 项（12 套）全绿 | 新增原子事项切分与单事项聚焦防发散引擎（`matterScoper`、`answerOrganizer`、`mediaGuides/scoper`）与导入自动提取原子元数据；物理解耦正式学生端（`StudentPortalView`）与三栏桌面调试台（`DebugWorkbenchView` + AI 理解链路检视器）；重构回答为「亮点在上、结构化文字在下」呈现并支持视频章节精准跳转与无覆盖剥离；新增 `tests/matter-scoping.test.ts`，测试扩充至 12 套 130 项。 |
 | `v1.5.0` | 2026-12-23 | `1.0.0` | 113 项（11 套）全绿 | 新增 Linux 一键交互式部署与运维脚本 `deploy.sh`（自动补齐 Docker / Node.js 22 / Caddy / Swap / 防火墙、支持国内镜像加速、域名绑定与自动 HTTPS、已有 Nginx SSE 零缓冲反代适配、DNS/端口冲突检测及 `./deploy.sh update` 无损更新）；增强 `Dockerfile` 与 `docker-compose.yml` 镜像源参数、反代回环绑定前缀与 `Asia/Shanghai` 时区默认配置。 |
 | `v1.4.0` | 2026-12-23 | `1.0.0` | 103 项（10 套）全绿 | 核准 QA 升级为最高匹配优先级（确定性匹配与容错在线 LLM 语义路由、默认零思考逐字直出）；新增多轮历史上下文传递与干练单句拒答策略；三端默认主题解耦系统偏好（首页/学生端/调试端默认浅色，后台默认深色，零闪屏加载且前后台切换状态独立持久化）。 |
 | `v1.3.0` | 2026-12-23 | `1.0.0` | 83 项（9 套）全绿 | 新增官方 API 实时模型清单拉取与智能过滤、多级自动计费单价匹配与公开价目表缓存、零依赖 S3 SigV4 对象存储/CDN 自动发布与本地留档、B 站/外部 HTTPS 视频安全绑定及 CSP 白名单、可选辅导员后台口令门禁与 Docker Compose 公网一键部署方案。 |
