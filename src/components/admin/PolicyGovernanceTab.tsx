@@ -329,6 +329,20 @@ export const PolicyGovernanceTab: React.FC<PolicyGovernanceTabProps> = ({
                       {c.keywords.length} 词
                     </span>
                   </div>
+                  {(c.matterTitle || c.isGeneralContext) && (
+                    <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                      {c.matterTitle && (
+                        <span className="inline-flex rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--accent)]">
+                          事项：{c.matterTitle}
+                        </span>
+                      )}
+                      {c.isGeneralContext && (
+                        <span className="inline-flex rounded-md bg-[var(--bg-surface)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-muted)]">
+                          通用总则
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <p className="text-xs leading-6 text-[var(--text-secondary)]">{c.content}</p>
                 </div>
               ))}

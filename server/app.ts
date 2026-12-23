@@ -65,6 +65,7 @@ import {
   generateGuideWithAI,
   isVideoFilename,
   matchGuidesForQuery,
+  matchGuidesWithStats,
   resolveMediaFilePath,
   saveUploadedMedia,
 } from './modules/mediaGuides/index.js';
@@ -637,6 +638,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
       },
       llmClient,
       matchGuides: matchGuidesForQuery,
+      matchGuidesWithStats,
       getLlmAdminConfig: () => store.getLlmAdminConfig(),
       isBudgetExceeded: () => store.getLlmUsageStats(store.getLlmAdminConfig().pricing).budgetExceeded,
       onUsageRecorded: (record: Parameters<CampusStore['recordLlmUsage']>[0]) =>

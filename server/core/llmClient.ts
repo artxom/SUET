@@ -440,6 +440,43 @@ export function isValidHttpUrl(rawUrl: string): boolean {
   }
 }
 
+/**
+ * 容错提取模型响应中的首个合法 JSON 对象（自动剥离 Markdown 代码围栏与前后说明文字）。
+ */
+export function extractJsonObject(raw: string): Record<string, unknown> | null {
+  const trimmed = (raw || '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+  if (!trimmed) return null;
+
+  const candidates = [trimmed];
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced?.[1]) {
+    const inside = fenced[1].trim();
+    if (inside && inside !== trimmed) candidates.unshift(inside);
+  }
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    const sliced = trimmed.slice(firstBrace, lastBrace + 1);
+    if (sliced !== trimmed) candidates.push(sliced);
+  }
+
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
+}
+
 export function getLLMConfig(env: NodeJS.ProcessEnv = process.env): RuntimeLlmConfig {
   const apiKey = (env.LLM_API_KEY || '').trim();
   const defaultPreset = findProviderPreset('deepseek');

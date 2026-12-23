@@ -20,6 +20,24 @@ export interface CollegeConfig {
   disclaimerText: string;
 }
 
+export interface MatterQuickFact {
+  id?: string;
+  label: string;
+  value: string;
+  kind?:
+    | 'location'
+    | 'hours'
+    | 'online'
+    | 'contact'
+    | 'deadline'
+    | 'material'
+    | 'prerequisite'
+    | 'warning';
+  emphasis?: boolean;
+  actionType?: 'copy' | 'tel' | 'link';
+  actionValue?: string;
+}
+
 export interface PolicyChunk {
   id: string;
   docId: string;
@@ -32,6 +50,20 @@ export interface PolicyChunk {
   heading: string;
   content: string;
   keywords: string[];
+  /** 原子事项唯一标识（同文档内唯一；总则/公共说明可标记 isGeneralContext） */
+  matterId?: string;
+  /** 原子事项短标题（供聚焦标题与相关事项轻胶囊展示） */
+  matterTitle?: string;
+  /** 是否属于同文档通用公共说明（如办公地点/集中盖章时段），不抢占单事项主焦点 */
+  isGeneralContext?: boolean;
+  /** 一句话核心结论（离线/结构化回答直击要点） */
+  directConclusion?: string;
+  /** 该事项专属的高频速览事实（用于「亮点在上」速览区） */
+  quickFacts?: MatterQuickFact[];
+  /** 与同文档兄弟事项区分的专属高权重辨析词 */
+  exclusiveKeywords?: string[];
+  /** 供底部「相关事项」轻胶囊一键触发的自然追问句 */
+  followUpQuestion?: string;
 }
 
 export interface PolicyDocument {
@@ -156,6 +188,8 @@ export interface CampusMapNode {
   /** 归一化校园平面图坐标 (0-100) */
   x: number;
   y: number;
+  /** 归属原子事项 ID 列表（用于单事项精准过滤） */
+  matterIds?: string[];
 }
 
 export interface GuideStep {
@@ -166,6 +200,7 @@ export interface GuideStep {
   channel?: 'online' | 'offline' | 'hybrid';
   durationHint?: string;
   note?: string;
+  matterIds?: string[];
 }
 
 export interface MaterialCheckItem {
@@ -174,6 +209,7 @@ export interface MaterialCheckItem {
   required: boolean;
   sourceHint: string;
   note?: string;
+  matterIds?: string[];
 }
 
 export type GuideVideoPlaybackKind = 'direct' | 'bilibili';
@@ -216,6 +252,10 @@ export interface GuideMediaAsset {
   cdnKey?: string;
   cdnProvider?: string;
   publishedAt?: string;
+  /** 单事项精准播放片段起止秒数及章节标签 */
+  focusStartSec?: number;
+  focusEndSec?: number;
+  focusChapterLabel?: string;
 }
 
 export type MediaStoragePresetId =
@@ -293,6 +333,23 @@ export interface VideoStoryboardScene {
   visualPrompt: string;
   overlayText: string;
   narration?: string;
+  matterIds?: string[];
+  startSec?: number;
+  endSec?: number;
+}
+
+export interface GuideMatterProfile {
+  matterId: string;
+  matterTitle: string;
+  subtitle?: string;
+  triggerKeywords: string[];
+  serviceHours?: string;
+  contactInfo?: string;
+  importantWarnings?: string[];
+  hasVideoCoverage?: boolean;
+  videoStartSec?: number;
+  videoEndSec?: number;
+  videoChapterLabel?: string;
 }
 
 export interface CampusProcessGuide {
@@ -318,6 +375,11 @@ export interface CampusProcessGuide {
   storyboard?: VideoStoryboardScene[];
   externalVideoPrompt?: string;
   aiGenerated?: boolean;
+  /** 单事项聚焦模式下的细粒度子事项映射（支持运行期精准裁剪） */
+  matterProfiles?: GuideMatterProfile[];
+  /** 运行期按单事项裁剪后填充：当前导览卡聚焦的事项 ID 与名称 */
+  scopedMatterId?: string;
+  scopedMatterTitle?: string;
   updatedAt: string;
 }
 
@@ -328,9 +390,11 @@ export interface CampusProcessGuide {
 export type TraceStepStage =
   | 'guardrail'
   | 'version_filter'
+  | 'intent_scoping'
   | 'retrieval'
   | 'thinking'
   | 'media_match'
+  | 'answer_organize'
   | 'output_check';
 
 export interface TraceStep {
@@ -341,6 +405,118 @@ export interface TraceStep {
   status: 'running' | 'done' | 'warning' | 'blocked';
   durationMs?: number;
   timestamp?: string;
+}
+
+// =============================
+// 单事项聚焦、亮点置顶与结构化回答契约
+// =============================
+
+export interface FocusTopic {
+  matterId: string;
+  title: string;
+  docId: string;
+  docTitle: string;
+  clauseNumber?: string;
+  intentType:
+    | 'single_matter'
+    | 'multi_matter_explicit'
+    | 'policy_qa'
+    | 'verified_qa'
+    | 'greeting'
+    | 'refusal';
+  scopingSource: 'llm_semantic' | 'offline_heuristic' | 'verified_qa';
+  includedGeneralContext?: boolean;
+}
+
+export interface AnswerVideoHighlight {
+  guideId: string;
+  guideTitle: string;
+  subtitle?: string;
+  asset: GuideMediaAsset;
+  focusStartSec?: number;
+  focusEndSec?: number;
+  focusChapterLabel?: string;
+}
+
+export interface AnswerMapHighlight {
+  guideId?: string;
+  guideTitle?: string;
+  campusLabel: string;
+  routeSummary: string;
+  nodes: CampusMapNode[];
+}
+
+export interface AnswerHighlights {
+  focusTopic?: string;
+  video?: AnswerVideoHighlight;
+  map?: AnswerMapHighlight;
+  quickFacts: MatterQuickFact[];
+  serviceHours?: string;
+  contactInfo?: string;
+}
+
+export interface StructuredAnswerStep {
+  stepNo: number;
+  title: string;
+  detail?: string;
+  location?: string;
+  channel?: 'online' | 'offline' | 'hybrid';
+  durationHint?: string;
+}
+
+export interface StructuredAnswer {
+  summary: string;
+  steps?: StructuredAnswerStep[];
+  materials?: MaterialCheckItem[];
+  notes?: string[];
+  onlineEntry?: string;
+  extraMarkdown?: string;
+}
+
+export interface RelatedMatterSuggestion {
+  id: string;
+  matterId: string;
+  label: string;
+  prompt: string;
+  docId?: string;
+  docTitle?: string;
+  clauseNumber?: string;
+  relation?: 'same_document' | 'next_step' | 'related_policy';
+  hasVideo?: boolean;
+}
+
+export interface ScopingTracePrunedMatter {
+  matterId: string;
+  title: string;
+  clauseNumber?: string;
+  reason: string;
+}
+
+export interface ScopingTraceHighlightFiltering {
+  matchedGuideId?: string;
+  matchedGuideTitle?: string;
+  originalMapNodeCount: number;
+  keptMapNodeCount: number;
+  originalStepCount: number;
+  keptStepCount: number;
+  originalMaterialCount: number;
+  keptMaterialCount: number;
+  videoAttached: boolean;
+  videoChapterRange?: string;
+  reason?: string;
+}
+
+export interface ScopingTrace {
+  rawQuery: string;
+  rewrittenQuery?: string;
+  intentSummary: string;
+  focusMatterId?: string;
+  focusMatterTitle?: string;
+  candidateChunkCount: number;
+  keptChunkIds: string[];
+  prunedSiblingMatters: ScopingTracePrunedMatter[];
+  highlightFiltering?: ScopingTraceHighlightFiltering;
+  scopingMode: 'llm_semantic' | 'offline_heuristic' | 'verified_qa';
 }
 
 export interface ChatUsageSummary {
@@ -369,6 +545,10 @@ export type ChatStreamEvent =
       suggestedForm?: FormSchema;
       llmMode?: 'live_llm' | 'offline_demo';
       llmProvider?: string;
+      focusTopic?: FocusTopic;
+      highlights?: AnswerHighlights;
+      relatedMatters?: RelatedMatterSuggestion[];
+      scopingTrace?: ScopingTrace;
     }
   | {
       type: 'reasoning_delta';
@@ -419,6 +599,11 @@ export interface ChatResponse {
   traceSteps?: TraceStep[];
   matchedGuides?: CampusProcessGuide[];
   usage?: ChatUsageSummary;
+  focusTopic?: FocusTopic;
+  highlights?: AnswerHighlights;
+  structuredAnswer?: StructuredAnswer;
+  relatedMatters?: RelatedMatterSuggestion[];
+  scopingTrace?: ScopingTrace;
 }
 
 // =============================

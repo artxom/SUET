@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { cleanAndChunkDocument } from '../server/modules/ingestion/index.js';
+import {
+  cleanAndChunkDocument,
+  extractMatterMetadata,
+} from '../server/modules/ingestion/index.js';
 
 describe('Document Ingestion: PDF Cleaning & Clause Chunking', () => {
   it('removes PDF page numbers, dividers, and merges broken OCR lines while keeping clauses intact', () => {
@@ -141,5 +144,96 @@ describe('Document Ingestion: PDF Cleaning & Clause Chunking', () => {
     expect(second.cleanedText).toBe(first.cleanedText);
     expect(second.removedArtifacts).toEqual(first.removedArtifacts);
     expect(second.chunks).toEqual(first.chunks);
+  });
+
+  it('auto-extracts atomic matterId, matterTitle, isGeneralContext, quickFacts, and senior domain keywords for multi-matter notices', () => {
+    const rawContent = [
+      '总则 办理地点、联系人与固定审批/盖章时间',
+      '办理地点：杨浦校区致远楼 908；联系人：文文老师（15821102966）；固定审批/盖章时间：每周二、周四下午（次日后领取材料）。',
+      '',
+      '一、成绩单',
+      '纸质版成绩单前往杨浦图书馆 8 楼自助打印，无需找辅导员；电子版成绩单可在教务系统自行查看。【注】所有升学、就业申报填报的绩点务必与成绩单保持完全一致。',
+      '',
+      '三、政审表',
+      '政审表模板一般由对方单位提供。学生先草拟完善电子版发给文文老师审核，确认后携纸质版至致远楼 908 盖章。',
+      '',
+      '六、在读证明',
+      '登录一网通办平台选择【在读证明通用模板】发起申请并告知辅导员审核，纸质版前往学生事务中心（行政楼 802）获取。',
+      '',
+      '八、本科录取新生名册',
+      '需要含本人详细录取信息的《本科录取新生名册》（加盖学校公章），请拨打 021-35303781 电话咨询办理。',
+    ].join('\n');
+
+    const result = cleanAndChunkDocument({
+      docId: 'doc-senior-import-test',
+      title: '大四学年材料办理须知',
+      docCode: '上电学工须知〔2026〕02号',
+      department: '学院学生工作办公室',
+      academicYear: '2026-2027',
+      targetCohorts: ['2023级大四'],
+      rawContent,
+    });
+
+    expect(result.chunks).toHaveLength(5);
+
+    const [general, transcript, polReview, enrollCert, roster] = result.chunks;
+
+    // General office context flag & phone quick fact
+    expect(general.isGeneralContext).toBe(true);
+    expect(general.matterId).toContain('general-office');
+    expect(general.quickFacts?.some((f) => f.kind === 'location' && f.value.includes('致远楼 908'))).toBe(true);
+    expect(general.quickFacts?.some((f) => f.actionType === 'tel' && f.actionValue === '15821102966')).toBe(true);
+
+    // Distinct non-general matters with expanded domain keywords and quick facts
+    expect(transcript.isGeneralContext).toBe(false);
+    expect(transcript.matterId).toContain('transcript');
+    expect(transcript.matterTitle).toBe('成绩单');
+    expect(transcript.keywords).toEqual(expect.arrayContaining(['成绩单', '自助打印', '教务系统']));
+    expect(transcript.directConclusion).toContain('杨浦图书馆 8 楼');
+    expect(transcript.quickFacts?.some((f) => f.kind === 'warning')).toBe(true);
+
+    expect(polReview.matterId).toContain('political-review');
+    expect(polReview.keywords).toContain('政审表');
+
+    expect(enrollCert.matterId).toContain('enrollment-cert');
+    expect(enrollCert.keywords).toEqual(expect.arrayContaining(['在读证明', '一网通办', '学生事务中心']));
+    expect(enrollCert.followUpQuestion).toContain('在读证明');
+
+    expect(roster.matterId).toContain('admission-roster');
+    expect(roster.keywords).toContain('本科录取新生名册');
+    expect(roster.quickFacts?.some((f) => f.actionType === 'tel' && f.actionValue === '021-35303781')).toBe(true);
+
+    // All matterIds within the document are unique
+    const uniqueIds = new Set(result.chunks.map((c) => c.matterId));
+    expect(uniqueIds.size).toBe(result.chunks.length);
+  });
+
+  it('extractMatterMetadata cleanly distinguishes student ID stamp vs replacement and filters generic noise from exclusiveKeywords', () => {
+    const stampMeta = extractMatterMetadata({
+      docId: 'doc-suet-test',
+      index: 0,
+      clauseNumber: '七（2）',
+      heading: '学生证常规注册章',
+      content: '学生证常规注册章直接前往杨浦校区致远楼 908 桌台自助盖章，无需预约。',
+      keywords: ['学生证', '注册章', '盖章', '办理', '致远楼908'],
+    });
+    expect(stampMeta.isGeneralContext).toBe(false);
+    expect(stampMeta.matterId).toBe('suet-test-student-id-stamp');
+    expect(stampMeta.exclusiveKeywords).toContain('学生证常规注册章');
+    expect(stampMeta.exclusiveKeywords).not.toContain('盖章');
+    expect(stampMeta.exclusiveKeywords).not.toContain('办理');
+    expect(stampMeta.quickFacts.some((f) => f.kind === 'location')).toBe(true);
+
+    const replaceMeta = extractMatterMetadata({
+      docId: 'doc-suet-test',
+      index: 1,
+      clauseNumber: '七（1）',
+      heading: '学生证补办与火车票优惠卡',
+      content: '携带一卡通、一寸照片至行政中心 802 室办理，约 30 个工作日返还学院写卡。',
+      keywords: ['学生证补办', '火车票优惠卡', '行政中心802'],
+    });
+    expect(replaceMeta.matterId).toBe('suet-test-student-id-replace');
+    expect(replaceMeta.quickFacts.some((f) => f.kind === 'deadline' && f.value.includes('30 个工作日'))).toBe(true);
+    expect(replaceMeta.quickFacts.some((f) => f.kind === 'material')).toBe(true);
   });
 });

@@ -13,6 +13,8 @@ import { createApp } from '../server/app.js';
 import type { FetchLike } from '../server/core/llmClient.js';
 import {
   matchGuidesForQuery,
+  matchGuidesWithStats,
+  projectGuideForMatters,
   resolveMediaFilePath,
 } from '../server/modules/mediaGuides/index.js';
 
@@ -146,6 +148,188 @@ describe('Seed Media Metadata & matchGuidesForQuery Accuracy', () => {
 
     // Unrelated query returns empty array
     expect(matchGuidesForQuery(SEED_GUIDES, '游泳馆开放时间是什么', '2023级大四')).toEqual([]);
+  });
+
+  it('projects guides immutably for single matters, trims nodes/steps/materials/video ranges, and strips video when hasVideoCoverage is false', () => {
+    const transcriptGuide = SEED_GUIDES.find((g) => g.id === 'guide-suet-transcript-ranking')!;
+    const studentIdGuide = SEED_GUIDES.find((g) => g.id === 'guide-suet-student-id-cert')!;
+    const employmentGuide = SEED_GUIDES.find((g) => g.id === 'guide-suet-employment-docs')!;
+
+    const transcriptSnapshot = JSON.stringify(transcriptGuide);
+    const studentIdSnapshot = JSON.stringify(studentIdGuide);
+
+    // 1. senior-transcript: only library 8F + jwxt, no Zhiyuan 908 or ranking cert, video 9..33s
+    const transcriptProj = projectGuideForMatters(transcriptGuide, ['senior-transcript']);
+    expect(transcriptProj.guide.scopedMatterId).toBe('senior-transcript');
+    expect(transcriptProj.guide.scopedMatterTitle).toBe('打印纸质成绩单');
+    expect(transcriptProj.guide.mapNodes.map((n) => n.id)).toEqual([
+      'node-jwxt-online',
+      'node-yp-library-8f',
+    ]);
+    expect(JSON.stringify(transcriptProj.guide.mapNodes)).not.toContain('致远楼 908');
+    expect(transcriptProj.guide.steps.map((s) => s.stepNo)).toEqual([1, 2]);
+    expect(JSON.stringify(transcriptProj.guide.steps)).not.toContain('成绩排名');
+    expect(transcriptProj.guide.materials.some((m) => m.id === 'mat-ranking-personal-cert')).toBe(false);
+    expect(transcriptProj.guide.video?.focusStartSec).toBe(9);
+    expect(transcriptProj.guide.video?.focusEndSec).toBe(33);
+    expect(transcriptProj.guide.video?.focusChapterLabel).toBe('成绩单自助打印');
+    expect(transcriptProj.guide.video?.focusChapterLabel).not.toMatch(/\d{1,2}:\d{2}/);
+    expect(transcriptProj.stats.originalMapNodeCount).toBe(3);
+    expect(transcriptProj.stats.keptMapNodeCount).toBe(2);
+    expect(transcriptProj.stats.originalStepCount).toBe(4);
+    expect(transcriptProj.stats.keptStepCount).toBe(2);
+    expect(transcriptProj.stats.videoAttached).toBe(true);
+    expect(transcriptProj.stats.videoChapterRange).toBe('00:09–00:33');
+
+    // Mutating projected result must never mutate original seed guide
+    transcriptProj.guide.mapNodes[0].name = 'MUTATED';
+    transcriptProj.guide.steps[0].title = 'MUTATED';
+    if (transcriptProj.guide.video) transcriptProj.guide.video.title = 'MUTATED';
+    expect(JSON.stringify(transcriptGuide)).toBe(transcriptSnapshot);
+
+    // 2. senior-ranking: Zhiyuan 908 + renumbered steps 1..2 + video 33..74s
+    const rankingProj = projectGuideForMatters(transcriptGuide, ['senior-ranking']);
+    expect(rankingProj.guide.mapNodes.map((n) => n.id)).toEqual(['node-zhiyuan-908']);
+    expect(rankingProj.guide.steps.map((s) => s.stepNo)).toEqual([1, 2]);
+    expect(rankingProj.guide.materials.map((m) => m.id)).toEqual([
+      'mat-paper-transcript',
+      'mat-ranking-personal-cert',
+    ]);
+    expect(rankingProj.guide.video?.focusStartSec).toBe(33);
+    expect(rankingProj.guide.video?.focusEndSec).toBe(74);
+    expect(rankingProj.stats.videoChapterRange).toBe('00:33–01:14');
+
+    // 3. senior-enrollment-cert: strictly e-hall + 802, zero Lingang / photo / railway card / replacement steps
+    const certProj = projectGuideForMatters(studentIdGuide, ['senior-enrollment-cert']);
+    expect(certProj.guide.mapNodes.map((n) => n.id)).toEqual(['node-ehall-cert', 'node-admin-802-cert']);
+    expect(certProj.guide.campus).not.toContain('临港');
+    expect(certProj.guide.steps.map((s) => s.stepNo)).toEqual([1, 2, 3]);
+    const certSerialized = JSON.stringify({
+      subtitle: certProj.guide.subtitle,
+      contactInfo: certProj.guide.contactInfo,
+      warnings: certProj.guide.importantWarnings,
+      mapNodes: certProj.guide.mapNodes,
+      materials: certProj.guide.materials,
+      steps: certProj.guide.steps,
+    });
+    expect(certSerialized).not.toContain('临港');
+    expect(certSerialized).not.toContain('学术楼');
+    expect(certSerialized).not.toContain('一寸');
+    expect(certSerialized).not.toContain('火车票优惠卡');
+    expect(certSerialized).not.toContain('补办');
+    expect(certProj.guide.video?.focusStartSec).toBe(64);
+    expect(certProj.guide.video?.focusEndSec).toBe(81);
+    expect(certProj.guide.video?.focusChapterLabel).toBe('在读/在校证明办理');
+    expect(certProj.guide.video?.focusChapterLabel).not.toMatch(/\d{1,2}:\d{2}/);
+    expect(certProj.stats.videoChapterRange).toBe('01:04–01:21');
+    expect(JSON.stringify(studentIdGuide)).toBe(studentIdSnapshot);
+
+    // 3b. Multi-matter projection keeps pure combined focusChapterLabel without redundant time suffix
+    const combinedTranscriptRanking = projectGuideForMatters(transcriptGuide, [
+      'senior-transcript',
+      'senior-ranking',
+    ]);
+    expect(combinedTranscriptRanking.guide.video?.focusStartSec).toBe(9);
+    expect(combinedTranscriptRanking.guide.video?.focusEndSec).toBe(74);
+    expect(combinedTranscriptRanking.guide.video?.focusChapterLabel).toBe(
+      '打印纸质成绩单 + 成绩排名证明与盖章'
+    );
+    expect(combinedTranscriptRanking.guide.video?.focusChapterLabel).not.toMatch(/\d{1,2}:\d{2}/);
+    expect(combinedTranscriptRanking.stats.videoChapterRange).toBe('00:09–01:14');
+
+    // 4. senior-student-id-stamp: only Zhiyuan 908 self-service stamp, zero 5-step replacement
+    const stampProj = projectGuideForMatters(studentIdGuide, ['senior-student-id-stamp']);
+    expect(stampProj.guide.mapNodes.map((n) => n.id)).toEqual(['node-zhiyuan-908-stamp']);
+    expect(stampProj.guide.steps).toHaveLength(1);
+    expect(stampProj.guide.steps[0].stepNo).toBe(1);
+    expect(stampProj.guide.video?.focusStartSec).toBe(53);
+    expect(stampProj.guide.video?.focusEndSec).toBe(64);
+
+    // 5. hasVideoCoverage: false strips even an attached video asset and isolates 021-35303781 strictly to admission-roster
+    const employmentWithDummyVideo: CampusProcessGuide = {
+      ...structuredClone(employmentGuide),
+      video: structuredClone(transcriptGuide.video!),
+    };
+    const tripartiteProj = projectGuideForMatters(employmentWithDummyVideo, ['senior-tripartite']);
+    expect(tripartiteProj.guide.video).toBeUndefined();
+    expect(tripartiteProj.stats.videoAttached).toBe(false);
+    expect(JSON.stringify(tripartiteProj.guide.steps)).not.toContain('021-35303781');
+    expect(tripartiteProj.guide.contactInfo).not.toContain('021-35303781');
+
+    const rosterProj = projectGuideForMatters(employmentWithDummyVideo, ['senior-admission-roster']);
+    expect(rosterProj.guide.video).toBeUndefined();
+    expect(rosterProj.guide.contactInfo).toContain('021-35303781');
+    expect(rosterProj.guide.mapNodes.map((n) => n.id)).toEqual(['node-admission-hotline']);
+  });
+
+  it('prevents 政审表 misbinding to transcript video and supports focusMatterIds single/multi-matter scoping via matchGuidesWithStats', () => {
+    const transcriptGuide = SEED_GUIDES.find((g) => g.id === 'guide-suet-transcript-ranking')!;
+    expect(transcriptGuide.triggerKeywords).not.toContain('政审表');
+
+    // Legacy 4-param call for 政审表 routes to employment-docs (no video), never transcript-ranking
+    const legacyPolHits = matchGuidesForQuery(
+      SEED_GUIDES,
+      '政审表怎么盖章？',
+      '2023级大四',
+      ['doc-suet-senior-materials-2026']
+    );
+    expect(legacyPolHits[0]?.id).toBe('guide-suet-employment-docs');
+    expect(legacyPolHits.some((g) => g.id === 'guide-suet-transcript-ranking')).toBe(false);
+
+    // Single-matter scoped match for 在校证明
+    const certRes = matchGuidesWithStats(
+      SEED_GUIDES,
+      '在校证明怎么开？',
+      '2023级大四',
+      ['doc-suet-senior-materials-2026'],
+      { focusMatterIds: ['senior-enrollment-cert'] }
+    );
+    expect(certRes.guides).toHaveLength(1);
+    expect(certRes.guides[0].id).toBe('guide-suet-student-id-cert');
+    expect(certRes.guides[0].scopedMatterId).toBe('senior-enrollment-cert');
+    expect(certRes.stats?.videoAttached).toBe(true);
+    expect(certRes.stats?.videoChapterRange).toBe('01:04–01:21');
+    expect(certRes.stats?.keptMapNodeCount).toBe(2);
+
+    // Single-matter scoped match for 政审表 -> strictly 1 guide, no video
+    const polRes = matchGuidesWithStats(
+      SEED_GUIDES,
+      '政审表去哪里盖章？',
+      '2023级大四',
+      ['doc-suet-senior-materials-2026'],
+      { focusMatterIds: ['senior-political-review'] }
+    );
+    expect(polRes.guides).toHaveLength(1);
+    expect(polRes.guides[0].id).toBe('guide-suet-employment-docs');
+    expect(polRes.guides[0].video).toBeUndefined();
+    expect(polRes.stats?.videoAttached).toBe(false);
+
+    // Explicit cross-guide multi-matter query returns 2 projected guides with combined stats
+    const multiRes = matchGuidesWithStats(
+      SEED_GUIDES,
+      '成绩单和在读证明怎么一起办？',
+      '2023级大四',
+      ['doc-suet-senior-materials-2026'],
+      { focusMatterIds: ['senior-transcript', 'senior-enrollment-cert'] }
+    );
+    expect(multiRes.guides).toHaveLength(2);
+    expect(multiRes.guides.map((g) => g.scopedMatterId)).toEqual([
+      'senior-transcript',
+      'senior-enrollment-cert',
+    ]);
+    expect(multiRes.stats?.keptMapNodeCount).toBe(4);
+    expect(multiRes.stats?.videoAttached).toBe(true);
+
+    // Unrelated focusMatterIds do not falsely trigger doc-shared senior guides
+    const dormRes = matchGuidesWithStats(
+      SEED_GUIDES,
+      '宿舍门禁几点关门？',
+      '2026级新生',
+      ['doc-dorm-insurance-2026'],
+      { focusMatterIds: ['dorm-curfew'] }
+    );
+    expect(dormRes.guides).toEqual([]);
+    expect(dormRes.stats).toBeUndefined();
   });
 });
 

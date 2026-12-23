@@ -1,12 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ChevronLeft,
-  Monitor,
-  Moon,
-  SlidersHorizontal,
-  Smartphone,
-  Sun,
-} from 'lucide-react';
 import type {
   CampusProcessGuide,
   CollegeConfig,
@@ -14,9 +6,10 @@ import type {
   SystemStatus,
 } from '@shared/types';
 import { fetchBootstrap } from './api/client';
-import { PortalHomeView } from './components/PortalHomeView';
-import { StudentChatView } from './components/StudentChatView';
 import { AdminWorkbench } from './components/AdminWorkbench';
+import { DebugWorkbenchView } from './components/debug/DebugWorkbenchView';
+import { PortalHomeView } from './components/PortalHomeView';
+import { StudentPortalView } from './components/student/StudentPortalView';
 import {
   applyTheme,
   getInitialThemeForView,
@@ -33,7 +26,6 @@ export const App: React.FC = () => {
   const [theme, setTheme] = useState<ThemeMode>(() =>
     getInitialThemeForView(parseHashToView(window.location.hash)),
   );
-  const [demoMode, setDemoMode] = useState(false);
   const [college, setCollege] = useState<CollegeConfig | null>(null);
   const [forms, setForms] = useState<FormSchema[]>([]);
   const [guides, setGuides] = useState<CampusProcessGuide[]>([]);
@@ -93,7 +85,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!college) return;
     if (view === 'debug') {
-      document.title = `调试端 · ${college.assistantName}`;
+      document.title = `演示与调试台 · ${college.assistantName}`;
     } else if (view === 'admin') {
       document.title = `辅导员管理后台 · ${college.assistantName}`;
     } else {
@@ -130,7 +122,6 @@ export const App: React.FC = () => {
     );
   }
 
-  // 1. Three-Portal Home Landing View (full-height, no redundant app bar)
   if (view === 'home') {
     return (
       <PortalHomeView
@@ -143,14 +134,13 @@ export const App: React.FC = () => {
     );
   }
 
-  // 2. Desktop-first Counselor Admin Workbench (owns its own macOS sidebar & toolbar)
   if (view === 'admin') {
     return (
       <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <AdminWorkbench
           college={college}
           status={status}
-          demoMode={demoMode}
+          demoMode={false}
           onDataUpdated={loadBootstrap}
           onCollegeUpdated={(next) => setCollege(next)}
           onNavigate={navigateTo}
@@ -161,181 +151,34 @@ export const App: React.FC = () => {
     );
   }
 
-  // 3. Production Student View (mobile-first, strictly clean navigation bar)
   if (view === 'student') {
     return (
-      <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-        <header className="no-print pt-safe z-30 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-xl">
-          <div className="mx-auto grid h-12 max-w-3xl grid-cols-[minmax(4.5rem,1fr)_minmax(0,auto)_minmax(4.5rem,1fr)] items-center gap-2 px-3 sm:h-13 sm:px-5">
-            <div className="flex items-center justify-start">
-              <button
-                type="button"
-                onClick={() => navigateTo('home')}
-                aria-label="返回入口首页"
-                className="inline-flex h-10 items-center gap-0.5 rounded-lg px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] sm:h-9"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                <span>首页</span>
-              </button>
-            </div>
-
-            <h1 className="truncate text-center text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
-              <span className="sm:hidden">{college.assistantName}</span>
-              <span className="hidden sm:inline">
-                {college.universityName} · {college.assistantName}
-              </span>
-            </h1>
-
-            <div className="flex items-center justify-end">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
-                title={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
-                className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
-              >
-                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <StudentChatView
-            key="student"
-            college={college}
-            forms={forms}
-            guides={guides}
-            status={status}
-            mode="student"
-            demoMode={false}
-            onExitDemoMode={() => setDemoMode(false)}
-            onRefreshStatus={loadBootstrap}
-          />
-        </main>
-      </div>
+      <StudentPortalView
+        key="student"
+        college={college}
+        forms={forms}
+        guides={guides}
+        status={status}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onNavigate={navigateTo}
+        onRefreshStatus={loadBootstrap}
+      />
     );
   }
 
-  // 4. Counselor / Developer Debug View (full telemetry & demo controls)
-  const isLiveLlm = status.llmMode === 'live_llm';
-  const modelTooltip = isLiveLlm
-    ? `在线模型：${status.llmProvider} · ${status.llmModel}${status.enableReasoning ? '（深度思考已开启）' : ''}`
-    : `当前运行模式：${status.llmProvider}（离线条款引擎）`;
-
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <header className="no-print pt-safe z-30 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-xl">
-        <div className="flex h-13 items-center justify-between gap-2 px-3 sm:px-5">
-          {/* Left: Home back + Debug view title + status pill */}
-          <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigateTo('home')}
-              aria-label="返回入口首页"
-              className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-lg px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">首页</span>
-            </button>
-
-            <span className="h-4 w-px shrink-0 bg-[var(--border-subtle)]" aria-hidden="true" />
-
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 className="truncate text-[13.5px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-sm">
-                <span className="sm:hidden">{college.assistantName}</span>
-                <span className="hidden sm:inline">
-                  {college.universityName} · {college.assistantName}
-                </span>
-              </h1>
-
-              <span className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                调试端
-              </span>
-
-              <span
-                title={modelTooltip}
-                className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium lg:inline-flex ${
-                  isLiveLlm
-                    ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    isLiveLlm ? 'bg-[var(--status-success-text)]' : 'bg-[var(--accent)]'
-                  }`}
-                />
-                <span className="max-w-[140px] truncate">
-                  {isLiveLlm ? status.llmModel : '本地条款引擎'}
-                </span>
-              </span>
-            </div>
-          </div>
-
-          {/* Right: Demo toggle + Quick jump (Student / Admin) + Theme */}
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              aria-pressed={demoMode}
-              onClick={() => setDemoMode((v) => !v)}
-              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
-                demoMode
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span className="sm:hidden">演示</span>
-              <span className="hidden sm:inline">演示模式</span>
-            </button>
-
-            <div className="hidden items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-0.5 md:flex">
-              <button
-                type="button"
-                onClick={() => navigateTo('student')}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-              >
-                <Smartphone className="h-3.5 w-3.5" />
-                <span>学生端</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateTo('admin')}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-              >
-                <Monitor className="h-3.5 w-3.5" />
-                <span>管理后台</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
-              title={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <StudentChatView
-          key="debug"
-          college={college}
-          forms={forms}
-          guides={guides}
-          status={status}
-          mode="debug"
-          demoMode={demoMode}
-          onExitDemoMode={() => setDemoMode(false)}
-          onRefreshStatus={loadBootstrap}
-        />
-      </main>
-    </div>
+    <DebugWorkbenchView
+      key="debug"
+      college={college}
+      forms={forms}
+      guides={guides}
+      status={status}
+      theme={theme}
+      onToggleTheme={toggleTheme}
+      onNavigate={navigateTo}
+      onRefreshStatus={loadBootstrap}
+    />
   );
 };
 
