@@ -2,14 +2,18 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowUp,
   BookOpen,
   Brain,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardEdit,
   Compass,
   FileCheck,
   Film,
   GraduationCap,
+  HeartHandshake,
   Info,
   Lock,
   MapPin,
@@ -17,10 +21,8 @@ import {
   Phone,
   Play,
   RotateCcw,
-  Send,
   ShieldAlert,
   SlidersHorizontal,
-  Sparkles,
   Square,
   X,
 } from 'lucide-react';
@@ -72,17 +74,41 @@ interface ChatMessage {
   };
 }
 
-interface StudentChatViewProps {
+export interface StudentChatViewProps {
   college: CollegeConfig;
   forms: FormSchema[];
   guides: CampusProcessGuide[];
   status: SystemStatus;
+  mode?: 'student' | 'debug';
   demoMode: boolean;
   onExitDemoMode: () => void;
-  onRefreshStatus: () => void;
+  onRefreshStatus?: () => void;
 }
 
-const SENIOR_FREQUENT_TOPICS = [
+const STUDENT_QUICK_TOPICS = [
+  {
+    label: '成绩单打印与排名盖章',
+    hint: '杨浦图书馆 8F · 致远楼 908',
+    prompt: '大四成绩单在哪里自助打印？成绩排名个人证明怎么找文文老师盖章？',
+  },
+  {
+    label: '学生证补办与在读证明',
+    hint: '行政楼 802 · 一网通办',
+    prompt: '学生证丢了怎么补办？在读证明电子版和纸质版怎么办理？',
+  },
+  {
+    label: '就业推荐表与三方协议',
+    hint: '就业信息网 · 致远楼 908',
+    prompt: '就业推荐表怎么在网上填报并打印？就业三方协议纸质版和电子版能同时领吗？',
+  },
+  {
+    label: '请假与资助信息填报',
+    hint: '审批流程 · 在线加密表单',
+    prompt: '本科生请假流程怎么办理？家庭经济困难认定需要准备哪些材料？',
+  },
+];
+
+const DEBUG_SENIOR_TOPICS = [
   {
     label: '成绩单与成绩排名盖章',
     hint: '杨浦图书馆 8F → 致远楼 908',
@@ -160,6 +186,12 @@ function maskClientPII(text: string): string {
         rawDigits.length === 13 && rawDigits.startsWith('86') ? rawDigits.slice(2) : rawDigits;
       return `${digits.slice(0, 3)}****${digits.slice(-4)}`;
     });
+}
+
+function extractPhoneNumber(text?: string): string | null {
+  if (!text) return null;
+  const m = text.match(/(?:0\d{2,3}-\d{4}-\d{4}|0\d{2,3}-\d{7,8}|1[3-9]\d{9})/);
+  return m ? m[0] : null;
 }
 
 function shortFormLabel(form: FormSchema): string {
@@ -272,16 +304,21 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
   forms,
   guides,
   status,
+  mode = 'student',
   demoMode,
   onExitDemoMode,
   onRefreshStatus,
 }) => {
+  const isDebug = mode === 'debug';
+  const activeDemoMode = isDebug && demoMode;
+
   const [cohort, setCohort] = useState<string>(college.defaultCohort);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [enableReasoning, setEnableReasoning] = useState<boolean>(status.enableReasoning ?? true);
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
+  const [expandedCitationMsgIds, setExpandedCitationMsgIds] = useState<Record<string, boolean>>({});
   const [activeForm, setActiveForm] = useState<FormSchema | null>(null);
   const [activeVideoGuide, setActiveVideoGuide] = useState<CampusProcessGuide | null>(null);
   const [previewHomeGuideId, setPreviewHomeGuideId] = useState<string | null>(null);
@@ -310,21 +347,18 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
     [activeGuides, previewHomeGuideId],
   );
 
-  // Sync cohort if college config changes
   useEffect(() => {
     if (!college.cohorts.includes(cohort)) {
       setCohort(college.defaultCohort);
     }
   }, [college.cohorts, college.defaultCohort, cohort]);
 
-  // Abort active stream on unmount
   useEffect(() => {
     return () => {
       abortControllerRef.current?.abort();
     };
   }, []);
 
-  // Smart auto-scroll when near bottom
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
@@ -353,6 +387,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
     setSending(false);
     setMessages([]);
     setSelectedCitation(null);
+    setExpandedCitationMsgIds({});
     setPreviewHomeGuideId(null);
     setMobileMenuOpen(false);
   };
@@ -406,7 +441,6 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
     setMobileMenuOpen(false);
     setSending(true);
 
-    // Scroll to bottom immediately for the newly appended user message
     window.requestAnimationFrame(() => {
       bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     });
@@ -418,7 +452,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
       message: text,
       cohort: effectiveCohort,
       history: recentHistory,
-      enableReasoning,
+      enableReasoning: isDebug ? enableReasoning : false,
     };
 
     let finalized = false;
@@ -445,7 +479,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
         res.mode === 'pii_redirect' ||
         (res.usage && res.usage.totalTokens > 0)
       ) {
-        onRefreshStatus();
+        onRefreshStatus?.();
       }
     };
 
@@ -501,7 +535,6 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
         },
       });
 
-      // Ensure final response is applied even if onEvent handled done
       applyFinalResponse(finalRes);
     } catch (streamErr) {
       if (controller.signal.aborted) {
@@ -519,7 +552,6 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
           ),
         );
       } else {
-        // Silent graceful fallback to standard POST /api/chat
         try {
           const fallbackRes = await sendChatMessage(payload);
           applyFinalResponse(fallbackRes);
@@ -552,7 +584,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
   };
 
   const handleFormSubmitted = (record: FormSubmissionRecord, approvalHint?: string) => {
-    onRefreshStatus();
+    onRefreshStatus?.();
     setMessages((prev) => [
       ...prev,
       {
@@ -579,7 +611,6 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
     handleSend(`请详细说明「${guide.title}」的办理地点、流程步骤与注意事项`);
   };
 
-  // Preserve 2026级 vs 2025级 comparison even with 2023级大四 as default cohort
   const compareCohorts = useMemo(() => {
     const preferred = ['2026级新生', '2025级本科生'].filter((c) =>
       college.cohorts.includes(c),
@@ -587,6 +618,435 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
     return preferred.length >= 2 ? preferred : college.cohorts.slice(0, 2);
   }, [college.cohorts]);
 
+  const counselingPhone = extractPhoneNumber(college.counselorContact.counselingCenterHotline);
+  const emergencyPhone = extractPhoneNumber(college.counselorContact.emergencyHotline);
+
+  const renderCrisisCard = () => (
+    <div className="mt-3.5 rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4">
+      <div className="flex items-center gap-2 text-sm font-semibold text-[var(--status-danger-text)]">
+        <HeartHandshake className="h-4.5 w-4.5 shrink-0" />
+        <span>24 小时校园支持与应急热线</span>
+      </div>
+      <div className="mt-2.5 space-y-2 text-[13px] text-[var(--text-primary)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2.5">
+          <span className="tnum min-w-0 flex-1 text-xs leading-relaxed">
+            {college.counselorContact.counselingCenterHotline}
+          </span>
+          {counselingPhone && (
+            <a
+              href={`tel:${counselingPhone.replace(/[^\d+]/g, '')}`}
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg bg-[var(--status-danger-text)] px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              <Phone className="h-3.5 w-3.5" />
+              拨打
+            </a>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2.5">
+          <span className="tnum min-w-0 flex-1 text-xs leading-relaxed">
+            {college.counselorContact.emergencyHotline}
+          </span>
+          {emergencyPhone && (
+            <a
+              href={`tel:${emergencyPhone.replace(/[^\d+]/g, '')}`}
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
+            >
+              <Phone className="h-3.5 w-3.5" />
+              拨打
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  // =========================================================================
+  // STUDENT MODE (Mobile-First Production UI — Zero Debug/Cost/Trace Clutter)
+  // =========================================================================
+  if (!isDebug) {
+    return (
+      <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[var(--bg-canvas)]">
+        <section className="flex min-w-0 flex-1 flex-col">
+          {/* Compact top utility strip: ONLY cohort selector + subtle "新对话" when messages exist */}
+          <div className="shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-4 py-1.5 backdrop-blur-md">
+            <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+              <label className="inline-flex min-h-[40px] items-center gap-2 text-xs text-[var(--text-muted)]">
+                <GraduationCap className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                <select
+                  value={cohort}
+                  onChange={(e) => setCohort(e.target.value)}
+                  aria-label="选择年级"
+                  className="min-h-[36px] rounded-xl bg-[var(--bg-subtle)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft-strong)]"
+                >
+                  {college.cohorts.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {messages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetChat}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>新对话</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Main scrollable chat area */}
+          <div
+            ref={scrollContainerRef}
+            className="subtle-scroll flex-1 overflow-y-auto px-4 py-5 sm:px-6"
+          >
+            <div className="mx-auto max-w-2xl space-y-5">
+              {messages.length === 0 ? (
+                /* Clean Mobile-First Welcome State */
+                <div className="flex flex-col pt-4 pb-6 sm:pt-10">
+                  <div className="flex flex-col items-center text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--accent-text)] shadow-[var(--shadow-card)]">
+                      <GraduationCap className="h-6 w-6" />
+                    </div>
+                    <h2 className="mt-3.5 text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+                      你好，有什么需要办理？
+                    </h2>
+                    <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+                      {college.universityName} · {college.collegeName}
+                    </p>
+                  </div>
+
+                  {/* 4 Tap-Friendly Quick-Ask Cards */}
+                  <div className="mt-7 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {STUDENT_QUICK_TOPICS.map((topic) => (
+                      <button
+                        key={topic.label}
+                        type="button"
+                        onClick={() => handleSend(topic.prompt)}
+                        className="group flex min-h-[60px] items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 text-left shadow-[var(--shadow-card)] transition hover:border-[var(--border-strong)] active:scale-[0.99]"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[15px] font-medium text-[var(--text-primary)]">
+                            {topic.label}
+                          </div>
+                          <div className="tnum mt-0.5 truncate text-xs text-[var(--text-muted)]">
+                            {topic.hint}
+                          </div>
+                        </div>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition group-hover:translate-x-0.5 group-hover:text-[var(--accent)]" />
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Quiet Compact Video Guide Entry (Apple Inset Grouped) */}
+                  {videoGuides.length > 0 && (
+                    <div className="mt-6">
+                      <div className="mb-2 px-1 text-xs font-medium text-[var(--text-muted)]">
+                        办事视频导览
+                      </div>
+                      <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+                        {videoGuides.slice(0, 2).map((guide) => (
+                          <button
+                            key={guide.id}
+                            type="button"
+                            onClick={() => setActiveVideoGuide(guide)}
+                            className="flex min-h-[54px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[var(--bg-subtle)]/60 active:bg-[var(--bg-subtle)]"
+                          >
+                            <span className="flex min-w-0 items-center gap-3">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                                <Play className="ml-0.5 h-4 w-4 fill-current" />
+                              </span>
+                              <span className="truncate text-[14.5px] font-medium text-[var(--text-primary)]">
+                                {guide.title}
+                              </span>
+                            </span>
+                            <span className="tnum shrink-0 text-xs text-[var(--text-muted)]">
+                              {formatDurationBadge(guide.video?.durationSec)}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* Student Messages Stream (iOS Messages-inspired contrast) */
+                messages.map((msg) => {
+                  if (msg.role === 'user') {
+                    return (
+                      <div key={msg.id} className="flex justify-end">
+                        <div className="max-w-[85%] rounded-[20px] rounded-br-[6px] bg-[var(--accent)] px-4 py-2.5 text-[15px] leading-relaxed text-[var(--accent-text)] shadow-[var(--shadow-card)] sm:max-w-[78%]">
+                          {msg.content}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const meta = msg.meta;
+                  const activeCitations = meta?.citations ?? msg.streamingMeta?.citations ?? [];
+                  const activeGuidesMatched = deduplicateGuides(
+                    meta?.matchedGuides ?? msg.streamingMeta?.matchedGuides ?? [],
+                  );
+                  const activeSuggestedForm =
+                    meta?.suggestedForm ?? msg.streamingMeta?.suggestedForm;
+                  const isCrisis = meta?.guardrail?.category === 'mental_health_care';
+                  const citationsOpen = Boolean(expandedCitationMsgIds[msg.id]);
+                  const fallbackPhone = extractPhoneNumber(meta?.counselorFallback?.phone);
+
+                  return (
+                    <div key={msg.id} className="space-y-1.5">
+                      <div className="rounded-[20px] rounded-bl-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-card)] sm:px-5 sm:py-4">
+                        {/* Calm Apple inline waiting indicator before answer text appears */}
+                        {msg.isStreaming && msg.content.length === 0 ? (
+                          <div className="flex items-center gap-2.5 py-1 text-[14.5px] text-[var(--text-muted)]">
+                            <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--text-muted)]" />
+                            <span>正在整理答复…</span>
+                          </div>
+                        ) : (
+                          <RichText
+                            content={msg.content}
+                            isStreaming={Boolean(msg.isStreaming)}
+                            onCitationClick={(index) => {
+                              const target = activeCitations[index];
+                              if (target) setSelectedCitation(target);
+                            }}
+                          />
+                        )}
+
+                        {/* Matched Campus Guide Card */}
+                        {activeGuidesMatched.length > 0 && (
+                          <div className="space-y-3">
+                            {activeGuidesMatched.map((guide) => (
+                              <CampusGuideCard
+                                key={guide.id}
+                                guide={guide}
+                                onOpenVideo={(g) => setActiveVideoGuide(g)}
+                              />
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Crisis Hotline Card (if triggered) */}
+                        {isCrisis && renderCrisisCard()}
+
+                        {/* Receipt Notice */}
+                        {msg.receiptNotice && (
+                          <div className="mt-3.5 rounded-2xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)] p-3.5 text-[13px] text-[var(--status-success-text)]">
+                            <div className="tnum font-semibold">
+                              回执号：{msg.receiptNotice.receiptNo}
+                            </div>
+                            {msg.receiptNotice.approvalHint && (
+                              <p className="mt-1 leading-relaxed opacity-90">
+                                {msg.receiptNotice.approvalHint}
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Counselor Fallback Card */}
+                        {meta?.counselorFallback?.show && (
+                          <div className="mt-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/55 p-3.5 text-[13px]">
+                            <div className="font-semibold text-[var(--text-primary)]">
+                              学院学工办人工核实
+                            </div>
+                            <div className="mt-1.5 space-y-1 text-[var(--text-secondary)]">
+                              <div>地点：{meta.counselorFallback.office}</div>
+                              <div className="tnum">
+                                电话：
+                                {fallbackPhone ? (
+                                  <a
+                                    href={`tel:${fallbackPhone.replace(/[^\d+]/g, '')}`}
+                                    className="font-medium text-[var(--accent)] underline decoration-[var(--accent)]/30 underline-offset-2"
+                                  >
+                                    {meta.counselorFallback.phone}
+                                  </a>
+                                ) : (
+                                  meta.counselorFallback.phone
+                                )}
+                              </div>
+                              <div className="tnum text-xs text-[var(--text-muted)]">
+                                {meta.counselorFallback.workingHours}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Secure Privacy Form Trigger Card */}
+                        {activeSuggestedForm && (
+                          <div className="mt-3.5 flex flex-col justify-between gap-3 rounded-2xl border border-[var(--status-privacy-border)] bg-[var(--status-privacy-bg)] p-3.5 sm:flex-row sm:items-center">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--text-primary)]">
+                                <Lock className="h-4 w-4 shrink-0 text-[var(--status-privacy-text)]" />
+                                <span className="truncate">{activeSuggestedForm.title}</span>
+                              </div>
+                              <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                                {activeSuggestedForm.subtitle}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setActiveForm(activeSuggestedForm)}
+                              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-[13px] font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)]"
+                            >
+                              <ClipboardEdit className="h-4 w-4" />
+                              填写加密表单
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Subtle Collapsible Policy Citations ("查看政策依据") */}
+                        {activeCitations.length > 0 && !msg.isStreaming && (
+                          <div className="mt-3.5 border-t border-[var(--border-subtle)] pt-2">
+                            <button
+                              type="button"
+                              aria-expanded={citationsOpen}
+                              onClick={() =>
+                                setExpandedCitationMsgIds((prev) => ({
+                                  ...prev,
+                                  [msg.id]: !prev[msg.id],
+                                }))
+                              }
+                              className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-1 text-left text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+                            >
+                              <span className="inline-flex items-center gap-1.5">
+                                <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" />
+                                <span>查看政策依据</span>
+                                <span className="tnum">({activeCitations.length})</span>
+                              </span>
+                              <ChevronDown
+                                className={`h-4 w-4 transition-transform duration-200 ${
+                                  citationsOpen ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+
+                            {citationsOpen && (
+                              <div className="mt-1.5 divide-y divide-[var(--border-subtle)] overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40">
+                                {activeCitations.map((cit) => (
+                                  <button
+                                    key={cit.chunkId}
+                                    type="button"
+                                    onClick={() => setSelectedCitation(cit)}
+                                    className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-xs transition hover:bg-[var(--bg-subtle)]"
+                                  >
+                                    <span className="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">
+                                      《{cit.docTitle}》 · {cit.clauseNumber}
+                                    </span>
+                                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Single quiet muted disclaimer line */}
+                      {!msg.isStreaming && meta?.disclaimer && (
+                        <p className="px-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                          {meta.disclaimer}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+
+              <div ref={bottomRef} />
+            </div>
+          </div>
+
+          {/* Bottom Sticky Composer: Clean Apple Input Bar with 44px Send Button */}
+          <div className="pb-safe shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-glass)] px-3.5 pt-2.5 backdrop-blur-xl sm:px-6">
+            <div className="mx-auto max-w-2xl">
+              <div className="flex items-end gap-2 rounded-[26px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-card)] transition focus-within:border-[var(--accent)]">
+                <textarea
+                  ref={textareaRef}
+                  rows={1}
+                  value={input}
+                  onCompositionStart={() => {
+                    isComposingRef.current = true;
+                  }}
+                  onCompositionEnd={() => {
+                    isComposingRef.current = false;
+                  }}
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                    e.target.style.height = 'auto';
+                    e.target.style.height = `${Math.min(e.target.scrollHeight, 112)}px`;
+                  }}
+                  onKeyDown={(e) => {
+                    if (isComposingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) {
+                      return;
+                    }
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                  placeholder="输入想咨询的事务或流程…"
+                  className="max-h-28 min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 leading-6 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                />
+
+                {sending ? (
+                  <button
+                    type="button"
+                    onClick={handleStopGeneration}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+                    aria-label="停止回复"
+                  >
+                    <Square className="h-4 w-4 fill-current" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!input.trim()}
+                    onClick={() => handleSend()}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-30"
+                    aria-label="发送"
+                  >
+                    <ArrowUp className="h-5 w-5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Policy Citation Sheet / Drawer (NO score percentage in Student Mode) */}
+        <CitationPanel
+          citation={selectedCitation}
+          showScore={false}
+          onClose={() => setSelectedCitation(null)}
+        />
+
+        {/* Encrypted Privacy Form (NEVER shows demo sample fill in Student Mode) */}
+        <SecureFormModal
+          form={activeForm}
+          cohort={cohort}
+          demoMode={false}
+          onClose={() => setActiveForm(null)}
+          onSubmitted={handleFormSubmitted}
+        />
+
+        {/* Mobile Auto-Landscape Fullscreen / Desktop Theater Video Player */}
+        <VideoGuideModal
+          guide={activeVideoGuide}
+          autoPlayOnOpen={true}
+          onClose={() => setActiveVideoGuide(null)}
+          onAskGuide={handleAskGuide}
+        />
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // DEBUG MODE (Counselor / Developer Debug & Showcase Interface)
+  // =========================================================================
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[var(--bg-surface)]">
       {/* Cohort selector */}
@@ -632,7 +1092,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                   className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)]"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--ai-accent-start)]">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
                       <Play className="ml-0.5 h-3 w-3 fill-current" />
                     </span>
                     <span className="truncate">{g.title.replace(/导览$/, '')}</span>
@@ -708,7 +1168,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="办事菜单"
+          aria-label="调试菜单"
           className="fixed inset-0 z-50 flex lg:hidden"
         >
           <div
@@ -732,14 +1192,14 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
         </div>
       )}
 
-      {/* Main chat canvas */}
+      {/* Main debug chat canvas */}
       <section className="flex min-w-0 flex-1 flex-col bg-[var(--bg-canvas)]">
         {/* Mobile compact sub-bar */}
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 lg:hidden">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] active:opacity-80"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] active:opacity-80"
           >
             <Menu className="h-3.5 w-3.5 text-[var(--accent)]" />
             <span>导览与表单</span>
@@ -751,7 +1211,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
               value={cohort}
               onChange={(e) => setCohort(e.target.value)}
               aria-label="适用年级"
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-1 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="min-h-[36px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-1 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
             >
               {college.cohorts.map((c) => (
                 <option key={c} value={c}>
@@ -762,8 +1222,8 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
           </div>
         </div>
 
-        {/* Standalone Demo Mode Deck (visible ONLY when demoMode === true) */}
-        {demoMode && (
+        {/* Standalone Demo Mode Deck (visible ONLY when isDebug && demoMode) */}
+        {activeDemoMode && (
           <div className="shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-3 sm:px-6">
             <div className="mx-auto max-w-3xl space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -812,18 +1272,15 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
           </div>
         )}
 
-        {/* Chat stream / Home canvas */}
+        {/* Chat stream / Debug Home canvas */}
         <div
           ref={scrollContainerRef}
-          className={`subtle-scroll flex-1 overflow-y-auto px-3 py-5 sm:px-6 lg:px-8 ${
-            messages.length === 0 ? 'ai-hero-aurora' : ''
-          }`}
+          className="subtle-scroll flex-1 overflow-y-auto px-3 py-5 sm:px-6 lg:px-8"
         >
           <div className="mx-auto max-w-3xl space-y-5">
             {messages.length === 0 ? (
-              /* Refined SUET AI Agent Home State */
               <div className="mx-auto flex max-w-3xl flex-col items-center pt-3 pb-4 sm:pt-8">
-                <div className="ai-brand-mark flex h-12 w-12 items-center justify-center rounded-2xl text-[var(--accent-text)]">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--accent-text)] shadow-[var(--shadow-card)]">
                   <GraduationCap className="h-6 w-6" />
                 </div>
 
@@ -835,16 +1292,19 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                   {college.assistantName}
                 </h2>
 
-                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 px-3 py-1 text-[11.5px] font-medium text-[var(--text-secondary)] backdrop-blur-sm">
-                  <Sparkles className="h-3 w-3 text-[var(--ai-accent-start)]" />
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-[11.5px] font-medium text-[var(--text-secondary)]">
                   <span>当前视角：{cohort}</span>
+                  <span className="text-[var(--border-strong)]">·</span>
+                  <span className="tnum text-[var(--text-muted)]">
+                    {status.llmMode === 'live_llm' ? status.llmModel : '本地条款引擎'}
+                  </span>
                 </div>
 
                 {/* High-Frequency Senior Year Material Cards */}
                 <div className="mt-6 w-full">
                   <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-0.5">
                     <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                      《大四学年材料办理须知》高频直达
+                      《大四学年材料办理须知》高频测试
                     </span>
                     <span className="tnum text-[11px] text-[var(--text-muted)]">
                       致远楼 908 · 周二/周四下午盖章
@@ -852,13 +1312,13 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                   </div>
 
                   <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
-                    {SENIOR_FREQUENT_TOPICS.map((topic, idx) => (
+                    {DEBUG_SENIOR_TOPICS.map((topic, idx) => (
                       <button
                         key={topic.label}
                         type="button"
                         onClick={() => handleSend(topic.prompt)}
-                        className={`group flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-left shadow-[var(--shadow-card)] transition hover:border-[var(--ai-accent-start)]/60 hover:bg-[var(--accent-soft)]/50 active:scale-[0.99] ${
-                          idx === SENIOR_FREQUENT_TOPICS.length - 1 ? 'sm:col-span-2' : ''
+                        className={`group flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-left shadow-[var(--shadow-card)] transition hover:border-[var(--border-strong)] active:scale-[0.99] ${
+                          idx === DEBUG_SENIOR_TOPICS.length - 1 ? 'sm:col-span-2' : ''
                         }`}
                       >
                         <div className="min-w-0">
@@ -866,7 +1326,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                             {topic.label}
                           </div>
                           <div className="tnum mt-0.5 flex items-center gap-1 truncate text-[11.5px] text-[var(--text-muted)]">
-                            <MapPin className="h-3 w-3 shrink-0 text-[var(--ai-accent-start)]" />
+                            <MapPin className="h-3 w-3 shrink-0 text-[var(--accent)]" />
                             <span className="truncate">{topic.hint}</span>
                           </div>
                         </div>
@@ -876,16 +1336,16 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                   </div>
                 </div>
 
-                {/* Featured HD Campus Guide Videos (Dual Cards) */}
+                {/* Featured HD Campus Guide Videos */}
                 {videoGuides.length > 0 && (
                   <div className="mt-6 w-full">
                     <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-0.5">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
-                        <Film className="h-3.5 w-3.5 text-[var(--ai-accent-start)]" />
+                        <Film className="h-3.5 w-3.5 text-[var(--accent)]" />
                         <span>实景导览视频与地图清单</span>
                       </span>
                       <span className="tnum text-[11px] text-[var(--text-muted)]">
-                        {videoGuides.length} 套高清导览
+                        {videoGuides.length} 套导览
                       </span>
                     </div>
 
@@ -896,14 +1356,13 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                         return (
                           <div
                             key={guide.id}
-                            className="ai-card-surface flex flex-col overflow-hidden rounded-2xl border bg-[var(--bg-surface)] transition"
+                            className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]"
                           >
-                            {/* Poster Preview */}
                             <button
                               type="button"
                               onClick={() => setActiveVideoGuide(guide)}
                               aria-label={`观看视频导览：${guide.title}`}
-                              className="group relative aspect-video w-full overflow-hidden bg-[#0b1324]"
+                              className="group relative aspect-video w-full overflow-hidden bg-[#111318]"
                             >
                               {video.posterUrl && !failedPosters[guide.id] ? (
                                 <img
@@ -913,19 +1372,19 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                                   onError={() =>
                                     setFailedPosters((prev) => ({ ...prev, [guide.id]: true }))
                                   }
-                                  className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                                  className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
                                 />
                               ) : (
-                                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950">
-                                  <Film className="h-7 w-7 text-sky-400/80" />
+                                <div className="flex h-full w-full items-center justify-center bg-[#1c1c1e]">
+                                  <Film className="h-7 w-7 text-white/60" />
                                 </div>
                               )}
-                              <div className="absolute inset-0 flex items-center justify-center bg-slate-950/20 transition group-hover:bg-slate-950/10">
-                                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-lg backdrop-blur-sm transition group-hover:scale-105">
+                              <div className="absolute inset-0 flex items-center justify-center bg-black/20 transition group-hover:bg-black/10">
+                                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/92 text-[#111318] shadow-md backdrop-blur-sm transition group-hover:scale-105">
                                   <Play className="ml-0.5 h-4.5 w-4.5 fill-current" />
                                 </span>
                               </div>
-                              <span className="tnum absolute right-2 bottom-2 rounded-md bg-slate-950/75 px-2 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur-xs">
+                              <span className="tnum absolute right-2 bottom-2 rounded-full bg-black/70 px-2 py-0.5 text-[10.5px] font-medium text-white backdrop-blur-xs">
                                 {formatDurationBadge(video.durationSec)}
                               </span>
                             </button>
@@ -950,7 +1409,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleAskGuide(guide)}
-                                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
+                                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                                 >
                                   <span>问智能体</span>
                                 </button>
@@ -963,7 +1422,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                                   }
                                   className={`ml-auto inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
                                     isExpanded
-                                      ? 'border-[var(--ai-accent-start)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                                       : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                   }`}
                                 >
@@ -977,11 +1436,11 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                       })}
                     </div>
 
-                    {/* Interactive Home Guide Preview Drawer */}
                     {previewHomeGuide && (
                       <div className="mt-2">
                         <CampusGuideCard
                           guide={previewHomeGuide}
+                          defaultTab="map"
                           onOpenVideo={(g) => setActiveVideoGuide(g)}
                         />
                       </div>
@@ -996,7 +1455,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                       key={f.id}
                       type="button"
                       onClick={() => setActiveForm(f)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)]/45 hover:text-[var(--accent)]"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                     >
                       <Lock className="h-3 w-3 text-[var(--text-muted)]" />
                       <span>{shortFormLabel(f)}</span>
@@ -1005,13 +1464,13 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                 </div>
               </div>
             ) : (
-              /* Messages Stream */
+              /* Debug Messages Stream (Full telemetry, ThinkingTrace, confidence, tokens/cost, legacy exclusion) */
               messages.map((msg) => {
                 if (msg.role === 'user') {
                   return (
                     <div key={msg.id} className="flex justify-end">
                       <div className="max-w-[88%] sm:max-w-[78%]">
-                        <div className="rounded-2xl rounded-tr-sm bg-[var(--accent)] px-4 py-3 text-[14.5px] leading-relaxed text-[var(--accent-text)] shadow-[var(--shadow-card)]">
+                        <div className="rounded-2xl rounded-tr-sm bg-[var(--accent)] px-4 py-3 text-[15px] leading-relaxed text-[var(--accent-text)] shadow-[var(--shadow-card)]">
                           {msg.content}
                         </div>
                         <div className="tnum mt-1 flex justify-end gap-2 text-[10.5px] text-[var(--text-muted)]">
@@ -1038,31 +1497,41 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                 const activeTraceSteps = meta?.traceSteps ?? msg.traceSteps ?? [];
                 const activeReasoning = meta?.reasoning ?? msg.reasoning ?? '';
                 const usageLine = meta ? formatUsageMicroCapsule(meta) : null;
+                const isCrisis = meta?.guardrail?.category === 'mental_health_care';
 
                 return (
                   <div key={msg.id} className="flex items-start gap-2.5 sm:gap-3">
-                    <div className="ai-brand-mark mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[var(--accent-text)]">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-text)]">
                       <GraduationCap className="h-4 w-4" />
                     </div>
 
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="rounded-2xl rounded-tl-sm border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
-                        {/* Mode badge & latency */}
+                        {/* Telemetry header: source badge + confidence + latency */}
                         {(badge || msg.isStreaming) && (
                           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
-                            {badge && BadgeIcon ? (
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
-                              >
-                                <BadgeIcon className="h-3 w-3" />
-                                {badge.label}
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ai-border)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
-                                <span className="thinking-pulse-dot h-1.5 w-1.5 rounded-full bg-[var(--ai-accent-start)]" />
-                                <span>实时响应中</span>
-                              </span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              {badge && BadgeIcon ? (
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
+                                >
+                                  <BadgeIcon className="h-3 w-3" />
+                                  {badge.label}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)]" />
+                                  <span>实时响应中</span>
+                                </span>
+                              )}
+
+                              {meta && meta.confidence > 0 && (
+                                <span className="tnum rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                                  置信度 {Math.round(meta.confidence * 100)}%
+                                </span>
+                              )}
+                            </div>
+
                             {meta && (
                               <span className="tnum text-[11px] text-[var(--text-muted)]">
                                 {meta.processingMs}ms
@@ -1116,6 +1585,9 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                             ))}
                           </div>
                         )}
+
+                        {/* Crisis Hotline Card */}
+                        {isCrisis && renderCrisisCard()}
 
                         {/* Receipt notice */}
                         {msg.receiptNotice && (
@@ -1206,14 +1678,11 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                         )}
                       </div>
 
-                      {/* Footer timestamp + restrained model / token / cost micro-capsule */}
+                      {/* Footer timestamp + model / token / cost telemetry */}
                       <div className="tnum flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[var(--text-muted)]">
                         <span>{msg.timestamp}</span>
                         {usageLine && !msg.isStreaming && (
                           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10.5px] text-[var(--text-muted)]">
-                            {meta?.llmMode === 'live_llm' && (
-                              <Sparkles className="h-2.5 w-2.5 text-[var(--ai-accent-start)]" />
-                            )}
                             <span>{usageLine}</span>
                           </span>
                         )}
@@ -1228,18 +1697,18 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
           </div>
         </div>
 
-        {/* Bottom composer */}
+        {/* Bottom Debug Composer */}
         <div className="pb-safe shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-glass)] px-3 pt-2.5 backdrop-blur-md sm:px-6">
           <div className="mx-auto max-w-3xl">
             {messages.length > 0 && (
               <div className="no-scrollbar mb-2 flex gap-1.5 overflow-x-auto pb-0.5">
-                {SENIOR_FREQUENT_TOPICS.slice(0, 4).map((t) => (
+                {DEBUG_SENIOR_TOPICS.slice(0, 4).map((t) => (
                   <button
                     key={t.label}
                     type="button"
                     disabled={sending}
                     onClick={() => handleSend(t.prompt)}
-                    className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--ai-accent-start)]/60 hover:text-[var(--accent)] disabled:opacity-45"
+                    className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)]/60 hover:text-[var(--accent)] disabled:opacity-45"
                   >
                     {t.label}
                   </button>
@@ -1247,7 +1716,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
               </div>
             )}
 
-            <div className="ai-focus-ring flex items-end gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1.5 transition">
+            <div className="flex items-end gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-card)] transition focus-within:border-[var(--accent)]">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -1272,7 +1741,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                     handleSend();
                   }
                 }}
-                placeholder="输入制度或办事问题..."
+                placeholder="输入制度或办事问题…"
                 className="max-h-28 min-h-[40px] flex-1 resize-none bg-transparent px-2.5 py-2 leading-6 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
 
@@ -1291,15 +1760,14 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                   type="button"
                   disabled={!input.trim()}
                   onClick={() => handleSend()}
-                  className="ai-brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--accent-text)] transition hover:opacity-95 disabled:opacity-35"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-35"
                   aria-label="发送"
                 >
-                  <Send className="h-4 w-4" />
+                  <ArrowUp className="h-4.5 w-4.5" />
                 </button>
               )}
             </div>
 
-            {/* Quiet composer toolbar: Deep Thinking toggle + Collapsible disclaimer */}
             <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
               <div className="flex items-center gap-2">
                 <button
@@ -1308,7 +1776,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                   onClick={() => setEnableReasoning((v) => !v)}
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
                     enableReasoning
-                      ? 'border-[var(--ai-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -1338,21 +1806,26 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
         </div>
       </section>
 
-      {/* Citation drawer */}
-      <CitationPanel citation={selectedCitation} onClose={() => setSelectedCitation(null)} />
+      {/* Citation drawer (shows match score in Debug Mode) */}
+      <CitationPanel
+        citation={selectedCitation}
+        showScore={true}
+        onClose={() => setSelectedCitation(null)}
+      />
 
-      {/* Native <dialog> encrypted form */}
+      {/* Native <dialog> encrypted form (demo fill allowed ONLY when isDebug && demoMode) */}
       <SecureFormModal
         form={activeForm}
         cohort={cohort}
-        demoMode={demoMode}
+        demoMode={activeDemoMode}
         onClose={() => setActiveForm(null)}
         onSubmitted={handleFormSubmitted}
       />
 
-      {/* Native <dialog> HD campus video guide player */}
+      {/* Video guide player */}
       <VideoGuideModal
         guide={activeVideoGuide}
+        autoPlayOnOpen={true}
         onClose={() => setActiveVideoGuide(null)}
         onAskGuide={handleAskGuide}
       />

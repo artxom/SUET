@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
+  Check,
   CheckCircle2,
   FileCheck2,
-  Sparkles,
   Upload,
   X,
 } from 'lucide-react';
@@ -221,6 +222,9 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
     { id: 3, label: '发布回执' },
   ];
 
+  const inputClass =
+    'w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none';
+
   return (
     <dialog
       ref={dialogRef}
@@ -239,14 +243,14 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
     >
       <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-elevated)] md:rounded-2xl">
         {/* Header + Stepper */}
-        <div className="border-b border-[var(--border-subtle)] px-5 py-4">
+        <div className="border-b border-[var(--border-subtle)] px-6 py-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">导入制度文档</h3>
             <button
               type="button"
               disabled={busy}
               onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
               aria-label="关闭导入窗口"
             >
               <X className="h-4 w-4" />
@@ -269,7 +273,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
                             : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
                       }`}
                     >
-                      {s.id}
+                      {done ? <Check className="h-3 w-3" /> : s.id}
                     </span>
                     <span
                       className={
@@ -293,14 +297,14 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
         {/* Step 1: Input raw document */}
         {step === 1 && (
           <>
-            <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-6 py-5">
               {inlineError && (
                 <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--status-danger-text)]">
                   {inlineError}
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                     制度标题 <span className="text-[var(--status-danger-text)]">*</span>
@@ -309,7 +313,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="例如：2026级新生军训免训与考勤管理办法"
-                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                    className={inputClass}
                   />
                 </div>
 
@@ -320,7 +324,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
                   <input
                     value={docCode}
                     onChange={(e) => setDocCode(e.target.value)}
-                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                    className={inputClass}
                   />
                 </div>
 
@@ -331,7 +335,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
                   <select
                     value={cohort}
                     onChange={(e) => setCohort(e.target.value)}
-                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                    className={inputClass}
                   >
                     <option value="全年级">全年级</option>
                     {college.cohorts.map((c) => (
@@ -349,7 +353,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
                   <input
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                    className={inputClass}
                   />
                 </div>
 
@@ -360,7 +364,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
                   <input
                     value={academicYear}
                     onChange={(e) => setAcademicYear(e.target.value)}
-                    className="tnum w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                    className={`tnum ${inputClass}`}
                   />
                 </div>
               </div>
@@ -403,12 +407,12 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
               </div>
             </div>
 
-            <div className="pb-safe flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
+            <div className="pb-safe flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3.5">
               <button
                 type="button"
                 disabled={busy}
                 onClick={onClose}
-                className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)]"
+                className="h-8 rounded-lg border border-[var(--border-subtle)] px-3.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)]"
               >
                 取消
               </button>
@@ -416,10 +420,10 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
                 type="button"
                 disabled={busy || !title.trim() || !rawContent.trim()}
                 onClick={handlePreviewStep}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                {busy ? '清洗中...' : '下一步：核对切片'}
+                <span>{busy ? '清洗中...' : '下一步：核对切片'}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </>
@@ -428,7 +432,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
         {/* Step 2: Review cleaned chunks & supersede */}
         {step === 2 && preview && (
           <>
-            <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            <div className="subtle-scroll flex-1 space-y-4 overflow-y-auto px-6 py-5">
               {inlineError && (
                 <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--status-danger-text)]">
                   {inlineError}
@@ -436,7 +440,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
               )}
 
               {/* Cleaning Diagnostics */}
-              <div className="rounded-2xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)] p-3.5 text-xs text-[var(--status-success-text)]">
+              <div className="rounded-xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-4 py-3 text-xs text-[var(--status-success-text)]">
                 <div className="tnum font-semibold">
                   清洗完成 · 提取 {preview.chunks.length} 条条款
                 </div>
@@ -457,7 +461,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
                 <select
                   value={supersedeDocId}
                   onChange={(e) => setSupersedeDocId(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                  className={inputClass}
                 >
                   <option value="">不替代旧版</option>
                   {activePolicies.map((p) => (
@@ -470,12 +474,12 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
 
               {/* Clause Preview */}
               <div className="space-y-2">
-                <div className="text-xs font-medium text-[var(--text-muted)]">条款切片预览</div>
+                <div className="text-xs font-semibold text-[var(--text-muted)]">条款切片预览</div>
                 <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                   {preview.chunks.map((c) => (
                     <div
                       key={c.id}
-                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs"
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 text-xs"
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="truncate font-semibold text-[var(--accent)]">
@@ -494,7 +498,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
               </div>
             </div>
 
-            <div className="pb-safe flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
+            <div className="pb-safe flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3.5">
               <button
                 type="button"
                 disabled={busy}
@@ -502,7 +506,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
                   setInlineError(null);
                   setStep(1);
                 }}
-                className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)]"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-3.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 修改原文
@@ -511,7 +515,7 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
                 type="button"
                 disabled={busy}
                 onClick={handlePublish}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {busy ? '发布中...' : '发布生效'}
@@ -520,15 +524,15 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
           </>
         )}
 
-        {/* Step 3: Receipt */}
+        {/* Step 3: Crisp Receipt */}
         {step === 3 && publishedReceipt && (
           <>
-            <div className="subtle-scroll flex-1 space-y-5 overflow-y-auto px-5 py-7">
+            <div className="subtle-scroll flex-1 space-y-5 overflow-y-auto px-6 py-8">
               <div className="text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]">
                   <FileCheck2 className="h-6 w-6" />
                 </div>
-                <h4 className="mt-3 text-lg font-semibold text-[var(--text-primary)]">
+                <h4 className="mt-3 text-base font-semibold text-[var(--text-primary)]">
                   制度已发布生效
                 </h4>
                 <p className="tnum mt-1 text-xs text-[var(--text-muted)]">
@@ -537,27 +541,27 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
                 </p>
               </div>
 
-              <div className="mx-auto max-w-md overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] text-xs">
-                <div className="flex justify-between gap-4 px-4 py-2.5">
+              <div className="mx-auto max-w-md divide-y divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs">
+                <div className="flex justify-between gap-4 px-4 py-3">
                   <span className="text-[var(--text-muted)]">制度名称</span>
                   <span className="text-right font-medium text-[var(--text-primary)]">
                     《{publishedReceipt.policy.title}》
                   </span>
                 </div>
-                <div className="flex justify-between gap-4 px-4 py-2.5">
+                <div className="flex justify-between gap-4 px-4 py-3">
                   <span className="text-[var(--text-muted)]">适用年级</span>
                   <span className="text-right font-medium text-[var(--text-primary)]">
                     {publishedReceipt.policy.targetCohorts.join(' / ')}
                   </span>
                 </div>
-                <div className="flex justify-between gap-4 px-4 py-2.5">
+                <div className="flex justify-between gap-4 px-4 py-3">
                   <span className="text-[var(--text-muted)]">有效条款</span>
                   <span className="tnum font-medium text-[var(--text-primary)]">
                     {publishedReceipt.policy.chunks.length} 条
                   </span>
                 </div>
                 {publishedReceipt.archivedOldDocTitle && (
-                  <div className="flex justify-between gap-4 px-4 py-2.5">
+                  <div className="flex justify-between gap-4 px-4 py-3">
                     <span className="text-[var(--text-muted)]">已自动归档</span>
                     <span className="text-right font-medium text-[var(--status-warning-text)]">
                       《{publishedReceipt.archivedOldDocTitle}》
@@ -567,11 +571,11 @@ export const PolicyImportDialog: React.FC<PolicyImportDialogProps> = ({
               </div>
             </div>
 
-            <div className="pb-safe flex justify-end border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
+            <div className="pb-safe flex justify-end border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3.5">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl bg-[var(--accent)] px-6 py-2 text-xs font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)]"
+                className="h-8 rounded-lg bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)]"
               >
                 完成
               </button>

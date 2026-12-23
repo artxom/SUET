@@ -1,14 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
+  Building2,
   CheckCircle2,
   Clapperboard,
   Cpu,
   FileText,
+  Home,
   Lock,
+  Monitor,
+  Moon,
+  PanelLeft,
   RefreshCw,
   Settings,
   ShieldAlert,
+  Smartphone,
+  Sun,
+  Terminal,
+  X,
 } from 'lucide-react';
 import type {
   AuditLogEntry,
@@ -40,23 +49,41 @@ import { AuditLogsTab } from './admin/AuditLogsTab';
 import { FormLedgerTab } from './admin/FormLedgerTab';
 import { CollegeSettingsTab } from './admin/CollegeSettingsTab';
 
-interface AdminWorkbenchProps {
+export interface AdminWorkbenchProps {
   college: CollegeConfig;
   status: SystemStatus;
   demoMode: boolean;
   onDataUpdated: () => void;
   onCollegeUpdated: (college: CollegeConfig) => void;
+  onNavigate?: (view: 'home' | 'student' | 'debug' | 'admin') => void;
+  theme?: 'light' | 'dark';
+  onToggleTheme?: () => void;
 }
 
 type AdminTab =
   | 'policies'
   | 'guides'
+  | 'qas'
   | 'llm'
   | 'billing'
-  | 'qas'
   | 'audit'
   | 'forms'
   | 'settings';
+
+interface NavItemConfig {
+  id: AdminTab;
+  label: string;
+  title: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+  count?: number;
+  statusDot?: 'online' | 'offline';
+}
+
+interface NavGroupConfig {
+  heading: string;
+  items: NavItemConfig[];
+}
 
 function formatCompactTokens(tokens: number): string {
   if (!Number.isFinite(tokens) || tokens <= 0) return '0';
@@ -79,8 +106,13 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
   demoMode,
   onDataUpdated,
   onCollegeUpdated,
+  onNavigate,
+  theme = 'light',
+  onToggleTheme,
 }) => {
   const [tab, setTab] = useState<AdminTab>('policies');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
   const [policies, setPolicies] = useState<PolicyDocument[]>([]);
   const [guides, setGuides] = useState<CampusProcessGuide[]>([]);
   const [qas, setQas] = useState<VerifiedQA[]>([]);
@@ -112,6 +144,15 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [drawerOpen]);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -209,50 +250,151 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
     loadAll();
   }, [loadAll]);
 
+  const activePolicyCount =
+    policies.length > 0
+      ? policies.filter((p) => p.status === 'active').length
+      : status.stats.activeDocs;
+  const archivedPolicyCount =
+    policies.length > 0
+      ? policies.filter((p) => p.status === 'archived').length
+      : status.stats.archivedDocs;
   const guideCount = guides.length > 0 ? guides.length : (status.stats.guideCount ?? 0);
   const videoGuideCount =
     guides.length > 0
       ? guides.filter((g) => Boolean(g.video)).length
       : (status.stats.videoGuideCount ?? 0);
+  const qaCount = qas.length > 0 ? qas.length : status.stats.activeVerifiedQAs;
+  const auditCount = auditLogs.length > 0 ? auditLogs.length : status.stats.auditBlockedCount;
+  const formCount =
+    submissions.length > 0 ? submissions.length : status.stats.formSubmissionCount;
   const totalTokens = llmUsage?.totalTokens ?? status.stats.totalTokensUsed ?? 0;
   const totalCost = llmUsage?.totalEstimatedCost ?? status.stats.totalEstimatedCost ?? 0;
   const billingCurrency = llmUsage?.currency ?? status.stats.billingCurrency ?? 'CNY';
   const llmOnline = llmConfig
     ? llmConfig.enabled && llmConfig.hasApiKey
     : status.llmMode === 'live_llm';
+  const engineLabel = llmOnline ? llmConfig?.model || status.llmModel : '本地条款引擎';
+
+  const navGroups: NavGroupConfig[] = [
+    {
+      heading: '知识与导览',
+      items: [
+        {
+          id: 'policies',
+          label: '制度版本',
+          title: '制度版本治理',
+          subtitle: '年级与现行条款隔离',
+          icon: FileText,
+          count: activePolicyCount,
+        },
+        {
+          id: 'guides',
+          label: '视频导览',
+          title: '办事导览与视频',
+          subtitle: '校园地图、清单与本地视频',
+          icon: Clapperboard,
+          count: guideCount,
+        },
+        {
+          id: 'qas',
+          label: '校准 QA',
+          title: '人工校准 QA',
+          subtitle: '高频问题标准答复优先命中',
+          icon: CheckCircle2,
+          count: qaCount,
+        },
+      ],
+    },
+    {
+      heading: '模型与成本',
+      items: [
+        {
+          id: 'llm',
+          label: '模型接入',
+          title: '大模型接入配置',
+          subtitle: 'OpenAI 兼容服务商与本机加密密钥',
+          icon: Cpu,
+          statusDot: llmOnline ? 'online' : 'offline',
+        },
+        {
+          id: 'billing',
+          label: '用量计费',
+          title: 'Token 用量与计费',
+          subtitle: '调用趋势、模型分布与月度预算',
+          icon: BarChart3,
+        },
+      ],
+    },
+    {
+      heading: '安全与隐私',
+      items: [
+        {
+          id: 'audit',
+          label: '安全审计',
+          title: '安全围栏审计',
+          subtitle: '脱敏拦截日志与风险复核',
+          icon: ShieldAlert,
+          count: auditCount,
+        },
+        {
+          id: 'forms',
+          label: '隐私台账',
+          title: '隐私表单台账',
+          subtitle: '加密归档回执与脱敏核验',
+          icon: Lock,
+          count: formCount,
+        },
+      ],
+    },
+    {
+      heading: '系统配置',
+      items: [
+        {
+          id: 'settings',
+          label: '学院设置',
+          title: '学院与系统设置',
+          subtitle: '办公联系方式与运行状态',
+          icon: Settings,
+        },
+      ],
+    },
+  ];
+
+  const allNavItems = navGroups.flatMap((g) => g.items);
+  const currentNav = allNavItems.find((item) => item.id === tab) ?? allNavItems[0];
 
   const kpiItems: Array<{
     label: string;
     value: string | number;
-    sub?: string;
+    sub: string;
     tone: string;
     targetTab: AdminTab;
   }> = [
     {
       label: '现行制度',
-      value: status.stats.activeDocs,
-      sub: `归档 ${status.stats.archivedDocs}`,
+      value: activePolicyCount,
+      sub: `已归档 ${archivedPolicyCount} 份`,
       tone: 'text-[var(--accent)]',
       targetTab: 'policies',
     },
     {
       label: '导览 / 视频',
       value: `${guideCount} / ${videoGuideCount}`,
-      sub: '办事导览资产',
-      tone: 'text-[var(--status-info-text)]',
+      sub: '实景与地图导览',
+      tone: 'text-[var(--text-primary)]',
       targetTab: 'guides',
     },
     {
       label: '安全拦截',
-      value: status.stats.auditBlockedCount,
-      sub: `台账 ${status.stats.formSubmissionCount}`,
+      value: auditCount,
+      sub: `隐私台账 ${formCount} 份`,
       tone: 'text-[var(--status-danger-text)]',
       targetTab: 'audit',
     },
     {
       label: '累计 Token',
       value: formatCompactTokens(totalTokens),
-      sub: '点击查看计费',
+      sub: `核准直出 ${llmUsage?.verifiedQAHits ?? 0} 次`,
       tone: 'text-[var(--text-primary)]',
       targetTab: 'billing',
     },
@@ -265,192 +407,357 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
     },
   ];
 
-  const tabs: Array<{
-    id: AdminTab;
-    label: string;
-    count?: number;
-    statusDot?: 'online' | 'offline';
-    icon: React.ComponentType<{ className?: string }>;
-  }> = [
-    { id: 'policies', label: '制度版本', icon: FileText },
-    { id: 'guides', label: '视频导览', count: guideCount, icon: Clapperboard },
-    {
-      id: 'llm',
-      label: '模型接入',
-      statusDot: llmOnline ? 'online' : 'offline',
-      icon: Cpu,
-    },
-    { id: 'billing', label: '用量计费', icon: BarChart3 },
-    { id: 'qas', label: '校准 QA', icon: CheckCircle2 },
-    { id: 'audit', label: '安全审计', count: auditLogs.length, icon: ShieldAlert },
-    { id: 'forms', label: '隐私台账', count: submissions.length, icon: Lock },
-    { id: 'settings', label: '学院设置', icon: Settings },
-  ];
+  const handleSelectTab = (next: AdminTab) => {
+    setTab(next);
+    setDrawerOpen(false);
+  };
 
-  return (
-    <div className="subtle-scroll pb-safe flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-3 sm:p-6">
-      <div className="mx-auto max-w-6xl space-y-5">
-        {/* Non-blocking Toast */}
-        {toast && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={`fixed right-4 bottom-6 z-50 max-w-sm rounded-xl border px-4 py-2.5 text-xs font-medium shadow-[var(--shadow-elevated)] ${
-              toast.tone === 'error'
-                ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-            }`}
-          >
-            {toast.message}
+  const renderSidebarContent = (showCloseButton: boolean) => (
+    <div className="flex h-full flex-col">
+      {/* Sidebar Top Brand Block */}
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-text)]">
+            <Building2 className="h-4 w-4" />
           </div>
-        )}
-
-        {/* Compact tabular-nums KPI Strip */}
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-          {kpiItems.map((item, idx) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => setTab(item.targetTab)}
-              className={`group rounded-2xl border bg-[var(--bg-surface)] px-4 py-3 text-left shadow-[var(--shadow-card)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] ${
-                tab === item.targetTab
-                  ? 'border-[var(--accent)]/50'
-                  : 'border-[var(--border-subtle)]'
-              } ${idx === kpiItems.length - 1 ? 'col-span-2 sm:col-span-1' : ''}`}
-            >
-              <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-[var(--text-muted)]">
-                <span>{item.label}</span>
-              </div>
-              <div className={`tnum mt-1 text-2xl font-semibold tracking-tight ${item.tone}`}>
-                {item.value}
-              </div>
-              {item.sub && (
-                <div className="tnum mt-0.5 text-[10.5px] text-[var(--text-muted)]">
-                  {item.sub}
-                </div>
-              )}
-            </button>
-          ))}
+          <div className="min-w-0">
+            <div className="truncate text-[13px] font-semibold leading-tight text-[var(--text-primary)]">
+              {college.collegeName || college.universityName}
+            </div>
+            <div className="mt-0.5 truncate text-[11px] leading-tight text-[var(--text-muted)]">
+              辅导员管理后台
+            </div>
+          </div>
         </div>
-
-        {/* Clean 2-4 char Tabs + Refresh */}
-        <div className="flex items-center gap-2">
-          <div className="no-scrollbar flex flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
-            {tabs.map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-[var(--accent)] text-[var(--accent-text)] shadow-[var(--shadow-card)]'
-                      : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{item.label}</span>
-                  {item.statusDot && (
-                    <span
-                      aria-label={item.statusDot === 'online' ? '在线' : '离线'}
-                      className={`h-2 w-2 rounded-full ${
-                        item.statusDot === 'online'
-                          ? active
-                            ? 'bg-emerald-300'
-                            : 'bg-[var(--status-success-text)]'
-                          : active
-                            ? 'bg-white/45'
-                            : 'bg-[var(--border-strong)]'
-                      }`}
-                    />
-                  )}
-                  {typeof item.count === 'number' && (
-                    <span
-                      className={`tnum rounded-full px-1.5 py-0.5 text-[10.5px] leading-none ${
-                        active
-                          ? 'bg-white/20 text-white'
-                          : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-                      }`}
-                    >
-                      {item.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
+        {showCloseButton && (
           <button
             type="button"
-            disabled={loading}
-            onClick={handleRefreshAll}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-50"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="关闭侧边栏"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">刷新</span>
+            <X className="h-4 w-4" />
           </button>
-        </div>
-
-        {/* Tab Views */}
-        {tab === 'policies' && (
-          <PolicyGovernanceTab
-            college={college}
-            policies={policies}
-            demoMode={demoMode}
-            onRefresh={handleRefreshAll}
-            onToast={showToast}
-          />
-        )}
-
-        {tab === 'guides' && (
-          <MediaGuidesTab
-            college={college}
-            guides={guides}
-            policies={policies}
-            onRefresh={handleRefreshAll}
-            onToast={showToast}
-          />
-        )}
-
-        {tab === 'llm' && (
-          <LlmConfigTab
-            config={llmConfig}
-            presets={llmPresets}
-            onUpdated={handleLlmConfigUpdated}
-            onUsageRefresh={handleUsageRefresh}
-            onToast={showToast}
-          />
-        )}
-
-        {tab === 'billing' && (
-          <TokenBillingTab
-            initialStats={llmUsage}
-            onStatsChange={handleUsageChange}
-            onToast={showToast}
-          />
-        )}
-
-        {tab === 'qas' && (
-          <VerifiedQATab qas={qas} onRefresh={handleRefreshAll} onToast={showToast} />
-        )}
-
-        {tab === 'audit' && <AuditLogsTab logs={auditLogs} />}
-
-        {tab === 'forms' && <FormLedgerTab submissions={submissions} />}
-
-        {tab === 'settings' && (
-          <CollegeSettingsTab
-            college={college}
-            status={status}
-            onCollegeUpdated={onCollegeUpdated}
-            onRefresh={handleRefreshAll}
-            onToast={showToast}
-            onOpenLlmConfig={() => setTab('llm')}
-          />
         )}
       </div>
+
+      {/* macOS Source List Navigation */}
+      <nav
+        aria-label="后台功能导航"
+        className="subtle-scroll flex-1 space-y-5 overflow-y-auto px-3 py-4"
+      >
+        {navGroups.map((group) => (
+          <div key={group.heading} className="space-y-1">
+            <div className="px-2.5 pb-0.5 text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">
+              {group.heading}
+            </div>
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => handleSelectTab(item.id)}
+                    className={`flex h-[34px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 focus-visible:outline-none ${
+                      active
+                        ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                        : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/75 hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          active ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {item.statusDot && (
+                        <span
+                          aria-label={item.statusDot === 'online' ? '在线' : '离线'}
+                          className={`h-2 w-2 rounded-full ${
+                            item.statusDot === 'online'
+                              ? 'bg-[var(--status-success-text)]'
+                              : 'bg-[var(--border-strong)]'
+                          }`}
+                        />
+                      )}
+                      {typeof item.count === 'number' && (
+                        <span
+                          className={`tnum text-[11px] font-medium ${
+                            active ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {item.count}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Bottom Utility Footer */}
+      <div className="shrink-0 space-y-2.5 border-t border-[var(--border-subtle)] p-3">
+        {/* 1-Line Engine Status + Theme Toggle */}
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5">
+          <button
+            type="button"
+            onClick={() => handleSelectTab('llm')}
+            title={`当前引擎：${engineLabel}`}
+            className="flex min-w-0 flex-1 items-center gap-2 text-left transition hover:opacity-80"
+          >
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                llmOnline ? 'bg-[var(--status-success-text)]' : 'bg-[var(--text-muted)]'
+              }`}
+            />
+            <span className="truncate font-mono text-[11px] font-medium text-[var(--text-secondary)]">
+              {engineLabel}
+            </span>
+          </button>
+
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+              aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-3.5 w-3.5" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" />
+              )}
+            </button>
+          )}
+        </div>
+
+        {/* Quick Portal Switcher */}
+        {onNavigate && (
+          <div className="grid grid-cols-3 gap-1">
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <Home className="h-3 w-3 shrink-0" />
+              <span>首页</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('student')}
+              className="flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <Smartphone className="h-3 w-3 shrink-0" />
+              <span>学生端</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('debug')}
+              className="flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <Terminal className="h-3 w-3 shrink-0" />
+              <span>调试端</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* Desktop Persistent Sidebar */}
+      <aside className="hidden w-[248px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 lg:flex">
+        {renderSidebarContent(false)}
+      </aside>
+
+      {/* Narrow Screen Slide-Over Sidebar Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true">
+          <div
+            className="fixed inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-[2px]"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="relative z-10 flex h-full w-[264px] max-w-[82vw] flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-elevated)]">
+            {renderSidebarContent(true)}
+          </aside>
+        </div>
+      )}
+
+      {/* Right Main Desktop Workspace */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Desktop Toolbar / Title Bar */}
+        <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] px-4 backdrop-blur-xl lg:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="打开导航菜单"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] lg:hidden"
+            >
+              <PanelLeft className="h-4 w-4" />
+            </button>
+
+            <div className="flex min-w-0 items-baseline gap-2.5">
+              <h1 className="truncate text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                {currentNav.title}
+              </h1>
+              <span className="hidden truncate text-xs text-[var(--text-muted)] sm:inline">
+                {currentNav.subtitle}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden items-center gap-1 rounded-lg bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] text-[var(--text-muted)] sm:inline-flex lg:hidden">
+              <Monitor className="h-3 w-3" />
+              建议桌面端浏览
+            </span>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleRefreshAll}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>刷新</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Scrollable Workspace Canvas */}
+        <main className="subtle-scroll pb-safe flex-1 overflow-y-auto px-4 py-5 lg:px-6 lg:py-6 xl:px-8">
+          <div className="mx-auto max-w-[1280px] space-y-6">
+            {/* Calm Narrow-Viewport Notice */}
+            <div className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs text-[var(--text-secondary)] sm:hidden">
+              <Monitor className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+              <span>辅导员管理后台按桌面宽屏设计，建议在电脑端操作。</span>
+            </div>
+
+            {/* Desktop Overview KPI Strip */}
+            <section
+              aria-label="系统概览指标"
+              className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+            >
+              {kpiItems.map((item, idx) => {
+                const active = tab === item.targetTab;
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => handleSelectTab(item.targetTab)}
+                    className={`group rounded-2xl border bg-[var(--bg-surface)] px-4 py-3.5 text-left transition focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 focus-visible:outline-none ${
+                      active
+                        ? 'border-[var(--accent)]/50 shadow-[var(--shadow-card)]'
+                        : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                    } ${idx === kpiItems.length - 1 ? 'col-span-2 sm:col-span-1' : ''}`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11.5px] font-medium text-[var(--text-muted)]">
+                      <span>{item.label}</span>
+                      {active && <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />}
+                    </div>
+                    <div
+                      className={`tnum mt-1.5 text-[22px] font-semibold leading-none tracking-tight ${item.tone}`}
+                    >
+                      {item.value}
+                    </div>
+                    <div className="tnum mt-1.5 truncate text-[11px] text-[var(--text-muted)]">
+                      {item.sub}
+                    </div>
+                  </button>
+                );
+              })}
+            </section>
+
+            {/* Active Workspace View */}
+            <div>
+              {tab === 'policies' && (
+                <PolicyGovernanceTab
+                  college={college}
+                  policies={policies}
+                  demoMode={demoMode}
+                  onRefresh={handleRefreshAll}
+                  onToast={showToast}
+                />
+              )}
+
+              {tab === 'guides' && (
+                <MediaGuidesTab
+                  college={college}
+                  guides={guides}
+                  policies={policies}
+                  onRefresh={handleRefreshAll}
+                  onToast={showToast}
+                />
+              )}
+
+              {tab === 'qas' && (
+                <VerifiedQATab qas={qas} onRefresh={handleRefreshAll} onToast={showToast} />
+              )}
+
+              {tab === 'llm' && (
+                <LlmConfigTab
+                  config={llmConfig}
+                  presets={llmPresets}
+                  onUpdated={handleLlmConfigUpdated}
+                  onUsageRefresh={handleUsageRefresh}
+                  onToast={showToast}
+                />
+              )}
+
+              {tab === 'billing' && (
+                <TokenBillingTab
+                  initialStats={llmUsage}
+                  onStatsChange={handleUsageChange}
+                  onToast={showToast}
+                />
+              )}
+
+              {tab === 'audit' && <AuditLogsTab logs={auditLogs} />}
+
+              {tab === 'forms' && <FormLedgerTab submissions={submissions} />}
+
+              {tab === 'settings' && (
+                <CollegeSettingsTab
+                  college={college}
+                  status={status}
+                  onCollegeUpdated={onCollegeUpdated}
+                  onRefresh={handleRefreshAll}
+                  onToast={showToast}
+                  onOpenLlmConfig={() => handleSelectTab('llm')}
+                />
+              )}
+            </div>
+          </div>
+        </main>
+      </div>
+
+      {/* Non-blocking Apple HUD Toast */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed right-5 bottom-5 z-50 max-w-sm rounded-xl border px-4 py-2.5 text-xs font-medium shadow-[var(--shadow-elevated)] backdrop-blur-md ${
+            toast.tone === 'error'
+              ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+          }`}
+        >
+          {toast.message}
+        </div>
+      )}
     </div>
   );
 };

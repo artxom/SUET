@@ -262,9 +262,12 @@ describe('Media Upload Magic-Byte Validation & HTTP Range Streaming', () => {
 
     // Layer 1 seed videos
     const seedVideos = [
-      { filename: 'suet-senior-transcript-ranking.mp4', expectedSize: 2549119 },
-      { filename: 'suet-student-id-certificate.mp4', expectedSize: 2825655 },
-    ];
+      'suet-senior-transcript-ranking.mp4',
+      'suet-student-id-certificate.mp4',
+    ].map((filename) => ({
+      filename,
+      expectedSize: fs.statSync(path.join(REPO_ROOT, 'data/media', filename)).size,
+    }));
 
     for (const { filename, expectedSize } of seedVideos) {
       // Full 200 HEAD/GET verification

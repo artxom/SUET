@@ -3,10 +3,8 @@ import {
   Building2,
   Check,
   Clock,
-  Compass,
   Copy,
   Globe,
-  Info,
   MapPin,
   Navigation,
   Phone,
@@ -19,11 +17,11 @@ interface CampusMapVisualizerProps {
 }
 
 const SVG_W = 600;
-const SVG_H = 320;
+const SVG_H = 310;
 
 function toSvgPoint(x: number, y: number): { px: number; py: number } {
-  const clampedX = Math.max(4, Math.min(96, x));
-  const clampedY = Math.max(8, Math.min(92, y));
+  const clampedX = Math.max(6, Math.min(94, x));
+  const clampedY = Math.max(10, Math.min(90, y));
   return {
     px: 44 + (clampedX / 100) * (SVG_W - 88),
     py: 42 + (clampedY / 100) * (SVG_H - 96),
@@ -39,8 +37,7 @@ function buildCurvedPath(
   const dx = to.px - from.px;
   const dy = to.py - from.py;
   const dist = Math.hypot(dx, dy) || 1;
-  // Subtle organic curve offset perpendicular to segment
-  const curveOffset = Math.min(28, dist * 0.14);
+  const curveOffset = Math.min(22, dist * 0.11);
   const cx = mx - (dy / dist) * curveOffset;
   const cy = my + (dx / dist) * curveOffset;
   return `M ${from.px.toFixed(1)} ${from.py.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${to.px.toFixed(1)} ${to.py.toFixed(1)}`;
@@ -94,11 +91,11 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
       nodes.map((node, index) => {
         const { px, py } = toSvgPoint(node.x, node.y);
         const label = shortNodeName(node);
-        const labelWidth = Math.min(132, Math.max(66, label.length * 10 + 18));
-        const labelY = py > 215 ? py - 30 : py + 24;
+        const labelWidth = Math.min(134, Math.max(66, label.length * 10 + 20));
+        const labelY = py > 205 ? py - 30 : py + 26;
         const clampedLabelX = Math.max(
-          labelWidth / 2 + 8,
-          Math.min(SVG_W - labelWidth / 2 - 8, px),
+          labelWidth / 2 + 10,
+          Math.min(SVG_W - labelWidth / 2 - 10, px),
         );
         return {
           node,
@@ -114,13 +111,13 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
     [nodes],
   );
 
-  // Prevent ambient landmark captions from ever colliding with interactive node pins or pills
+  // Prevent ambient landmark captions from colliding with interactive node pins or pills
   const isClearOfNodes = (cx: number, cy: number, halfW: number, halfH = 8): boolean =>
     !plotted.some(({ px, py, clampedLabelX, labelY, labelWidth }) => {
-      const hitsPin = Math.abs(cx - px) < halfW + 17 && Math.abs(cy - py) < halfH + 17;
+      const hitsPin = Math.abs(cx - px) < halfW + 18 && Math.abs(cy - py) < halfH + 18;
       const hitsPill =
         Math.abs(cx - clampedLabelX) < halfW + labelWidth / 2 + 6 &&
-        Math.abs(cy - labelY) < halfH + 13;
+        Math.abs(cy - labelY) < halfH + 14;
       return hitsPin || hitsPill;
     });
 
@@ -153,7 +150,6 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
     }
   };
 
-  // Determine which campus silhouette is highlighted
   const activeBuildingText = `${activeNode.building} ${activeNode.name}`;
   const isLibraryActive = activeBuildingText.includes('图书馆');
   const isAdminActive = activeBuildingText.includes('行政');
@@ -175,184 +171,96 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Interactive SVG Campus Blueprint */}
+      {/* Calm Apple Maps-Style Campus Vector Map */}
       <div className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--map-bg-start)]">
         <svg
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
           role="img"
-          aria-label={`上海电力大学${campusLabel ? ` · ${campusLabel}` : ''}办事动线导览图`}
+          aria-label={`上海电力大学${campusLabel ? ` · ${campusLabel}` : ''}办事路线图`}
           className="block h-auto w-full select-none"
         >
           <defs>
-            <linearGradient id={`mapBg-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="var(--map-bg-start)" />
-              <stop offset="100%" stopColor="var(--map-bg-end)" />
-            </linearGradient>
-
-            <pattern
-              id={`mapGrid-${uid}`}
-              width="24"
-              height="24"
-              patternUnits="userSpaceOnUse"
-            >
-              <path
-                d="M 24 0 L 0 0 0 24"
-                fill="none"
-                stroke="var(--map-grid)"
-                strokeWidth="1"
-              />
-            </pattern>
-
-            <linearGradient id={`routeGrad-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="var(--ai-accent-start)" />
-              <stop offset="100%" stopColor="var(--ai-accent-end)" />
-            </linearGradient>
-
             <marker
               id={`routeArrow-${uid}`}
               viewBox="0 0 10 10"
-              refX="8"
+              refX="7.5"
               refY="5"
-              markerWidth="5.5"
-              markerHeight="5.5"
+              markerWidth="5"
+              markerHeight="5"
               orient="auto-start-reverse"
             >
-              <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--ai-accent-start)" />
+              <path d="M 1.5 1.8 L 8.2 5 L 1.5 8.2 z" fill="var(--accent)" />
             </marker>
           </defs>
 
-          {/* Base + Blueprint Grid */}
-          <rect x="0" y="0" width={SVG_W} height={SVG_H} fill={`url(#mapBg-${uid})`} />
-          <rect x="0" y="0" width={SVG_W} height={SVG_H} fill={`url(#mapGrid-${uid})`} />
+          {/* Clean soft ground canvas (no blueprint grid) */}
+          <rect x="0" y="0" width={SVG_W} height={SVG_H} fill="var(--map-bg-start)" />
 
-          {/* Ambient top-left campus title & top-right compass */}
-          <g opacity="0.9">
-            <rect
-              x="14"
-              y="12"
-              width="148"
-              height="22"
-              rx="11"
-              fill="var(--bg-surface)"
-              fillOpacity="0.72"
-              stroke="var(--border-subtle)"
-              strokeWidth="1"
-            />
-            <text
-              x="26"
-              y="26.5"
-              fontSize="10.5"
-              fontWeight="600"
-              fill="var(--map-label)"
-            >
-              上海电力大学 · 杨浦校区
-            </text>
-          </g>
-
-          <g transform="translate(566, 26)" opacity="0.8">
-            <circle
-              cx="0"
-              cy="0"
-              r="12"
-              fill="var(--bg-surface)"
-              fillOpacity="0.7"
-              stroke="var(--border-subtle)"
-              strokeWidth="1"
-            />
-            <path d="M 0 -7 L 3 2 L 0 0 L -3 2 Z" fill="var(--ai-accent-start)" />
-            <text
-              x="0"
-              y="9.5"
-              textAnchor="middle"
-              fontSize="7"
-              fontWeight="700"
-              fill="var(--map-label-muted)"
-            >
-              N
-            </text>
-          </g>
-
-          {/* Campus Park / Green Zones */}
+          {/* Soft green park zones */}
           <rect
             x="296"
-            y="104"
-            width="102"
+            y="100"
+            width="104"
             height="58"
-            rx="16"
+            rx="18"
             fill="var(--map-park)"
-            stroke="var(--map-park-stroke)"
-            strokeWidth="1"
           />
-          {isClearOfNodes(347, 134, 24, 8) && (
+          {isClearOfNodes(348, 130, 24, 8) && (
             <text
-              x="347"
-              y="136"
+              x="348"
+              y="133"
               textAnchor="middle"
               fontSize="9.5"
+              fontWeight="500"
               fill="var(--map-label-muted)"
             >
               中心绿地
             </text>
           )}
-
           <rect
-            x="84"
-            y="174"
-            width="52"
+            x="80"
+            y="170"
+            width="54"
             height="64"
-            rx="14"
+            rx="16"
             fill="var(--map-park)"
-            stroke="var(--map-park-stroke)"
-            strokeWidth="1"
           />
 
-          {/* Campus Main Road Network */}
-          {/* Horizontal Changyang Road (bottom edge) */}
+          {/* Main Campus Roads (clean Apple Maps road strips) */}
+          <path
+            d="M 278 266 L 278 68 M 134 166 L 540 166"
+            fill="none"
+            stroke="var(--map-road-stroke)"
+            strokeWidth="14"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 278 266 L 278 68 M 134 166 L 540 166"
+            fill="none"
+            stroke="var(--map-road)"
+            strokeWidth="12"
+            strokeLinecap="round"
+          />
+
+          {/* Changyang Road (bottom edge) */}
           <rect
             x="0"
-            y="274"
+            y="264"
             width={SVG_W}
             height="24"
             fill="var(--map-road)"
             stroke="var(--map-road-stroke)"
             strokeWidth="1"
           />
-          <line
-            x1="0"
-            y1="286"
-            x2={SVG_W}
-            y2="286"
-            stroke="var(--map-road-stroke)"
-            strokeWidth="1"
-            strokeDasharray="8 6"
-          />
-
-          {/* Central North-South Campus Avenue */}
-          <path
-            d="M 278 274 L 278 72 M 136 168 L 538 168"
-            fill="none"
-            stroke="var(--map-road)"
-            strokeWidth="12"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 278 274 L 278 72 M 136 168 L 538 168"
-            fill="none"
-            stroke="var(--map-road-stroke)"
-            strokeWidth="1"
-            strokeDasharray="5 5"
-          />
-
-          {/* Changyang Road Gate Marker */}
-          <g transform="translate(278, 286)">
+          <g transform="translate(278, 276)">
             <rect
-              x="-44"
+              x="-42"
               y="-10"
-              width="88"
+              width="84"
               height="20"
               rx="10"
               fill="var(--bg-surface)"
-              stroke="var(--border-strong)"
+              stroke="var(--border-subtle)"
               strokeWidth="1"
             />
             <text
@@ -366,30 +274,27 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
               长阳路校门
             </text>
           </g>
-          <text x="20" y="290" fontSize="9.5" fill="var(--map-label-muted)">
+          <text x="20" y="280" fontSize="9.5" fill="var(--map-label-muted)">
             长阳路
           </text>
-          <text x="536" y="290" fontSize="9.5" fill="var(--map-label-muted)">
-            长阳路 →
-          </text>
 
-          {/* Optional Online / Lingang Zone Halos */}
+          {/* Subtle Online / Lingang inset regions */}
           {hasOnlineNode && (
             <g>
               <rect
-                x="32"
-                y="46"
-                width="146"
-                height="86"
+                x="28"
+                y="44"
+                width="148"
+                height="82"
                 rx="14"
-                fill="var(--accent-soft)"
-                fillOpacity="0.45"
-                stroke="var(--ai-border)"
+                fill="var(--bg-surface)"
+                fillOpacity="0.65"
+                stroke="var(--border-subtle)"
                 strokeWidth="1"
                 strokeDasharray="4 4"
               />
-              <text x="44" y="61" fontSize="9" fontWeight="600" fill="var(--ai-accent-start)">
-                线上数字通道
+              <text x="40" y="59" fontSize="9" fontWeight="600" fill="var(--map-label-muted)">
+                线上平台
               </text>
             </g>
           )}
@@ -397,40 +302,40 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
           {hasLingangNode && (
             <g>
               <rect
-                x="222"
-                y="46"
-                width="148"
-                height="88"
+                x="220"
+                y="44"
+                width="150"
+                height="84"
                 rx="14"
-                fill="var(--status-info-bg)"
-                fillOpacity="0.6"
-                stroke="var(--status-info-border)"
+                fill="var(--bg-surface)"
+                fillOpacity="0.65"
+                stroke="var(--border-subtle)"
                 strokeWidth="1"
                 strokeDasharray="4 4"
               />
-              <text x="234" y="61" fontSize="9" fontWeight="600" fill="var(--status-info-text)">
-                临港校区受理窗口
+              <text x="232" y="59" fontSize="9" fontWeight="600" fill="var(--map-label-muted)">
+                临港校区窗口
               </text>
             </g>
           )}
 
-          {/* Core Architectural Building Footprints */}
+          {/* Crisp Architectural Building Footprints */}
           {/* 1. Yangpu Library */}
           <g>
             <rect
               x="162"
-              y="184"
+              y="180"
               width="98"
               height="52"
               rx="10"
               fill={isLibraryActive ? 'var(--map-building-active)' : 'var(--map-building)'}
-              stroke={isLibraryActive ? 'var(--ai-accent-start)' : 'var(--map-building-stroke)'}
-              strokeWidth={isLibraryActive ? '1.8' : '1'}
+              stroke={isLibraryActive ? 'var(--accent)' : 'var(--map-building-stroke)'}
+              strokeWidth={isLibraryActive ? '1.6' : '1'}
             />
-            {isClearOfNodes(211, 249, 28, 7) && (
+            {isClearOfNodes(211, 245, 28, 7) && (
               <text
                 x="211"
-                y="251"
+                y="247"
                 textAnchor="middle"
                 fontSize="9.5"
                 fontWeight="600"
@@ -445,18 +350,18 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
           <g>
             <rect
               x="294"
-              y="186"
+              y="182"
               width="92"
               height="50"
               rx="10"
               fill={isAdminActive ? 'var(--map-building-active)' : 'var(--map-building)'}
-              stroke={isAdminActive ? 'var(--ai-accent-start)' : 'var(--map-building-stroke)'}
-              strokeWidth={isAdminActive ? '1.8' : '1'}
+              stroke={isAdminActive ? 'var(--accent)' : 'var(--map-building-stroke)'}
+              strokeWidth={isAdminActive ? '1.6' : '1'}
             />
-            {isClearOfNodes(340, 249, 44, 7) && (
+            {isClearOfNodes(340, 245, 42, 7) && (
               <text
                 x="340"
-                y="251"
+                y="247"
                 textAnchor="middle"
                 fontSize="9.5"
                 fontWeight="600"
@@ -471,18 +376,18 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
           <g>
             <rect
               x="420"
-              y="112"
+              y="108"
               width="106"
               height="68"
               rx="12"
               fill={isZhiyuanActive ? 'var(--map-building-active)' : 'var(--map-building)'}
-              stroke={isZhiyuanActive ? 'var(--ai-accent-start)' : 'var(--map-building-stroke)'}
-              strokeWidth={isZhiyuanActive ? '1.8' : '1'}
+              stroke={isZhiyuanActive ? 'var(--accent)' : 'var(--map-building-stroke)'}
+              strokeWidth={isZhiyuanActive ? '1.6' : '1'}
             />
-            {isClearOfNodes(473, 193, 20, 7) && (
+            {isClearOfNodes(473, 189, 20, 7) && (
               <text
                 x="473"
-                y="195"
+                y="191"
                 textAnchor="middle"
                 fontSize="9.5"
                 fontWeight="600"
@@ -493,7 +398,47 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
             )}
           </g>
 
-          {/* Animated Glowing Route Connectors */}
+          {/* Quiet top-left campus caption & minimalist north indicator */}
+          <g>
+            <rect
+              x="14"
+              y="12"
+              width="144"
+              height="22"
+              rx="11"
+              fill="var(--bg-surface)"
+              fillOpacity="0.88"
+              stroke="var(--border-subtle)"
+              strokeWidth="1"
+            />
+            <text x="25" y="26.5" fontSize="10.5" fontWeight="600" fill="var(--map-label)">
+              上海电力大学 · 杨浦校区
+            </text>
+          </g>
+
+          <g transform="translate(568, 24)">
+            <circle
+              cx="0"
+              cy="0"
+              r="11"
+              fill="var(--bg-surface)"
+              fillOpacity="0.88"
+              stroke="var(--border-subtle)"
+              strokeWidth="1"
+            />
+            <text
+              x="0"
+              y="3.5"
+              textAnchor="middle"
+              fontSize="8.5"
+              fontWeight="700"
+              fill="var(--map-label-muted)"
+            >
+              N
+            </text>
+          </g>
+
+          {/* Clean High-Contrast Apple Maps Route Path */}
           {plotted.slice(0, -1).map((from, i) => {
             const to = plotted[i + 1];
             const pathD = buildCurvedPath(from, to);
@@ -503,29 +448,29 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
               from.node.campus !== to.node.campus;
             return (
               <g key={`${from.node.id}-${to.node.id}`}>
+                {/* Crisp casing for contrast on both light & dark maps */}
                 <path
                   d={pathD}
                   fill="none"
-                  stroke="var(--ai-accent-start)"
-                  strokeOpacity={isOnlineLink ? '0.14' : '0.24'}
-                  strokeWidth="6"
+                  stroke="var(--bg-surface)"
+                  strokeOpacity="0.85"
+                  strokeWidth={isOnlineLink ? '4.5' : '6'}
                   strokeLinecap="round"
                 />
                 <path
                   d={pathD}
                   fill="none"
-                  stroke={`url(#routeGrad-${uid})`}
-                  strokeWidth={isOnlineLink ? '2' : '2.6'}
-                  strokeDasharray={isOnlineLink ? '4 6' : '8 6'}
+                  stroke="var(--accent)"
+                  strokeWidth={isOnlineLink ? '2.2' : '3'}
+                  strokeDasharray={isOnlineLink ? '5 5' : undefined}
                   strokeLinecap="round"
                   markerEnd={`url(#routeArrow-${uid})`}
-                  className="map-route-flow"
                 />
               </g>
             );
           })}
 
-          {/* Interactive Map Nodes */}
+          {/* Numbered Stop Pins */}
           {plotted.map(({ node, index, px, py, label, labelWidth, labelY, clampedLabelX }) => {
             const isSelected = node.id === activeNode.id;
             const isOnline = node.role === 'online' || node.campus === '线上平台';
@@ -535,7 +480,7 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
                 key={node.id}
                 role="button"
                 tabIndex={0}
-                aria-label={`查看定位节点 ${index + 1}：${node.name}`}
+                aria-label={`查看点位 ${index + 1}：${node.name}`}
                 aria-pressed={isSelected}
                 onClick={() => setActiveId(node.id)}
                 onKeyDown={(e) => {
@@ -546,47 +491,30 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
                 }}
                 className="cursor-pointer focus:outline-none"
               >
-                {/* Radar pulse ring for active node */}
+                {/* Calm Apple Maps selection halo (zero pulsing radar) */}
                 {isSelected && (
-                  <>
-                    <circle
-                      cx={px}
-                      cy={py}
-                      r="17"
-                      fill="none"
-                      stroke="var(--ai-accent-start)"
-                      strokeWidth="2"
-                      className="map-radar-ring"
-                    />
-                    <circle
-                      cx={px}
-                      cy={py}
-                      r="20"
-                      fill="var(--ai-accent-start)"
-                      fillOpacity="0.16"
-                    />
-                  </>
+                  <circle
+                    cx={px}
+                    cy={py}
+                    r="19"
+                    fill="var(--accent)"
+                    fillOpacity="0.16"
+                  />
                 )}
 
-                {/* Node Pin */}
+                {/* Pin body */}
                 <circle
                   cx={px}
                   cy={py}
-                  r={isSelected ? 13 : 10.5}
+                  r={isSelected ? 13 : 11}
                   fill={
                     isSelected
-                      ? 'var(--ai-accent-start)'
+                      ? 'var(--accent)'
                       : isOnline
                         ? 'var(--bg-surface)'
-                        : 'var(--accent)'
+                        : 'var(--bg-elevated)'
                   }
-                  stroke={
-                    isSelected
-                      ? 'var(--accent-text)'
-                      : isOnline
-                        ? 'var(--ai-accent-start)'
-                        : 'var(--bg-surface)'
-                  }
+                  stroke={isSelected ? 'var(--bg-surface)' : 'var(--accent)'}
                   strokeWidth={isSelected ? '2.5' : '2'}
                 />
 
@@ -596,12 +524,12 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
                   textAnchor="middle"
                   fontSize="10.5"
                   fontWeight="700"
-                  fill={isSelected || !isOnline ? '#ffffff' : 'var(--ai-accent-start)'}
+                  fill={isSelected ? 'var(--accent-text)' : 'var(--accent)'}
                 >
                   {index + 1}
                 </text>
 
-                {/* Floating Pill Label */}
+                {/* Crisp Pill Caption */}
                 <g>
                   <rect
                     x={clampedLabelX - labelWidth / 2}
@@ -610,8 +538,7 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
                     height="20"
                     rx="10"
                     fill={isSelected ? 'var(--accent)' : 'var(--bg-surface)'}
-                    fillOpacity={isSelected ? '0.96' : '0.92'}
-                    stroke={isSelected ? 'var(--ai-accent-start)' : 'var(--border-strong)'}
+                    stroke={isSelected ? 'var(--accent)' : 'var(--border-strong)'}
                     strokeWidth="1"
                   />
                   <text
@@ -631,8 +558,8 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
         </svg>
       </div>
 
-      {/* Interactive Step Node Switcher Pills */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* Touch-Friendly Stop Selector */}
+      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5 sm:flex-wrap">
         {plotted.map(({ node, index }) => {
           const isSelected = node.id === activeNode.id;
           return (
@@ -640,125 +567,126 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
               key={node.id}
               type="button"
               onClick={() => setActiveId(node.id)}
-              className={`inline-flex max-w-full items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                 isSelected
-                  ? 'border-[var(--ai-accent-start)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-[var(--shadow-card)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >
               <span
-                className={`tnum flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                className={`tnum flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
                   isSelected
-                    ? 'bg-[var(--ai-accent-start)] text-white'
+                    ? 'bg-[var(--accent)] text-[var(--accent-text)]'
                     : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
                 }`}
               >
                 {index + 1}
               </span>
-              <span className="truncate">{shortNodeName(node)}</span>
+              <span>{shortNodeName(node)}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Visual Floor Pointer & Location Action Card */}
-      <div className="ai-card-surface flex flex-col gap-3 rounded-2xl border bg-[var(--bg-surface)] p-3.5 sm:flex-row sm:items-center">
-        {/* Visual Floor Elevation Pointer OR Online Portal Emblem */}
+      {/* Clean Selected Stop Card */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:flex-row sm:items-center">
+        {/* Floor Elevation Indicator or Online/Building Emblem */}
         <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-center sm:justify-center sm:border-r sm:border-[var(--border-subtle)] sm:pr-4">
           {floorNum ? (
             <div className="flex items-center gap-2.5">
-              {/* Mini elevator floor bar visual */}
               <div
                 aria-hidden="true"
-                className="flex flex-col gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1.5"
+                className="flex flex-col gap-1 rounded-lg bg-[var(--bg-subtle)] p-1.5"
               >
                 {floorScale.map((f) => {
                   const activeFloor = f === floorNum;
                   return (
-                    <div key={f} className="flex items-center gap-1">
-                      <span
-                        className={`h-1.5 rounded-full transition-all ${
-                          activeFloor
-                            ? 'w-5 bg-[var(--ai-accent-start)] shadow-[0_0_8px_var(--ai-glow-strong)]'
-                            : 'w-3 bg-[var(--border-strong)]/60'
-                        }`}
-                      />
-                    </div>
+                    <span
+                      key={f}
+                      className={`h-1.5 rounded-full transition-all ${
+                        activeFloor ? 'w-5 bg-[var(--accent)]' : 'w-3 bg-[var(--border-strong)]'
+                      }`}
+                    />
                   );
                 })}
               </div>
               <div className="text-left sm:text-center">
-                <div className="tnum text-xl font-bold leading-none tracking-tight text-[var(--ai-accent-start)]">
+                <div className="tnum text-xl font-semibold leading-none tracking-tight text-[var(--accent)]">
                   {activeNode.floor}
                 </div>
-                <div className="mt-1 text-[10.5px] font-medium text-[var(--text-muted)]">
-                  楼层定位
-                </div>
+                <div className="mt-1 text-[11px] text-[var(--text-muted)]">楼层</div>
               </div>
             </div>
           ) : (
             <div className="flex items-center gap-2.5 sm:flex-col sm:gap-1.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--ai-accent-start)]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--accent)]">
                 {activeNode.role === 'online' || activeNode.campus === '线上平台' ? (
                   <Globe className="h-5 w-5" />
                 ) : (
                   <Building2 className="h-5 w-5" />
                 )}
               </div>
-              <span className="text-[10.5px] font-medium text-[var(--text-muted)]">
-                {activeNode.campus}
-              </span>
+              <span className="text-[11px] text-[var(--text-muted)]">{activeNode.campus}</span>
             </div>
           )}
         </div>
 
-        {/* Focused Location Detail */}
+        {/* Location Details */}
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
-              <Navigation className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+              <Navigation className="h-3 w-3 text-[var(--accent)]" />
               {activeNode.campus}
             </span>
             <span className="text-sm font-semibold text-[var(--text-primary)]">
               {activeNode.building}
             </span>
             {activeNode.room && (
-              <span className="tnum rounded-md border border-[var(--ai-border)] bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-semibold text-[var(--text-primary)]">
+              <span className="tnum rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent)]">
                 {activeNode.room}
               </span>
             )}
           </div>
 
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
             {activeNode.actionSummary}
           </p>
 
           {(activeNode.hours || activeNode.contact) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5 text-[11.5px] text-[var(--text-muted)]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5 text-xs text-[var(--text-muted)]">
               {activeNode.hours && (
                 <span className="tnum inline-flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--ai-accent-start)]" />
+                  <Clock className="h-3.5 w-3.5 shrink-0" />
                   <span>{activeNode.hours}</span>
                 </span>
               )}
               {activeNode.contact && (
-                <span className="tnum inline-flex items-center gap-1">
+                <span className="tnum inline-flex flex-wrap items-center gap-1.5">
                   <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-                  <span>{activeNode.contact}</span>
+                  {phone ? (
+                    <a
+                      href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+                      className="font-medium text-[var(--accent)] underline decoration-[var(--accent)]/30 underline-offset-2"
+                    >
+                      {activeNode.contact}
+                    </a>
+                  ) : (
+                    <span>{activeNode.contact}</span>
+                  )}
                   {phone && (
                     <button
                       type="button"
                       onClick={() => handleCopyPhone(phone)}
-                      className="ml-0.5 inline-flex items-center gap-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
                     >
                       {copiedPhone ? (
                         <>
-                          <Check className="h-2.5 w-2.5 text-[var(--status-success-text)]" />
+                          <Check className="h-3 w-3 text-[var(--status-success-text)]" />
                           <span>已复制</span>
                         </>
                       ) : (
                         <>
-                          <Copy className="h-2.5 w-2.5" />
+                          <Copy className="h-3 w-3" />
                           <span>复制</span>
                         </>
                       )}
@@ -771,40 +699,28 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
         </div>
       </div>
 
-      {/* Lingang / Online Supplemental Tip */}
+      {/* Supplemental Campus / Online Quick Switch */}
       {supplementalNodes.length > 0 && (
-        <div className="flex items-start gap-2 rounded-xl border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-3 py-2 text-[11.5px] text-[var(--status-info-text)]">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <div className="min-w-0 flex-1 space-y-0.5">
-            {supplementalNodes.map((sn) => (
-              <div key={sn.id} className="flex flex-wrap items-center gap-x-1.5">
-                <span className="font-semibold">{sn.campus}：</span>
-                <span>
-                  {sn.building}
-                  {sn.room ? ` ${sn.room}` : ''}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveId(sn.id)}
-                  className="inline-flex items-center gap-0.5 font-semibold underline decoration-current/40 underline-offset-2 hover:opacity-80"
-                >
-                  <Compass className="h-3 w-3" />
-                  切换查看
-                </button>
-              </div>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/55 px-3 py-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+          {supplementalNodes.map((sn) => (
+            <button
+              key={sn.id}
+              type="button"
+              onClick={() => setActiveId(sn.id)}
+              className="inline-flex min-h-[32px] min-w-0 items-start gap-1 py-0.5 text-left transition hover:text-[var(--accent)]"
+            >
+              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+              <span className="shrink-0 whitespace-nowrap font-medium text-[var(--text-primary)]">
+                {sn.campus}：
+              </span>
+              <span className="min-w-0 break-words">
+                {sn.building}
+                {sn.room ? ` ${sn.room}` : ''}
+              </span>
+            </button>
+          ))}
         </div>
       )}
-
-      {/* Quiet legend hint */}
-      <div className="flex items-center justify-between px-0.5 text-[10.5px] text-[var(--text-muted)]">
-        <span className="inline-flex items-center gap-1">
-          <MapPin className="h-3 w-3" />
-          点击地图节点或步骤标签切换楼层定位
-        </span>
-        <span className="tnum">{plotted.length} 个办理点位</span>
-      </div>
     </div>
   );
 };

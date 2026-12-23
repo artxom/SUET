@@ -15,9 +15,9 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
   2. **文档清洗与防过期治理**：制度文档强绑定适用年级、生效学年、归属部门与生效状态四维元数据；检索阶段硬过滤已归档及跨年级政策并回传被屏蔽旧规清单；内置红头文件清洗与条款切片流程，发布新版可关联归档旧版。
   3. **前置与输出双层内容安全围栏**：调用检索/模型前对 Unicode 规范化与去空白文本进行 6 类规则拦截（心理危机转接 24 小时热线最高优先级、提示词注入、涉政违规、诱导评价校领导、非校园闲聊、PII 泄露）；Live LLM 返回前再次经过 `evaluateOutputGuardrails` 复检，放行学院配置及制度原文中公示的官方办公/经办联系电话白名单，拦截事件脱敏落入安全审计日志。
   4. **敏感隐私硬隔离表单与密钥保险箱**：对话中检出身份证号、银行卡号或敏感语境个人手机号时立即脱敏拦截，禁止送入模型，引导至独立原生 `<dialog>` 结构化表单；表单明文与后台配置的大模型 API Key 均采用 `AES-256-GCM`（`scrypt` 派生密钥 + 随机盐 + 随机 IV + AAD 绑定）加密落盘于 Layer 2 私有保险箱，后台仅展示脱敏字段与密钥掩码。
-  5. **流式深度思考、计费统计与校园媒体导览**：基于 Vercel AI SDK v7（`ai` + `@ai-sdk/openai-compatible`）支持 `POST /api/chat/stream` SSE 思维链流式输出、多厂商预设后台热配置、Token/费用计费统计与月度预算超限自动降级；内置上海电力大学《大四学年材料办理须知》实景导览、交互式杨浦校区矢量地图、材料清单、预置 720P 导览 MP4、本地视频上传（魔数校验 + HTTP `Range` 206 流式分发）及 AI 导览分镜生成。
-- **界面交互约定**：
-  - 默认打开为无提示文案的简洁界面；顶栏提供独立的「演示模式」开关，开启后才展示防线与实景导览触发卡片、年级对比及示例数据填充入口。
+  5. **流式深度思考、计费统计与校园媒体导览**：基于 Vercel AI SDK v7（`ai` + `@ai-sdk/openai-compatible`）支持 `POST /api/chat/stream` SSE 思维链流式输出、多厂商预设后台热配置、Token/费用计费统计与月度预算超限自动降级；内置上海电力大学《大四学年材料办理须知》实景导览、交互式杨浦校区矢量地图、材料清单、中文女声教师配音+底部字幕 720P 导览 MP4（手机端自动横屏全屏播放）、本地视频上传（魔数校验 + HTTP `Range` 206 流式分发）及 AI 导览分镜生成。
+- **界面交互与三端分流约定**：
+  - 采用 Apple HIG 浅/深双色语义 Token；入口首页（`#/`）清晰区分三端：**学生端（`#/student` · 最终上线正式版）**优先手机/微信 H5 且严格隐藏思考轨迹、模型状态、Token/费用、置信度与演示控件；**导员/开发者调试端（`#/debug`）**完整保留思考轨迹、指标遥测与「演示模式」开关；**辅导员管理后台（`#/admin`）**采用面向 PC 桌面的左侧分组导航栏工作台（零重复导航）。
   - MVP 演示阶段辅导员后台不设登录鉴权门禁；面向公网正式部署前需在网关或应用层补齐统一身份认证。
 
 ## 2. 分层架构与目录边界
@@ -41,7 +41,7 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
    - **Layer 2（本机私有保险箱）**：默认 `data/vault/`（`CAMPUS_VAULT_DIR`），保存加密表单归档 `submissions.json`、加密大模型配置 `llm-config.json` 与本地密钥 `.vault.key`（均 `0o600`），`resetRuntime()` 不清除保险箱，严禁入库、严禁导出、严禁打包。
    - **Layer 3（运行期业务数据）**：默认 `data/runtime/`（`CAMPUS_RUNTIME_DIR`），保存 `college.json`、`policies.json`、`guides.json`、`verifiedQAs.json`、`audit-logs.json`、`llm-usage.json` 及上传媒体 `media/`；全部 JSON 落盘使用同目录临时文件 + 原子 `renameSync`（含 `EPERM`/`EBUSY` 重试）及 UTF-8 编码。
 2. **数据协议版本锁定**：
-   - `APP_VERSION = "1.1.0"` 与 `DATA_SCHEMA_VERSION = "1.0.0"` 在 `server/core/version.ts` 中独立维护。
+   - `APP_VERSION = "1.2.0"` 与 `DATA_SCHEMA_VERSION = "1.0.0"` 在 `server/core/version.ts` 中独立维护。
    - 常规功能或修复发版**严禁改动 `DATA_SCHEMA_VERSION`**；仅在存储结构发生不兼容变更时单独升级并提供幂等迁移。
 3. **密钥、网络、媒体与前端安全底线**：
    - `NODE_ENV=production` 下（非 `--smoke-test`），若 `PRIVACY_ENCRYPTION_SECRET` 缺失、短于 32 字符或仍为示例占位值，服务启动立即失败退出。
@@ -71,10 +71,10 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
 
 ## 6. 当前代码基线快照
 
-- **当前主干最新正式版本**：`v1.1.0`（`APP_VERSION = 1.1.0` / `DATA_SCHEMA_VERSION = 1.0.0`）
+- **当前主干最新正式版本**：`v1.2.0`（`APP_VERSION = 1.2.0` / `DATA_SCHEMA_VERSION = 1.0.0`）
 - **核心模块清单**：
   - 服务端底座：`server/core/{version,config,crypto,storage,llmClient,security}.ts`
   - 服务端业务：`server/modules/{guardrails,ingestion,rag,privacyForms,mediaGuides}/index.ts`、`server/app.ts`、`server/index.ts`
-  - 前端视图：`src/App.tsx`、`StudentChatView`、`ThinkingTrace`、`CampusGuideCard`、`CampusMapVisualizer`、`VideoGuideModal`、`CitationPanel`、`RichText`、`SecureFormModal`、`AdminWorkbench` + `src/components/admin/{PolicyGovernanceTab,PolicyImportDialog,MediaGuidesTab,LlmConfigTab,TokenBillingTab,VerifiedQATab,AuditLogsTab,FormLedgerTab,CollegeSettingsTab,ConfirmDialog}`
+  - 前端视图：`src/App.tsx`、`PortalHomeView`、`StudentChatView`、`ThinkingTrace`、`CampusGuideCard`、`CampusMapVisualizer`、`VideoGuideModal`、`CitationPanel`、`RichText`、`SecureFormModal`、`AdminWorkbench` + `src/components/admin/{PolicyGovernanceTab,PolicyImportDialog,MediaGuidesTab,LlmConfigTab,TokenBillingTab,VerifiedQATab,AuditLogsTab,FormLedgerTab,CollegeSettingsTab,ConfirmDialog}`
   - 工程与交付：`vitest.config.ts`、`tools/package-release.mjs`、`.github/workflows/release.yml`
 - **自动化测试套件 (`tests/`，共 76 项全绿)**：`tests/guardrails.test.ts`（18）、`tests/privacy-forms.test.ts`（11）、`tests/architecture-guardrails.test.ts`（10）、`tests/llm-and-billing.test.ts`（10）、`tests/rag-engine.test.ts`（8）、`tests/storage-and-api.test.ts`（8）、`tests/media-guides.test.ts`（6）、`tests/doc-ingestion.test.ts`（5）。
