@@ -1,4 +1,4 @@
-# 学院新生事务智能助手（`campus-counselor-agent-h5` v1.4.0）
+# 学院新生事务智能助手（`campus-counselor-agent-h5` v1.5.0）
 
 面向高校辅导员与学院微信公众号挂载场景的校园事务问答、流程导览与表单办理 Web 应用，适配 **PC 端工作台**、**主流手机浏览器**与**微信内置 H5**。服务端默认零配置运行离线现行条款检索，也可通过环境变量或辅导员后台热配置接入多厂商 OpenAI 兼容大模型（支持流式深度思考与 Token 计费统计）。
 
@@ -75,8 +75,9 @@
 │   ├── runtime/              # Layer 3 运行期业务数据、用量流水、价目表缓存与留档媒体（已 gitignore，不打包）
 │   └── vault/                # Layer 2 私有加密保险箱：submissions.json、llm-config.json、media-storage-config.json 与 .vault.key
 ├── docker/                   # Docker 启动脚本与可选 Caddy 自动 HTTPS 反向代理配置
-├── Dockerfile & docker-compose.yml # GitHub 克隆后服务器一键公网部署编排
-├── tests/                    # Vitest 核心单测、API 集成测试与静态架构/安全守卫测试（10 套 103 项）
+├── deploy.sh                 # Linux 一键交互式部署与运维脚本（补齐依赖、域名/HTTPS、升级与体检）
+├── Dockerfile & docker-compose.yml # 容器编排文件（支持镜像加速参数与自动 HTTPS）
+├── tests/                    # Vitest 核心单测、API 集成测试与静态架构/安全守卫测试（11 套 113 项）
 ├── tools/
 │   └── package-release.mjs   # 干净运行时打包脚本与归档自检
 ├── .github/workflows/
@@ -87,26 +88,45 @@
 
 ---
 
-## 服务器一键公网部署（Docker Compose）
+## Linux 服务器一键交互式部署（`deploy.sh`）
 
-在已安装 Docker 与 Docker Compose 插件的 Linux 服务器上，克隆仓库后单条命令即可启动，镜像自动包含预置的 2 个演示视频与封面图，并将运行期数据（`campus_runtime`）与加密保险箱（`campus_vault`）持久化到独立数据卷：
+在全新的 Linux 服务器（Ubuntu / Debian / CentOS / Rocky / Alma / 阿里云 Linux / TencentOS / Alpine 等）上，克隆仓库后直接执行 `./deploy.sh`（或 `sh deploy.sh`），按 5 轮交互问答即可完成部署：
 
 ```bash
 # 1. 从 GitHub 克隆项目（自带 data/media/ 两个演示视频与封面）
-git clone <你的 GitHub 仓库地址> suet-assistant
+git clone https://github.com/artxom/SUET.git suet-assistant
 cd suet-assistant
 
-# 2. 方式 A：公网 IP 直接启动（默认映射 3001 端口，也可加 PUBLIC_PORT=80）
+# 2. 启动一键部署向导（自动检测并补齐 Docker / Node.js 22 / Caddy / Swap / 防火墙，支持绑定域名自动 HTTPS）
+./deploy.sh
+```
+
+脚本按需主动解决新服务器常见缺失项并输出完整访问地址与后台口令回执：
+- **网络与镜像加速**：可选国内镜像源（自动配置国内 Docker 镜像源与 `npmmirror`）或海外官方源；
+- **双运行模式**：优先支持 Docker Compose（缺 Docker/Compose 自动安装），也支持原生 Node.js 22 + `systemd`（适合无 Docker / LXC 容器，自动校验安装包 SHA-256）；
+- **域名与自动 HTTPS**：支持绑定域名自动签发 Let's Encrypt 证书（内置 Caddy / 宿主机 Caddy / 已有 Nginx 自动生成关闭 SSE 缓冲的站点配置并处理 SELinux），提供公网 IP DNS 解析预检与 80/443 端口冲突识别；
+- **安全与稳定兜底**：低内存（`< 2GB`）主机主动创建 2GB Swap 防止编译 OOM；自动生成 256 位加密主密钥与 18 位后台口令（`0600` 权限落盘 `.env`，保留历史密钥）；按需放行 `ufw`/`firewalld` 端口。
+- **日常无损更新与运维**：
+  ```bash
+  ./deploy.sh update   # 拉取 GitHub 最新版并无损重建重启（保留制度库、QA、API Key 与保险箱）
+  ./deploy.sh status   # 查看运行状态与 /api/health
+  ./deploy.sh logs     # 查看实时日志
+  ./deploy.sh doctor   # 只读环境体检（系统、内存、Docker、Node、端口、防火墙）
+  ```
+
+如需手工使用 Docker Compose 启动，也可以直接运行：
+
+```bash
+# 方式 A：公网 IP 直接启动（默认映射 3001 端口，也可加 PUBLIC_PORT=80）
 docker compose up -d --build
 
-# 2. 方式 B：已解析域名时启用自动 HTTPS（内置 Caddy 反代并支持 SSE 流式刷新）
+# 方式 B：已解析域名时启用自动 HTTPS（内置 Caddy 反代并支持 SSE 流式刷新）
 DOMAIN=assistant.example.edu.cn docker compose --profile https up -d --build
 
-# 3. 查看首次启动自动生成的辅导员后台初始口令（若未在 .env 中预设 ADMIN_PASSWORD）
+# 查看首次启动自动生成的辅导员后台初始口令（若未在 .env 中预设 ADMIN_PASSWORD）
 docker compose logs app | grep -A 4 "Initial Counselor Admin Password"
 ```
 
-- **后续无损升级**：在仓库目录执行 `git pull && docker compose up -d --build`，原有制度库、配置、大模型 Key 与 CDN 密钥保留在持久化卷中不丢失。
 - **公网视频带宽建议**：登录 `#/admin` → 「视频导览 → 视频源 / CDN」配置对象存储后，点击「一键推送至 CDN」并将「禁止本机直传视频」开启，即可把 2 个内置演示视频及后续新上传视频全部切换至 CDN 分发。
 
 ---
@@ -147,7 +167,9 @@ npm run package
 | 变量名 | 默认值 | 说明 |
 | :--- | :--- | :--- |
 | `PORT` / `PUBLIC_PORT` | `3001` | HTTP 服务监听端口 / Docker 对外映射端口 |
-| `DOMAIN` | 空 | 启用 `docker compose --profile https` 自动 HTTPS 时填写已解析域名 |
+| `APP_BIND_PREFIX` | 空 | Docker 端口绑定前缀；设为 `127.0.0.1:` 时仅本机/反代可访问 |
+| `DOMAIN` | 空 | 启用自动 HTTPS 时填写已解析域名 |
+| `NPM_REGISTRY` | 空 | 可选 npm 镜像源（如 `https://registry.npmmirror.com`），供国内服务器加速构建 |
 | `HOST` | `127.0.0.1` | 绑定地址；Docker 容器内默认为 `0.0.0.0` |
 | `NODE_ENV` | `development` | 设为 `production` 时开启强密钥启动门禁 |
 | `CORS_ALLOWED_ORIGINS` | 空（允许同源及本机回环） | 逗号分隔的允许跨域来源白名单 |
@@ -179,6 +201,7 @@ npm run package
 
 | 版本 | 发布日期 | 数据协议版本 | 自动化测试 | 关键变更 |
 | :--- | :--- | :--- | :--- | :--- |
+| `v1.5.0` | 2026-12-23 | `1.0.0` | 113 项（11 套）全绿 | 新增 Linux 一键交互式部署与运维脚本 `deploy.sh`（自动补齐 Docker / Node.js 22 / Caddy / Swap / 防火墙、支持国内镜像加速、域名绑定与自动 HTTPS、已有 Nginx SSE 零缓冲反代适配、DNS/端口冲突检测及 `./deploy.sh update` 无损更新）；增强 `Dockerfile` 与 `docker-compose.yml` 镜像源参数、反代回环绑定前缀与 `Asia/Shanghai` 时区默认配置。 |
 | `v1.4.0` | 2026-12-23 | `1.0.0` | 103 项（10 套）全绿 | 核准 QA 升级为最高匹配优先级（确定性匹配与容错在线 LLM 语义路由、默认零思考逐字直出）；新增多轮历史上下文传递与干练单句拒答策略；三端默认主题解耦系统偏好（首页/学生端/调试端默认浅色，后台默认深色，零闪屏加载且前后台切换状态独立持久化）。 |
 | `v1.3.0` | 2026-12-23 | `1.0.0` | 83 项（9 套）全绿 | 新增官方 API 实时模型清单拉取与智能过滤、多级自动计费单价匹配与公开价目表缓存、零依赖 S3 SigV4 对象存储/CDN 自动发布与本地留档、B 站/外部 HTTPS 视频安全绑定及 CSP 白名单、可选辅导员后台口令门禁与 Docker Compose 公网一键部署方案。 |
 | `v1.2.0` | 2026-12-23 | `1.0.0` | 76 项（8 套）全绿 | 重构 Apple HIG 视觉 Token 与浅/深双色界面；新增三端分流首页（`#/`）并严格分离手机优先正式学生端（隐藏思考与费用等调试信息）、导员/开发者调试端与 PC 桌面侧栏辅导员管理后台；重制中文女声教师配音+底部同步字幕导览视频，并支持手机端自动横屏全屏播放。 |

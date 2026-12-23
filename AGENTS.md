@@ -18,7 +18,7 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
   5. **动态模型清单、多级自动计费与 CDN/外链视频导览**：基于 Vercel AI SDK v7（`ai` + `@ai-sdk/openai-compatible`）支持 `POST /api/chat/stream` SSE 思维链流式输出、官方 `/models` 实时拉取与过滤、多级自动计费单价匹配（API 原生 → 公开价目表缓存 + 内置国内 CNY/海外 USD 表 → 手动覆盖）与月度预算降级；内置上电《大四学年材料办理须知》导览与 2 条 720P 配音字幕视频，支持通用 S3 SigV4（OSS/COS/七牛/TOS/R2/MinIO）自动发布 + 本机留档（SHA-256）、生产禁止本机直传开关，以及外部 HTTPS 直链与 B 站安全内嵌（`player.bilibili.com`）。
 - **界面交互、公网部署与三端分流约定**：
   - 采用 Apple HIG 浅/深双色语义 Token，默认外观独立于操作系统 `prefers-color-scheme` 并在挂载前同步生效（零闪屏、`suet-theme-mode:portal` 与 `suet-theme-mode:admin` 独立持久化）；入口首页（`#/`）、**学生端（`#/student` · 最终上线正式版）**与**导员/开发者调试端（`#/debug`）**默认浅色，**辅导员管理后台（`#/admin`）**默认深色；学生端优先手机/微信 H5 且严格隐藏思考轨迹、模型状态、Token/费用、置信度与演示控件，调试端保留完整遥测与「演示模式」开关，管理后台采用面向 PC 桌面的左侧分组导航栏工作台（零重复导航）。
-  - 支持可选 `ADMIN_PASSWORD` 辅导员后台口令门禁（签名 HttpOnly Cookie + 登录限流，本地留空免密，Docker 公网一键部署默认自动生成）；仓库提供 `Dockerfile` + `docker-compose.yml`（含可选 Caddy 自动 HTTPS），同时 `release/*.tar.gz` 纯净包继续排除容器文件。
+  - 支持可选 `ADMIN_PASSWORD` 辅导员后台口令门禁（签名 HttpOnly Cookie + 登录限流，本地留空免密，Docker 公网一键部署默认自动生成）；仓库提供 `deploy.sh` Linux 一键交互式部署/升级脚本（自动补齐依赖、Swap、镜像源、域名自动 HTTPS 与防火墙）与 `Dockerfile` + `docker-compose.yml`（含可选 Caddy 自动 HTTPS），同时 `release/*.tar.gz` 纯净包继续排除容器与服务器部署脚本。
 
 ## 2. 分层架构与目录边界
 
@@ -41,7 +41,7 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
    - **Layer 2（本机私有保险箱）**：默认 `data/vault/`（`CAMPUS_VAULT_DIR`），保存加密表单归档 `submissions.json`、加密大模型配置 `llm-config.json`、加密云存储配置 `media-storage-config.json` 与本地密钥 `.vault.key`（均 `0o600`），`resetRuntime()` 不清除保险箱，严禁入库、严禁导出、严禁打包。
    - **Layer 3（运行期业务数据）**：默认 `data/runtime/`（`CAMPUS_RUNTIME_DIR`），保存 `college.json`、`policies.json`、`guides.json`、`verifiedQAs.json`、`audit-logs.json`、`llm-usage.json`、`model-pricing-cache.json` 及留档媒体 `media/`；全部 JSON 落盘使用同目录临时文件 + 原子 `renameSync`（含 `EPERM`/`EBUSY` 重试）及 UTF-8 编码。
 2. **数据协议版本锁定**：
-   - `APP_VERSION = "1.4.0"` 与 `DATA_SCHEMA_VERSION = "1.0.0"` 在 `server/core/version.ts` 中独立维护。
+   - `APP_VERSION = "1.5.0"` 与 `DATA_SCHEMA_VERSION = "1.0.0"` 在 `server/core/version.ts` 中独立维护。
    - 常规功能或修复发版**严禁改动 `DATA_SCHEMA_VERSION`**；仅在存储结构发生不兼容变更时单独升级并提供幂等迁移。
 3. **密钥、网络、媒体与前端安全底线**：
    - `NODE_ENV=production` 下（非 `--smoke-test`），若 `PRIVACY_ENCRYPTION_SECRET` 缺失、短于 32 字符或仍为示例占位值，服务启动立即失败退出。
@@ -73,10 +73,10 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
 
 ## 6. 当前代码基线快照
 
-- **当前主干最新正式版本**：`v1.4.0`（`APP_VERSION = 1.4.0` / `DATA_SCHEMA_VERSION = 1.0.0`）
+- **当前主干最新正式版本**：`v1.5.0`（`APP_VERSION = 1.5.0` / `DATA_SCHEMA_VERSION = 1.0.0`）
 - **核心模块清单**：
   - 服务端底座：`server/core/{version,config,crypto,storage,llmClient,modelCatalog,mediaStorage,adminAuth,security}.ts`
   - 服务端业务：`server/modules/{guardrails,ingestion,rag,privacyForms,mediaGuides}/index.ts`、`server/app.ts`、`server/index.ts`
   - 前端视图：`src/App.tsx`、`src/utils/theme.ts`、`PortalHomeView`、`StudentChatView`、`ThinkingTrace`、`CampusGuideCard`、`CampusMapVisualizer`、`VideoGuideModal`、`CitationPanel`、`RichText`、`SecureFormModal`、`AdminWorkbench` + `src/components/admin/{PolicyGovernanceTab,PolicyImportDialog,MediaGuidesTab,MediaStorageDialog,LlmConfigTab,TokenBillingTab,VerifiedQATab,AuditLogsTab,FormLedgerTab,CollegeSettingsTab,ConfirmDialog}`
-  - 工程与交付：`vitest.config.ts`、`Dockerfile`、`docker-compose.yml`、`docker/{docker-entrypoint.sh,Caddyfile}`、`tools/package-release.mjs`、`.github/workflows/release.yml`
-- **自动化测试套件 (`tests/`，共 103 项全绿)**：`tests/guardrails.test.ts`（19）、`tests/theme-defaults.test.ts`（13）、`tests/rag-engine.test.ts`（12）、`tests/privacy-forms.test.ts`（11）、`tests/llm-and-billing.test.ts`（11）、`tests/architecture-guardrails.test.ts`（10）、`tests/storage-and-api.test.ts`（9）、`tests/dynamic-models-cdn-auth.test.ts`（7）、`tests/media-guides.test.ts`（6）、`tests/doc-ingestion.test.ts`（5）。
+  - 工程与交付：`vitest.config.ts`、`deploy.sh`、`Dockerfile`、`docker-compose.yml`、`docker/{docker-entrypoint.sh,Caddyfile}`、`tools/package-release.mjs`、`.github/workflows/release.yml`
+- **自动化测试套件 (`tests/`，共 113 项全绿)**：`tests/guardrails.test.ts`（19）、`tests/theme-defaults.test.ts`（13）、`tests/rag-engine.test.ts`（12）、`tests/privacy-forms.test.ts`（11）、`tests/llm-and-billing.test.ts`（11）、`tests/architecture-guardrails.test.ts`（10）、`tests/deploy-script.test.ts`（10）、`tests/storage-and-api.test.ts`（9）、`tests/dynamic-models-cdn-auth.test.ts`（7）、`tests/media-guides.test.ts`（6）、`tests/doc-ingestion.test.ts`（5）。
