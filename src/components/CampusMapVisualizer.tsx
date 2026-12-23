@@ -11,9 +11,10 @@ import {
 } from 'lucide-react';
 import type { CampusMapNode } from '@shared/types';
 
-interface CampusMapVisualizerProps {
+export interface CampusMapVisualizerProps {
   nodes: CampusMapNode[];
   campusLabel?: string;
+  compact?: boolean;
 }
 
 const SVG_W = 600;
@@ -71,6 +72,7 @@ function shortNodeName(node: CampusMapNode): string {
 export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
   nodes,
   campusLabel,
+  compact = false,
 }) => {
   const uid = useId().replace(/:/g, '');
   const [activeId, setActiveId] = useState<string>(() => {
@@ -131,6 +133,36 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
   const hasLingangNode = nodes.some((n) => n.campus.includes('临港'));
   const hasOnlineNode = nodes.some((n) => n.campus.includes('线上') || n.role === 'online');
 
+  const resolvedCampusCaption = useMemo(() => {
+    const trimmed = campusLabel?.trim();
+    if (trimmed) {
+      return trimmed.startsWith('上海电力大学') ? trimmed : `上海电力大学 · ${trimmed}`;
+    }
+    const physicalCampuses = Array.from(
+      new Set(
+        nodes
+          .filter((n) => n.role !== 'online' && !n.campus.includes('线上') && n.campus.trim())
+          .map((n) => n.campus.trim()),
+      ),
+    );
+    if (physicalCampuses.length > 1) {
+      return `上海电力大学 · ${physicalCampuses.slice(0, 2).join(' / ')}`;
+    }
+    if (physicalCampuses.length === 1) {
+      return `上海电力大学 · ${physicalCampuses[0]}`;
+    }
+    if (hasOnlineNode) {
+      return '上海电力大学 · 线上平台';
+    }
+    return '上海电力大学 · 杨浦校区';
+  }, [campusLabel, nodes, hasOnlineNode]);
+
+  const captionDisplayText =
+    resolvedCampusCaption.length > 22
+      ? `${resolvedCampusCaption.slice(0, 21)}…`
+      : resolvedCampusCaption;
+  const captionBoxWidth = Math.min(272, Math.max(132, captionDisplayText.length * 10.6 + 24));
+
   const supplementalNodes = nodes.filter(
     (n) =>
       n.id !== activeNode.id &&
@@ -170,13 +202,13 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
   }, [floorNum]);
 
   return (
-    <div className="space-y-3">
+    <div className={compact ? 'space-y-2' : 'space-y-3'}>
       {/* Calm Apple Maps-Style Campus Vector Map */}
       <div className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--map-bg-start)]">
         <svg
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
           role="img"
-          aria-label={`上海电力大学${campusLabel ? ` · ${campusLabel}` : ''}办事路线图`}
+          aria-label={`${resolvedCampusCaption}办事路线图`}
           className="block h-auto w-full select-none"
         >
           <defs>
@@ -403,7 +435,7 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
             <rect
               x="14"
               y="12"
-              width="144"
+              width={captionBoxWidth}
               height="22"
               rx="11"
               fill="var(--bg-surface)"
@@ -412,7 +444,7 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
               strokeWidth="1"
             />
             <text x="25" y="26.5" fontSize="10.5" fontWeight="600" fill="var(--map-label)">
-              上海电力大学 · 杨浦校区
+              {captionDisplayText}
             </text>
           </g>
 
@@ -567,7 +599,9 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
               key={node.id}
               type="button"
               onClick={() => setActiveId(node.id)}
-              className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl border text-xs font-medium transition ${
+                compact ? 'min-h-[34px] px-2.5 py-1' : 'min-h-[40px] px-3 py-1.5'
+              } ${
                 isSelected
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
@@ -589,7 +623,11 @@ export const CampusMapVisualizer: React.FC<CampusMapVisualizerProps> = ({
       </div>
 
       {/* Clean Selected Stop Card */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:flex-row sm:items-center">
+      <div
+        className={`flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] sm:flex-row sm:items-center ${
+          compact ? 'gap-2.5 p-2.5' : 'gap-3 p-3.5'
+        }`}
+      >
         {/* Floor Elevation Indicator or Online/Building Emblem */}
         <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-center sm:justify-center sm:border-r sm:border-[var(--border-subtle)] sm:pr-4">
           {floorNum ? (

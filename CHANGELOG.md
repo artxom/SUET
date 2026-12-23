@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-23
+
+### Added
+
+- **原子事项切分与单事项聚焦防发散引擎**：
+  - 新增 `server/modules/rag/matterScoper.ts`、`server/modules/rag/answerOrganizer.ts` 与 `server/modules/mediaGuides/scoper.ts`，并在 `shared/types.ts` 扩展 `FocusTopic`、`AnswerHighlights`、`StructuredAnswer`、`RelatedMatterSuggestion`、`ScopingTrace` 等数据契约。
+  - 单事项提问时自动锁定主事项并剥离同文档兄弟事项，将兄弟事项收敛为回复底部的「相关事项」轻胶囊，避免同文档无关流程混入；显式多事项提问（如同时询问成绩单与成绩排名）自动保留跨事项并集。
+  - 升级 `data/policies.json` 与 `data/guides.json` 原子事项元数据及 `matterProfiles` 映射，`server/modules/ingestion/index.ts` 导入规章时同步自动提取 `matterId`、`matterTitle`、`isGeneralContext`、`quickFacts` 与 `exclusiveKeywords`。
+- **「亮点在上、结构化文字在下」回答呈现组件库**：
+  - 新增 `src/components/chat/{AnswerHighlightStrip,StructuredAnswerBody,RelatedMattersBar,AnswerAuxiliaryBlocks,MapPreviewModal,ChatComposer}`、`src/hooks/useChatSession.ts` 与 `src/utils/chatHelpers.ts`。
+  - 回答顶部置顶聚焦视频卡、路线地图预览与关键事实速览条（办理地点、时段、线上入口、官方电话拨号/复制），下方分段输出核心结论、办理步骤、可勾选材料清单与默认折叠注意事项；流式输出期间平滑呈现自然语言正文，完成后切换为结构化排版。
+- **视频章节精准定位与无覆盖剥离**：
+  - 扩展 `VideoGuideModal` 与 `GuideMediaAsset`（`focusStartSec`、`focusEndSec`、`focusChapterLabel`），打开单事项聚焦视频时自动跳转至对应章节起止秒数并展示章节区间与重播本节入口（B 站内嵌同步附加 `t` 起始秒参数）；当命中事项无视频覆盖（`hasVideoCoverage === false`）时自动剥离无关视频。
+- **演示与调试台 AI 理解链路检视器**：
+  - 新增 `src/components/debug/{DebugWorkbenchView,DebugScenarioRail,DebugInspectorPanel}`，将 `#/debug` 重构为桌面三栏调试工作台：左侧提供「单事项精准聚焦 / 多事项与视听联动 / 版本与年级治理 / 安全防线」场景剧本，中间展示完整对话，右侧检视器实时呈现意图判定、锁定主事项、被剥离兄弟事项、亮点过滤统计、被屏蔽旧规、思考轨迹、置信度与 Token/费用遥测。
+- **离线自动化测试扩充至 130 项**：
+  - 新增 `tests/matter-scoping.test.ts`（13 项），并扩充 `tests/media-guides.test.ts`（8 项）与 `tests/doc-ingestion.test.ts`（7 项），覆盖单/多事项聚焦、兄弟事项剥离、导览不可变投影、SSE 阶段事件顺序与原子元数据提取；全量测试套件增至 12 套 130 项。
+
+### Changed
+
+- **三端前端视图物理解耦与界面降噪**：
+  - 移除混合多模式的 `StudentChatView.tsx` 与全量堆叠的 `CampusGuideCard.tsx`，拆分为面向手机/微信 H5 的正式学生端 `src/components/student/StudentPortalView.tsx` 与桌面调试工作台 `src/components/debug/DebugWorkbenchView.tsx`，并精简首页 `PortalHomeView.tsx` 信息层级；学生端仅呈现聚焦单事项入口、置顶亮点、结构化步骤与原文核验，不暴露思考轨迹与调试遥测。
+  - 更新 `src/components/admin/MediaGuidesTab.tsx` 与 `PolicyGovernanceTab.tsx`，展示原子事项映射与元数据标记。
+- **SSE 流式管线与 Live LLM 聚焦约束**：
+  - 更新 `server/modules/rag/index.ts`、`server/core/llmClient.ts`、`server/app.ts` 与 `ThinkingTrace.tsx`，在 `POST /api/chat/stream` 新增 `intent_scoping` 与 `answer_organize` 阶段事件；在线模型生成前注入单事项不发散约束，高置信单事项提问维持单次调用效率，核准 QA 保持最高优先级逐字直出。
+
+### Fixed
+
+- **步骤序号、地图标签与章节后缀显示缺陷**：
+  - 修复分号分隔编号条款（如 `doc-leave-2026`）切分步骤时产生重复序号的问题；修复 `CampusMapVisualizer` 跨校区与动态标题宽度截断重叠；清理视频章节标题重复拼接时间区间后缀的问题。
+
 ## [1.5.0] - 2026-12-23
 
 ### Added

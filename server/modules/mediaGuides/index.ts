@@ -16,6 +16,14 @@ import type {
 } from '../../../shared/types.js';
 import { calculateEstimatedCost, type FetchLike, type LLMClient } from '../../core/llmClient.js';
 import { AppError } from '../../core/security.js';
+export {
+  matchGuidesForQuery,
+  matchGuidesWithStats,
+  projectGuideForMatters,
+  type MatchGuidesOptions,
+  type MatchGuidesWithStatsResult,
+  type ProjectedGuideResult,
+} from './scoper.js';
 
 export const MAX_MEDIA_UPLOAD_BYTES = 60 * 1024 * 1024; // 60 MB
 const SAFE_MEDIA_FILENAME_REGEX = /^[a-zA-Z0-9._-]+$/;
@@ -67,124 +75,6 @@ export interface GenerateGuideResult {
   guideDraft: Omit<CampusProcessGuide, 'id' | 'updatedAt'>;
   usage?: ChatUsageSummary;
   mode: 'live_llm' | 'offline_demo';
-}
-
-const STOP_WORDS = new Set([
-  '请问', '一下', '怎么', '如何', '什么', '需要', '可以', '哪里', '在哪',
-  '办理', '流程', '指南', '导览', '我们', '学校', '学院', '大四',
-]);
-
-function extractNgrams(text: string): Set<string> {
-  const cleaned = text.replace(/[^\u4e00-\u9fa5a-z0-9]/gi, ' ').toLowerCase();
-  const tokens = new Set<string>();
-  for (const m of cleaned.matchAll(/[a-z0-9]{2,}/g)) {
-    tokens.add(m[0]);
-  }
-  for (const seg of cleaned.matchAll(/[\u4e00-\u9fa5]{2,}/g)) {
-    const s = seg[0];
-    if (s.length <= 4 && !STOP_WORDS.has(s)) {
-      tokens.add(s);
-    }
-    for (let i = 0; i < s.length - 1; i++) {
-      const bi = s.slice(i, i + 2);
-      if (!STOP_WORDS.has(bi)) tokens.add(bi);
-      if (i < s.length - 2) {
-        const tri = s.slice(i, i + 3);
-        if (!STOP_WORDS.has(tri)) tokens.add(tri);
-      }
-    }
-  }
-  return tokens;
-}
-
-function matchesGuideCohort(targetCohorts: string[], cohort: string): boolean {
-  if (!cohort) return true;
-  if (targetCohorts.includes('全年级')) return true;
-  return targetCohorts.includes(cohort);
-}
-
-/**
- * 根据学生提问、年级与命中制度 docId 精准匹配 1-2 套结构化办事导览卡（含地图节点、步骤、材料清单与视频）
- */
-export function matchGuidesForQuery(
-  guides: CampusProcessGuide[],
-  query: string,
-  cohort: string,
-  matchedDocIds?: string[]
-): CampusProcessGuide[] {
-  const activeGuides = guides.filter(
-    (g) => g.status === 'active' && matchesGuideCohort(g.targetCohorts, cohort)
-  );
-  if (activeGuides.length === 0) return [];
-
-  const queryLower = (query || '').toLowerCase().trim();
-  const queryCompact = queryLower.replace(/\s+/g, '');
-  const queryTokens = extractNgrams(queryLower);
-  const docIdSet = new Set((matchedDocIds ?? []).filter(Boolean));
-
-  const scored: Array<{ guide: CampusProcessGuide; score: number }> = [];
-
-  for (const guide of activeGuides) {
-    let keywordScore = 0;
-    let kwHits = 0;
-    for (const kw of guide.triggerKeywords) {
-      const k = kw.toLowerCase().trim();
-      const kCompact = k.replace(/\s+/g, '');
-      if (kCompact.length >= 2 && (queryLower.includes(k) || queryCompact.includes(kCompact))) {
-        kwHits += 1;
-        keywordScore += kCompact.length >= 3 ? 4.2 : 2.6;
-      }
-    }
-
-    const corpus = [
-      guide.title,
-      guide.subtitle,
-      guide.category,
-      guide.contactInfo ?? '',
-      guide.serviceHours ?? '',
-      ...guide.steps.map((s) => `${s.title} ${s.location ?? ''}`),
-      ...guide.materials.map((m) => m.name),
-    ]
-      .join(' ')
-      .toLowerCase();
-
-    let tokenHits = 0;
-    let tokenScore = 0;
-    for (const tok of queryTokens) {
-      if (corpus.includes(tok)) {
-        tokenHits += 1;
-        tokenScore += tok.length >= 3 ? 1.5 : 0.8;
-      }
-    }
-
-    const docMatched = Boolean(guide.docId && docIdSet.has(guide.docId));
-    if (kwHits === 0 && tokenHits < 2) {
-      continue;
-    }
-
-    let totalScore = keywordScore + tokenScore;
-    if (docMatched) {
-      totalScore += 1.6;
-    }
-    if (guide.video) {
-      totalScore += 0.25;
-    }
-
-    if (totalScore >= 2.8) {
-      scored.push({ guide, score: totalScore });
-    }
-  }
-
-  if (scored.length === 0) return [];
-
-  scored.sort((a, b) => b.score - a.score);
-  const top1 = scored[0];
-  const top2 = scored[1];
-
-  if (top2 && top2.score >= Math.max(3.5, top1.score * 0.45)) {
-    return [top1.guide, top2.guide];
-  }
-  return [top1.guide];
 }
 
 interface DetectedMediaType {

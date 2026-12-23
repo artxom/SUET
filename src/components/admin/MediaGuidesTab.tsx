@@ -877,6 +877,14 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                         <span>{guide.steps.length} 步</span>
                         <span>·</span>
                         <span>{guide.mapNodes.length} 点</span>
+                        {guide.matterProfiles && guide.matterProfiles.length > 0 && (
+                          <>
+                            <span>·</span>
+                            <span className="text-[var(--accent)]">
+                              {guide.matterProfiles.length} 事项
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </button>
@@ -1149,6 +1157,26 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                         {selectedGuide.triggerKeywords.join('、') || '—'}
                       </dd>
                     </div>
+                    {selectedGuide.matterProfiles && selectedGuide.matterProfiles.length > 0 && (
+                      <div className="bg-[var(--bg-surface)] px-4 py-2.5 sm:col-span-2">
+                        <dt className="text-[11px] text-[var(--text-muted)]">覆盖子事项</dt>
+                        <dd className="mt-1.5 flex flex-wrap gap-1.5">
+                          {selectedGuide.matterProfiles.map((profile) => (
+                            <span
+                              key={profile.matterId}
+                              className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
+                            >
+                              <span>{profile.matterTitle}</span>
+                              {profile.videoChapterLabel && (
+                                <span className="tnum text-[10px] text-[var(--accent)]">
+                                  · 视频定位
+                                </span>
+                              )}
+                            </span>
+                          ))}
+                        </dd>
+                      </div>
+                    )}
                   </dl>
 
                   {/* Structured Guide Sub-Views */}

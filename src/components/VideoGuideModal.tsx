@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
+  Bookmark,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
@@ -22,10 +23,14 @@ import {
   X,
 } from 'lucide-react';
 import type { CampusProcessGuide, GuideMediaAsset } from '@shared/types';
+import { formatSecondsRange, stripChapterTimeSuffix } from '../utils/chatHelpers';
 
 export interface VideoGuideModalProps {
   guide: CampusProcessGuide | null;
   autoPlayOnOpen?: boolean;
+  focusStartSec?: number;
+  focusEndSec?: number;
+  focusChapterLabel?: string;
   onClose: () => void;
   onAskGuide?: (guide: CampusProcessGuide) => void;
 }
@@ -107,6 +112,21 @@ function releaseNativeLandscapeFullscreen(): void {
   }
 }
 
+function buildEmbedUrlWithFocus(rawUrl: string, focusStartSec?: number): string {
+  if (focusStartSec === undefined || !Number.isFinite(focusStartSec) || focusStartSec <= 0) {
+    return rawUrl;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    if (!parsed.searchParams.has('t')) {
+      parsed.searchParams.set('t', String(Math.floor(focusStartSec)));
+    }
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
 const MOBILE_INLINE_ATTRS = {
   'webkit-playsinline': 'true',
   'x5-playsinline': 'true',
@@ -117,6 +137,9 @@ const MOBILE_INLINE_ATTRS = {
 export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
   guide,
   autoPlayOnOpen = true,
+  focusStartSec,
+  focusEndSec,
+  focusChapterLabel,
   onClose,
   onAskGuide,
 }) => {
@@ -127,6 +150,7 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
   const scrubberRef = useRef<HTMLDivElement | null>(null);
   const hideTimerRef = useRef<number | null>(null);
   const prevTheaterActiveRef = useRef(false);
+  const pendingSeekRef = useRef<number | null>(null);
 
   const [isMobile, setIsMobile] = useState<boolean>(() => detectMobileViewport());
   const [viewport, setViewport] = useState<{ width: number; height: number }>(() =>
@@ -156,6 +180,21 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
   const isBilibiliEmbed = Boolean(
     guide?.video && (guide.video.playbackKind === 'bilibili' || guide.video.embedUrl)
   );
+  const resolvedFocusStart =
+    focusStartSec !== undefined ? focusStartSec : guide?.video?.focusStartSec;
+  const resolvedFocusEnd =
+    focusEndSec !== undefined ? focusEndSec : guide?.video?.focusEndSec;
+  const focusRangeText = formatSecondsRange(resolvedFocusStart, resolvedFocusEnd);
+  const rawFocusChapterLabel =
+    focusChapterLabel ?? guide?.video?.focusChapterLabel;
+  const resolvedFocusChapterLabel = focusRangeText
+    ? stripChapterTimeSuffix(rawFocusChapterLabel)
+    : rawFocusChapterLabel;
+  const hasFocusStart =
+    resolvedFocusStart !== undefined &&
+    Number.isFinite(resolvedFocusStart) &&
+    resolvedFocusStart > 0;
+  const hasFocusChapterBadge = Boolean(resolvedFocusChapterLabel || focusRangeText);
   const isPortrait = viewport.height > viewport.width;
   const effectiveTheaterActive = Boolean(
     guide?.video &&
@@ -197,15 +236,33 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
     }, 3000);
   }, [clearHideTimer]);
 
-  // Reset states when guide opens or changes
+  const applyPendingInitialSeek = useCallback((videoEl: HTMLVideoElement | null) => {
+    const target = pendingSeekRef.current;
+    if (!videoEl || target === null || !Number.isFinite(target) || target <= 0) return;
+    if (videoEl.readyState < 1) return;
+    const dur = Number.isFinite(videoEl.duration) && videoEl.duration > 0 ? videoEl.duration : undefined;
+    const clamped = dur ? Math.min(target, Math.max(0, dur - 0.5)) : target;
+    try {
+      videoEl.currentTime = clamped;
+      setCurrentTime(clamped);
+      pendingSeekRef.current = null;
+    } catch {
+      // Retry on next metadata/canplay event
+    }
+  }, []);
+
+  // Reset states when guide opens or focus chapter changes
   useEffect(() => {
+    const initialSeek = hasFocusStart ? resolvedFocusStart! : null;
+    pendingSeekRef.current = initialSeek;
+
     setSideTab('steps');
     setVideoError(false);
     setReloadNonce(0);
     setIsPlaying(false);
     setIsBuffering(false);
     setIsEnded(false);
-    setCurrentTime(0);
+    setCurrentTime(initialSeek ?? 0);
     setDuration(guide?.video?.durationSec ?? 0);
     setControlsVisible(true);
     setDismissedAutoTheater(false);
@@ -224,7 +281,7 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
       setTheaterActive(false);
       releaseNativeLandscapeFullscreen();
     }
-  }, [guide?.id, autoPlayOnOpen]);
+  }, [guide?.id, autoPlayOnOpen, hasFocusStart, resolvedFocusStart]);
 
   // Attempt native fullscreen + orientation lock + smooth playback when mobile theater activates;
   // release fullscreen & orientation if effectiveTheaterActive flips false (e.g. viewport resize)
@@ -239,10 +296,15 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
       return;
     }
 
+    if (hasFocusStart && pendingSeekRef.current === null && reloadNonce > 0) {
+      pendingSeekRef.current = resolvedFocusStart!;
+    }
+
     void tryNativeLandscapeFullscreen(theaterRootRef.current);
 
     const videoEl = mobileVideoRef.current;
     if (videoEl) {
+      applyPendingInitialSeek(videoEl);
       const playPromise = videoEl.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(() => {
@@ -252,7 +314,14 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
         });
       }
     }
-  }, [guide?.id, effectiveTheaterActive, reloadNonce]);
+  }, [
+    guide?.id,
+    effectiveTheaterActive,
+    reloadNonce,
+    hasFocusStart,
+    resolvedFocusStart,
+    applyPendingInitialSeek,
+  ]);
 
   // Desktop modal open/close & optional autoplay
   useEffect(() => {
@@ -264,6 +333,7 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
       dialog.showModal();
       if (!isMobile && autoPlayOnOpen) {
         window.requestAnimationFrame(() => {
+          applyPendingInitialSeek(desktopVideoRef.current);
           desktopVideoRef.current?.play().catch(() => {});
         });
       }
@@ -271,7 +341,7 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
       desktopVideoRef.current?.pause();
       dialog.close();
     }
-  }, [guide, isMobile, effectiveTheaterActive, autoPlayOnOpen]);
+  }, [guide, isMobile, effectiveTheaterActive, autoPlayOnOpen, applyPendingInitialSeek]);
 
   // Auto-hide mobile theater controls after 3s of active playback so burned-in bottom subtitles stay 100% clear
   useEffect(() => {
@@ -430,8 +500,30 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
     setIsScrubbing(false);
   };
 
+  const jumpToFocusChapter = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (
+      resolvedFocusStart === undefined ||
+      !Number.isFinite(resolvedFocusStart) ||
+      resolvedFocusStart < 0
+    ) {
+      return;
+    }
+    const videoEl = effectiveTheaterActive ? mobileVideoRef.current : desktopVideoRef.current;
+    if (!videoEl) return;
+    const dur = Number.isFinite(videoEl.duration) && videoEl.duration > 0 ? videoEl.duration : undefined;
+    const target = dur ? Math.min(resolvedFocusStart, Math.max(0, dur - 0.5)) : resolvedFocusStart;
+    videoEl.currentTime = target;
+    setCurrentTime(target);
+    setIsEnded(false);
+    videoEl.play().catch(() => {});
+  };
+
   const enterMobileTheaterFromSheet = () => {
     desktopVideoRef.current?.pause();
+    if (hasFocusStart) {
+      pendingSeekRef.current = resolvedFocusStart!;
+    }
     setDismissedAutoTheater(false);
     setForceLandscape(true);
     setControlsVisible(true);
@@ -488,6 +580,10 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
               onLoadedMetadata={(e) => {
                 const dur = e.currentTarget.duration;
                 if (Number.isFinite(dur) && dur > 0) setDuration(dur);
+                applyPendingInitialSeek(e.currentTarget);
+              }}
+              onCanPlay={(e) => {
+                applyPendingInitialSeek(e.currentTarget);
               }}
               onTimeUpdate={(e) => {
                 if (!isScrubbing) {
@@ -601,6 +697,20 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
               <span className="truncate text-[13px] font-medium text-white/95">
                 {video.title || guide.title}
               </span>
+              {hasFocusChapterBadge && (
+                <button
+                  type="button"
+                  onClick={jumpToFocusChapter}
+                  className="tnum inline-flex shrink-0 items-center gap-1 rounded-full bg-white/16 px-2.5 py-1 text-[11px] font-medium text-white/95 backdrop-blur-md transition active:bg-white/25"
+                  title="跳回当前事项定位片段"
+                >
+                  <Bookmark className="h-3 w-3 shrink-0" />
+                  <span className="max-w-[160px] truncate">
+                    {resolvedFocusChapterLabel || '定位片段'}
+                  </span>
+                  {focusRangeText && <span className="opacity-80">{focusRangeText}</span>}
+                </button>
+              )}
             </div>
 
             {isPortrait && (
@@ -669,6 +779,15 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
                 className="relative flex h-11 flex-1 touch-none items-center px-1"
               >
                 <div className="relative h-1 w-full rounded-full bg-white/28">
+                  {hasFocusStart && effectiveDuration > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1/2 h-2.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-300/90"
+                      style={{
+                        left: `${Math.min(100, Math.max(0, (resolvedFocusStart! / effectiveDuration) * 100))}%`,
+                      }}
+                    />
+                  )}
                   <div
                     className="h-full rounded-full bg-white"
                     style={{ width: `${progressRatio * 100}%` }}
@@ -744,6 +863,20 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
                   <MapPin className="h-3 w-3" />
                   {guide.campus}
                 </span>
+                {hasFocusChapterBadge && (
+                  <button
+                    type="button"
+                    onClick={jumpToFocusChapter}
+                    className="tnum inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)] transition hover:bg-[var(--accent-soft-strong)]"
+                    title="从该事项章节起点播放"
+                  >
+                    <Bookmark className="h-3 w-3 shrink-0" />
+                    <span className="max-w-[220px] truncate">
+                      {resolvedFocusChapterLabel || '定位章节'}
+                    </span>
+                    {focusRangeText && <span>{focusRangeText}</span>}
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -765,8 +898,8 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
               <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-black">
                 {isBilibiliEmbed ? (
                   <iframe
-                    key={`${video.embedUrl || video.url}-${reloadNonce}`}
-                    src={video.embedUrl || video.url}
+                    key={`${video.embedUrl || video.url}-${resolvedFocusStart ?? 0}-${reloadNonce}`}
+                    src={buildEmbedUrlWithFocus(video.embedUrl || video.url, resolvedFocusStart)}
                     title={video.title || guide.title}
                     allow="autoplay; fullscreen; picture-in-picture"
                     allowFullScreen
@@ -806,6 +939,14 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
                       controls
                       playsInline
                       preload="metadata"
+                      onLoadedMetadata={(e) => {
+                        const dur = e.currentTarget.duration;
+                        if (Number.isFinite(dur) && dur > 0) setDuration(dur);
+                        applyPendingInitialSeek(e.currentTarget);
+                      }}
+                      onCanPlay={(e) => {
+                        applyPendingInitialSeek(e.currentTarget);
+                      }}
                       onError={() => setVideoError(true)}
                       className="h-full w-full object-contain"
                     >

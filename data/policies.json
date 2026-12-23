@@ -23,7 +23,37 @@
         "clauseNumber": "总则",
         "heading": "办理地点、联系人与固定审批/盖章时间",
         "content": "办理地点：杨浦校区致远楼 908；联系人：文文老师（15821102966）；固定审批/盖章时间：每周二、周四下午（次日后领取材料）。",
-        "keywords": ["大四材料", "大四学年", "办理须知", "致远楼908", "致远楼", "文文老师", "15821102966", "盖章时间", "盖章", "周二", "周四", "次日领取", "集中盖章"]
+        "keywords": ["大四材料", "大四学年", "办理须知", "致远楼908", "致远楼", "文文老师", "15821102966", "盖章时间", "办公时间", "周二", "周四", "次日领取", "集中盖章"],
+        "matterId": "senior-general-office",
+        "matterTitle": "致远楼908常规办公与集中盖章总则",
+        "isGeneralContext": true,
+        "directConclusion": "学院大四材料集中审批与盖章地点在杨浦校区致远楼 908（文文老师 15821102966），固定办理时间为每周二、周四下午，材料于次日后领取。",
+        "quickFacts": [
+          {
+            "id": "qf-senior-office-loc",
+            "label": "办公地点",
+            "value": "杨浦校区致远楼 908",
+            "kind": "location",
+            "emphasis": true
+          },
+          {
+            "id": "qf-senior-office-hours",
+            "label": "集中盖章",
+            "value": "每周二、周四下午（次日后领取）",
+            "kind": "hours",
+            "emphasis": true
+          },
+          {
+            "id": "qf-senior-office-contact",
+            "label": "联系人",
+            "value": "文文老师 15821102966",
+            "kind": "contact",
+            "actionType": "tel",
+            "actionValue": "15821102966"
+          }
+        ],
+        "exclusiveKeywords": ["办公时间", "集中盖章时间", "盖章时间", "致远楼908办公", "文文老师联系方式"],
+        "followUpQuestion": "致远楼908每周什么时候集中盖章？怎么联系文文老师？"
       },
       {
         "id": "chunk-suet-senior-1",
@@ -36,7 +66,40 @@
         "clauseNumber": "一",
         "heading": "成绩单",
         "content": "纸质版成绩单前往杨浦图书馆 8 楼自助打印，无需找辅导员；电子版成绩单可在教务系统自行查看。【注】所有升学、就业申报填报的绩点务必与成绩单保持完全一致。",
-        "keywords": ["成绩单", "纸质成绩单", "电子成绩单", "杨浦图书馆", "图书馆8楼", "8楼", "自助打印", "教务系统", "绩点", "GPA", "升学", "就业"]
+        "keywords": ["成绩单", "纸质成绩单", "电子成绩单", "打印成绩单", "杨浦图书馆", "图书馆8楼", "8楼", "自助打印", "教务系统", "绩点", "GPA"],
+        "matterId": "senior-transcript",
+        "matterTitle": "打印纸质成绩单",
+        "isGeneralContext": false,
+        "directConclusion": "纸质版成绩单携校园一卡通前往杨浦图书馆 8 楼自助打印，无需找辅导员；电子版可在教务系统自行查看。",
+        "quickFacts": [
+          {
+            "id": "qf-transcript-loc",
+            "label": "打印地点",
+            "value": "杨浦图书馆 8 楼自助打印",
+            "kind": "location",
+            "emphasis": true
+          },
+          {
+            "id": "qf-transcript-online",
+            "label": "电子版入口",
+            "value": "教务系统自行查看",
+            "kind": "online"
+          },
+          {
+            "id": "qf-transcript-mat",
+            "label": "办理说明",
+            "value": "带一卡通自助办理（无需找辅导员）",
+            "kind": "material"
+          },
+          {
+            "id": "qf-transcript-warn",
+            "label": "核对红线",
+            "value": "申报绩点务必与成绩单完全一致",
+            "kind": "warning"
+          }
+        ],
+        "exclusiveKeywords": ["成绩单", "纸质成绩单", "电子成绩单", "打印成绩单", "杨浦图书馆8楼", "图书馆8楼", "自助打印成绩单"],
+        "followUpQuestion": "纸质版成绩单在哪里自助打印？"
       },
       {
         "id": "chunk-suet-senior-2",
@@ -49,7 +112,43 @@
         "clauseNumber": "二",
         "heading": "成绩排名",
         "content": "所需准备 2 份材料：1. 成绩单；2. 成绩排名个人证明（使用参考模板自行填写，排名相关问题咨询文文老师）。材料备齐后前往杨浦校区致远楼 908 找文文老师盖章（固定盖章时间：每周二、周四下午，次日后领取材料）。",
-        "keywords": ["成绩排名", "排名证明", "成绩排名个人证明", "参考模板", "成绩单", "致远楼908", "文文老师", "盖章"]
+        "keywords": ["成绩排名", "排名证明", "成绩排名个人证明", "专业排名", "参考模板", "致远楼908", "文文老师", "排名盖章"],
+        "matterId": "senior-ranking",
+        "matterTitle": "成绩排名证明与盖章",
+        "isGeneralContext": false,
+        "directConclusion": "备齐成绩单与按参考模板填写的《成绩排名个人证明》共 2 份材料，于每周二、周四下午前往杨浦校区致远楼 908 找文文老师盖章，次日后领取。",
+        "quickFacts": [
+          {
+            "id": "qf-ranking-loc",
+            "label": "盖章地点",
+            "value": "杨浦校区致远楼 908",
+            "kind": "location",
+            "emphasis": true
+          },
+          {
+            "id": "qf-ranking-hours",
+            "label": "集中时间",
+            "value": "每周二、周四下午（次日后领取）",
+            "kind": "hours",
+            "emphasis": true
+          },
+          {
+            "id": "qf-ranking-mat",
+            "label": "必备材料",
+            "value": "成绩单 + 成绩排名个人证明",
+            "kind": "material"
+          },
+          {
+            "id": "qf-ranking-contact",
+            "label": "排名咨询",
+            "value": "文文老师 15821102966",
+            "kind": "contact",
+            "actionType": "tel",
+            "actionValue": "15821102966"
+          }
+        ],
+        "exclusiveKeywords": ["成绩排名", "排名证明", "成绩排名个人证明", "专业排名", "排名盖章"],
+        "followUpQuestion": "成绩排名证明怎么填写并办理盖章？"
       },
       {
         "id": "chunk-suet-senior-3",
@@ -62,7 +161,43 @@
         "clauseNumber": "三",
         "heading": "政审表",
         "content": "政审表模板一般由对方单位提供。学生先草拟完善表格内容，将电子版发送给文文老师审核；确认后携带纸质版至杨浦校区致远楼 908 找文文老师办理盖章（每周二、周四下午集中盖章，次日后领取材料）。",
-        "keywords": ["政审表", "政治审查表", "政审", "对方单位", "电子版", "纸质版", "致远楼908", "文文老师", "盖章"]
+        "keywords": ["政审表", "政治审查表", "政审", "对方单位", "电子版预审", "致远楼908", "文文老师", "政审盖章"],
+        "matterId": "senior-political-review",
+        "matterTitle": "政审表填写与盖章",
+        "isGeneralContext": false,
+        "directConclusion": "使用对方单位提供的政审表模板先草拟完善并发送电子版给文文老师预审，确认后于每周二、周四下午携纸质版至致远楼 908 盖章（次日后领取）。",
+        "quickFacts": [
+          {
+            "id": "qf-pol-pre",
+            "label": "前置审核",
+            "value": "先发电子版给文文老师审核",
+            "kind": "prerequisite",
+            "emphasis": true
+          },
+          {
+            "id": "qf-pol-loc",
+            "label": "盖章地点",
+            "value": "杨浦校区致远楼 908",
+            "kind": "location",
+            "emphasis": true
+          },
+          {
+            "id": "qf-pol-hours",
+            "label": "集中时间",
+            "value": "每周二、周四下午（次日后领取）",
+            "kind": "hours"
+          },
+          {
+            "id": "qf-pol-contact",
+            "label": "经办老师",
+            "value": "文文老师 15821102966",
+            "kind": "contact",
+            "actionType": "tel",
+            "actionValue": "15821102966"
+          }
+        ],
+        "exclusiveKeywords": ["政审表", "政治审查表", "政审", "政审盖章"],
+        "followUpQuestion": "政审表怎么发电子版审核并盖章？"
       },
       {
         "id": "chunk-suet-senior-4",
@@ -75,7 +210,35 @@
         "clauseNumber": "四",
         "heading": "就业推荐表",
         "content": "线上路径：上海电力大学官网 → 招生就业 → 就业信息网 → 学生登录 → 就业推荐表。办理步骤：1. 学生本人线上填写完整并提交；2. 联系辅导员完成线上审核；3. 审核通过后前往辅导员办公室（致远楼 908）打印纸质版。",
-        "keywords": ["就业推荐表", "毕业生推荐表", "招生就业", "就业信息网", "学生登录", "线上填写", "线上审核", "打印纸质版", "辅导员办公室"]
+        "keywords": ["就业推荐表", "毕业生推荐表", "毕业生就业推荐表", "推荐表", "招生就业", "就业信息网", "学生登录", "线上填报", "线上审核"],
+        "matterId": "senior-recommendation",
+        "matterTitle": "毕业生就业推荐表",
+        "isGeneralContext": false,
+        "directConclusion": "通过上电官网「招生就业 → 就业信息网 → 学生登录 → 就业推荐表」线上填写提交并联系辅导员审核，审核通过后至致远楼 908 打印纸质版。",
+        "quickFacts": [
+          {
+            "id": "qf-rec-online",
+            "label": "线上路径",
+            "value": "官网 → 招生就业 → 就业信息网",
+            "kind": "online",
+            "emphasis": true
+          },
+          {
+            "id": "qf-rec-loc",
+            "label": "纸质打印",
+            "value": "致远楼 908 辅导员办公室",
+            "kind": "location",
+            "emphasis": true
+          },
+          {
+            "id": "qf-rec-pre",
+            "label": "办理顺序",
+            "value": "网填提交 → 辅导员网审 → 办公室打印",
+            "kind": "prerequisite"
+          }
+        ],
+        "exclusiveKeywords": ["就业推荐表", "毕业生推荐表", "毕业生就业推荐表", "推荐表", "就业信息网"],
+        "followUpQuestion": "毕业生就业推荐表在哪里填写和打印纸质版？"
       },
       {
         "id": "chunk-suet-senior-5",
@@ -88,7 +251,35 @@
         "clauseNumber": "五",
         "heading": "就业三方协议",
         "content": "就业三方协议纸质版前往辅导员办公室（致远楼 908）领取；电子版网申后续另行通知。【注】纸质版、电子版二者选其一，不可同时持有。",
-        "keywords": ["就业三方协议", "三方协议", "就业协议", "纸质版", "电子版", "网申", "二选一", "不可同时持有", "辅导员办公室"]
+        "keywords": ["就业三方协议", "三方协议", "就业协议书", "就业协议", "纸质三方", "电子三方", "二选一", "不可同时持有"],
+        "matterId": "senior-tripartite",
+        "matterTitle": "就业协议书（三方协议）",
+        "isGeneralContext": false,
+        "directConclusion": "纸质版就业三方协议前往杨浦校区致远楼 908 辅导员办公室领取，电子版网申另行通知；纸质与电子仅可二选一，不可同时持有。",
+        "quickFacts": [
+          {
+            "id": "qf-tri-loc",
+            "label": "纸质领取",
+            "value": "致远楼 908 辅导员办公室",
+            "kind": "location",
+            "emphasis": true
+          },
+          {
+            "id": "qf-tri-online",
+            "label": "电子版网申",
+            "value": "后续另行通知",
+            "kind": "online"
+          },
+          {
+            "id": "qf-tri-warn",
+            "label": "领取红线",
+            "value": "纸质版与电子版二选一，不可同时持有",
+            "kind": "warning",
+            "emphasis": true
+          }
+        ],
+        "exclusiveKeywords": ["三方协议", "就业三方协议", "就业协议书", "就业协议", "纸质三方", "电子三方"],
+        "followUpQuestion": "就业三方协议怎么领取？纸质版和电子版可以同时拿吗？"
       },
       {
         "id": "chunk-suet-senior-6",
@@ -101,7 +292,41 @@
         "clauseNumber": "六",
         "heading": "在读证明",
         "content": "1. 登录一网通办平台发起申请，选择【在读证明通用模板】；2. 提交申请后告知辅导员审核；3. 备注栏填写个人邮箱，电子版将直接发送至预留邮箱；4. 纸质版前往学生事务中心（行政楼 802）获取。",
-        "keywords": ["在读证明", "一网通办", "在读证明通用模板", "个人邮箱", "电子版", "纸质版", "学生事务中心", "行政楼802", "802"]
+        "keywords": ["在读证明", "在校证明", "学籍证明", "一网通办", "在读证明通用模板", "个人邮箱", "学生事务中心", "行政楼802"],
+        "matterId": "senior-enrollment-cert",
+        "matterTitle": "开具在读证明 / 在校证明",
+        "isGeneralContext": false,
+        "directConclusion": "登录一网通办选择【在读证明通用模板】发起申请并告知辅导员审核，备注个人邮箱可直收电子版，纸质版前往行政楼 802 学生事务中心获取。",
+        "quickFacts": [
+          {
+            "id": "qf-cert-online",
+            "label": "线上申请",
+            "value": "一网通办 →【在读证明通用模板】",
+            "kind": "online",
+            "emphasis": true
+          },
+          {
+            "id": "qf-cert-mat",
+            "label": "电子版收件",
+            "value": "备注栏填写个人邮箱自动发送",
+            "kind": "material",
+            "emphasis": true
+          },
+          {
+            "id": "qf-cert-loc",
+            "label": "纸质领取",
+            "value": "学生事务中心（行政楼 802）",
+            "kind": "location"
+          },
+          {
+            "id": "qf-cert-pre",
+            "label": "审核提示",
+            "value": "提交申请后须告知辅导员审核",
+            "kind": "prerequisite"
+          }
+        ],
+        "exclusiveKeywords": ["在校证明", "在读证明", "学籍证明", "在读证明通用模板", "一网通办在读证明"],
+        "followUpQuestion": "在读证明（在校证明）怎么在一网通办申请？"
       },
       {
         "id": "chunk-suet-senior-7",
@@ -111,10 +336,85 @@
         "department": "学院学生工作办公室",
         "academicYear": "2026-2027",
         "targetCohorts": ["2023级大四", "2024级及以上", "全年级"],
-        "clauseNumber": "七",
-        "heading": "学生证补办、注册盖章",
-        "content": "学生证补办 5 步试行流程：① 携带一卡通、一寸彩色免冠照片到学生事务中心窗口填《补办登记表》、现场领填学生证贴照片与火车票优惠卡（外地）交工作人员；② 经办人员定期汇总送学院审核签字盖章；③ 学生处受理；④ 30 个工作日后学生处返还学院，学院办火车票优惠卡写卡、盖注册章；⑤ 学生至学院领取。临港校区学生事务中心：学术楼一楼大厅“本科生事务”窗口；杨浦校区学生事务中心：长阳校区行政中心 802 室。学生证注册章：致远楼 908 桌台自助盖章。",
-        "keywords": ["学生证", "学生证补办", "补办", "注册章", "注册盖章", "补办登记表", "一卡通", "一寸照片", "火车票优惠卡", "30个工作日", "写卡", "学生事务中心", "临港校区", "学术楼", "长阳校区", "行政中心802", "行政楼802", "致远楼908", "桌台自助盖章"]
+        "clauseNumber": "七（1）",
+        "heading": "学生证补办与火车票优惠卡",
+        "content": "学生证补办 5 步试行流程：① 携带一卡通、一寸彩色免冠照片到学生事务中心窗口填《补办登记表》、现场领填学生证贴照片与火车票优惠卡（外地）交工作人员；② 经办人员定期汇总送学院审核签字盖章；③ 学生处受理；④ 30 个工作日后学生处返还学院，学院办火车票优惠卡写卡、盖注册章；⑤ 学生至学院（致远楼 908）领取。临港校区学生事务中心：学术楼一楼大厅“本科生事务”窗口；杨浦校区学生事务中心：长阳校区行政中心 802 室。",
+        "keywords": ["学生证", "学生证补办", "补办学生证", "补办", "补办登记表", "一卡通", "一寸照片", "火车票优惠卡", "30个工作日", "写卡", "学生事务中心", "临港校区", "学术楼", "长阳校区", "行政中心802"],
+        "matterId": "senior-student-id-replace",
+        "matterTitle": "学生证补办与火车票优惠卡",
+        "isGeneralContext": false,
+        "directConclusion": "携带一卡通与一寸彩色免冠照片到学生事务中心窗口（杨浦行政中心 802 / 临港学术楼一楼大厅）填表交件，经学院审核及学生处受理约 30 个工作日后至致远楼 908 写优惠卡并领证。",
+        "quickFacts": [
+          {
+            "id": "qf-idrep-loc",
+            "label": "受理窗口",
+            "value": "杨浦行政中心 802 / 临港学术楼 1F",
+            "kind": "location",
+            "emphasis": true
+          },
+          {
+            "id": "qf-idrep-mat",
+            "label": "必备材料",
+            "value": "校园一卡通 + 一寸彩色免冠照片",
+            "kind": "material",
+            "emphasis": true
+          },
+          {
+            "id": "qf-idrep-dl",
+            "label": "办理周期",
+            "value": "约 30 个工作日（含优惠卡写卡）",
+            "kind": "deadline"
+          },
+          {
+            "id": "qf-idrep-pick",
+            "label": "领证地点",
+            "value": "杨浦校区致远楼 908",
+            "kind": "location"
+          }
+        ],
+        "exclusiveKeywords": ["学生证补办", "补办学生证", "学生证丢了", "学生证遗失", "补办登记表", "火车票优惠卡", "优惠卡写卡"],
+        "followUpQuestion": "学生证丢了怎么补办？火车票优惠卡怎么写卡？"
+      },
+      {
+        "id": "chunk-suet-senior-7b",
+        "docId": "doc-suet-senior-materials-2026",
+        "docTitle": "大四学年材料办理须知",
+        "docCode": "上电学工须知〔2026〕01号",
+        "department": "学院学生工作办公室",
+        "academicYear": "2026-2027",
+        "targetCohorts": ["2023级大四", "2024级及以上", "全年级"],
+        "clauseNumber": "七（2）",
+        "heading": "学生证常规注册章加盖",
+        "content": "学生证常规学期注册章直接前往杨浦校区致远楼 908 桌台自助盖章，无需预约集中盖章时段，亦无需走学生证补办流程。",
+        "keywords": ["学生证注册章", "注册章", "注册盖章", "学期注册章", "桌台自助盖章", "自助盖章", "致远楼908"],
+        "matterId": "senior-student-id-stamp",
+        "matterTitle": "学生证常规注册章加盖",
+        "isGeneralContext": false,
+        "directConclusion": "常规学期加盖学生证注册章，直接携带本人学生证前往杨浦校区致远楼 908 桌台自助盖章即可，无需预约集中盖章时段。",
+        "quickFacts": [
+          {
+            "id": "qf-stamp-loc",
+            "label": "盖章地点",
+            "value": "杨浦校区致远楼 908 桌台",
+            "kind": "location",
+            "emphasis": true
+          },
+          {
+            "id": "qf-stamp-hours",
+            "label": "办理方式",
+            "value": "桌台自助盖章（无需集中预约）",
+            "kind": "hours",
+            "emphasis": true
+          },
+          {
+            "id": "qf-stamp-mat",
+            "label": "携带物品",
+            "value": "本人学生证原件",
+            "kind": "material"
+          }
+        ],
+        "exclusiveKeywords": ["注册章", "注册盖章", "学生证注册章", "学期注册章", "桌台自助盖章"],
+        "followUpQuestion": "学生证每学期常规注册章在哪里自助盖章？"
       },
       {
         "id": "chunk-suet-senior-8",
@@ -127,7 +427,30 @@
         "clauseNumber": "八",
         "heading": "本科录取新生名册",
         "content": "需要含本人详细录取信息的《本科录取新生名册》（加盖学校公章），请拨打 021-35303781 电话咨询办理。",
-        "keywords": ["本科录取新生名册", "录取名册", "新生名册", "录取信息", "学校公章", "021-35303781"]
+        "keywords": ["本科录取新生名册", "录取名册", "新生名册", "录取信息", "学校公章", "021-35303781"],
+        "matterId": "senior-admission-roster",
+        "matterTitle": "本科录取新生名册查询",
+        "isGeneralContext": false,
+        "directConclusion": "需要含本人详细录取信息并加盖学校公章的《本科录取新生名册》，请直接拨打 021-35303781 电话咨询办理。",
+        "quickFacts": [
+          {
+            "id": "qf-roster-tel",
+            "label": "咨询专线",
+            "value": "021-35303781",
+            "kind": "contact",
+            "emphasis": true,
+            "actionType": "tel",
+            "actionValue": "021-35303781"
+          },
+          {
+            "id": "qf-roster-mat",
+            "label": "办理规格",
+            "value": "含本人详细录取信息并加盖学校公章",
+            "kind": "material"
+          }
+        ],
+        "exclusiveKeywords": ["本科录取新生名册", "录取名册", "新生名册", "021-35303781"],
+        "followUpQuestion": "《本科录取新生名册》怎么咨询查询并盖学校公章？"
       }
     ]
   },
@@ -155,7 +478,28 @@
         "clauseNumber": "第一条",
         "heading": "请假类型与基本要求",
         "content": "学生因病、因事或因公无法参加培养方案规定的课程、实验、实习或集体活动的，须提前办理请假手续。严禁事后补假，遇突发急病或不可抗力无法提前请假的，须在当日通过电话或微信向辅导员报备，并在24小时内补交证明材料。",
-        "keywords": ["请假", "补假", "事假", "病假", "公假", "考勤", "报备"]
+        "keywords": ["请假", "补假", "事假", "病假", "公假", "考勤", "报备"],
+        "matterId": "leave-basic-rules",
+        "matterTitle": "请假基本要求与突发报备",
+        "isGeneralContext": false,
+        "directConclusion": "请假须提前办理，严禁事后补假；遇突发急病或不可抗力须当日电话或微信报备辅导员，并在 24 小时内补交证明材料。",
+        "quickFacts": [
+          {
+            "id": "qf-leave-pre",
+            "label": "基本原则",
+            "value": "须提前办理，严禁事后补假",
+            "kind": "warning",
+            "emphasis": true
+          },
+          {
+            "id": "qf-leave-emg",
+            "label": "突发急病",
+            "value": "当日报备辅导员，24小时内补交材料",
+            "kind": "deadline"
+          }
+        ],
+        "exclusiveKeywords": ["补假", "事后补假", "突发急病报备", "请假基本要求"],
+        "followUpQuestion": "突发情况来不及提前请假怎么报备和补交材料？"
       },
       {
         "id": "chunk-leave-2026-2",
@@ -168,7 +512,41 @@
         "clauseNumber": "第二条",
         "heading": "分级审批权限（2026年新规）",
         "content": "1. 请假1至3天（含3天）：由所在年级辅导员审批，报学院学工办备案；2. 请假4至7天（含7天）：须经辅导员初审后，由学院分管学生工作的党委副书记审批；3. 请假8天及以上（或一学期累计请假超过14天）：须经学院审核同意后，报学校学生工作部及教务处联合审批。单次事假原则上不超过7天。",
-        "keywords": ["请假", "审批", "几天", "辅导员", "副书记", "学生处", "天数", "事假", "病假"]
+        "keywords": ["请假", "审批", "几天", "辅导员", "副书记", "学生处", "天数", "事假", "病假"],
+        "matterId": "leave-approval-tiers",
+        "matterTitle": "请假分级审批权限（2026新规）",
+        "isGeneralContext": false,
+        "directConclusion": "2026年新规按天数分级审批：1至3天由辅导员审批，4至7天由学院分管副书记审批，8天及以上（或一学期累计超14天）报学工部及教务处联合审批。",
+        "quickFacts": [
+          {
+            "id": "qf-leave-t1",
+            "label": "1–3天（含）",
+            "value": "年级辅导员审批，学工办备案",
+            "kind": "prerequisite",
+            "emphasis": true
+          },
+          {
+            "id": "qf-leave-t2",
+            "label": "4–7天（含）",
+            "value": "辅导员初审 + 学院分管副书记审批",
+            "kind": "prerequisite",
+            "emphasis": true
+          },
+          {
+            "id": "qf-leave-t3",
+            "label": "8天及以上",
+            "value": "学院审核 + 学工部及教务处联合审批",
+            "kind": "prerequisite"
+          },
+          {
+            "id": "qf-leave-limit",
+            "label": "事假上限",
+            "value": "单次事假原则上不超过7天",
+            "kind": "warning"
+          }
+        ],
+        "exclusiveKeywords": ["分级审批", "审批权限", "请假4天", "请假几天", "副书记审批", "单次事假"],
+        "followUpQuestion": "请假4天及以上需要找谁审批？"
       },
       {
         "id": "chunk-leave-2026-3",
@@ -181,7 +559,29 @@
         "clauseNumber": "第三条",
         "heading": "病假证明材料标准",
         "content": "申请病假1至2天须附校医院门诊病历或挂号凭证；申请病假超过2天（含3天）须提供校医院或二级甲等及以上医院出具的正式诊断证明书及建议休假证明。",
-        "keywords": ["病假", "证明", "医院", "诊断证明", "校医院", "生病", "请假材料"]
+        "keywords": ["病假", "证明", "医院", "诊断证明", "校医院", "生病", "请假材料"],
+        "matterId": "leave-sick-proof",
+        "matterTitle": "病假证明材料标准",
+        "isGeneralContext": false,
+        "directConclusion": "病假 1 至 2 天附校医院门诊病历或挂号凭证；超过 2 天（含 3 天）须提供校医院或二级甲等及以上医院出具的正式诊断证明书及建议休假证明。",
+        "quickFacts": [
+          {
+            "id": "qf-sick-12",
+            "label": "病假1–2天",
+            "value": "校医院门诊病历或挂号凭证",
+            "kind": "material",
+            "emphasis": true
+          },
+          {
+            "id": "qf-sick-3p",
+            "label": "病假3天及以上",
+            "value": "校医院或二甲及以上医院诊断证明书",
+            "kind": "material",
+            "emphasis": true
+          }
+        ],
+        "exclusiveKeywords": ["病假证明", "诊断证明", "校医院", "二甲医院", "建议休假证明"],
+        "followUpQuestion": "请病假需要开具什么级别的医院证明？"
       },
       {
         "id": "chunk-leave-2026-4",
@@ -194,7 +594,29 @@
         "clauseNumber": "第四条",
         "heading": "返校销假与旷课处分",
         "content": "请假期满返校后24小时内，学生须持审批单到学院学工办（或通过线上销假入口）办理销假手续；逾期未销假者，超期天数按旷课处理。一学期累计旷课达10至19学时者给予通报批评，累计达20至29学时者给予警告处分，累计达50学时及以上者按学籍管理规定可给予退学处理。",
-        "keywords": ["销假", "返校", "旷课", "学时", "警告", "处分", "退学"]
+        "keywords": ["销假", "返校", "旷课", "学时", "警告", "处分", "退学"],
+        "matterId": "leave-checkout-truancy",
+        "matterTitle": "返校销假与旷课处分标准",
+        "isGeneralContext": false,
+        "directConclusion": "请假期满返校后 24 小时内须办理销假，逾期按旷课计；一学期累计旷课 10–19 学时通报批评、20–29 学时警告、50 学时及以上可给予退学处理。",
+        "quickFacts": [
+          {
+            "id": "qf-leave-co",
+            "label": "销假时限",
+            "value": "返校后 24 小时内办理（逾期按旷课计）",
+            "kind": "deadline",
+            "emphasis": true
+          },
+          {
+            "id": "qf-leave-tr1",
+            "label": "旷课处分",
+            "value": "10–19学时通报 / 20–29学时警告 / ≥50学时退学",
+            "kind": "warning",
+            "emphasis": true
+          }
+        ],
+        "exclusiveKeywords": ["销假", "返校销假", "旷课", "旷课处分", "退学处理"],
+        "followUpQuestion": "请假返校后多久必须销假？旷课多少学时会受处分？"
       }
     ]
   },
@@ -251,7 +673,28 @@
         "clauseNumber": "第一条",
         "heading": "综合测评权重构成（2026级适用）",
         "content": "自2026级本科生起，综合素质测评总分由学业智育成绩（占70%）与德体美劳实践发展分（占30%）两部分构成。其中体育达标测试须达到及格及以上，劳动教育学时须完成当年规定任务。",
-        "keywords": ["奖学金", "综测", "综合素质测评", "权重", "比例", "智育", "70%", "30%", "2026级"]
+        "keywords": ["奖学金", "综测", "综合素质测评", "权重", "比例", "智育", "70%", "30%", "2026级"],
+        "matterId": "scholarship-2026-weights",
+        "matterTitle": "2026级综测权重与比例",
+        "isGeneralContext": false,
+        "directConclusion": "2026级本科生综合素质测评总分按学业智育成绩占 70%、德体美劳实践发展分占 30% 计算，且须体测及格并完成劳动教育学时。",
+        "quickFacts": [
+          {
+            "id": "qf-sch26-ratio",
+            "label": "权重构成",
+            "value": "智育成绩 70% + 实践发展分 30%",
+            "kind": "prerequisite",
+            "emphasis": true
+          },
+          {
+            "id": "qf-sch26-req",
+            "label": "达标要求",
+            "value": "体测及格 + 完成当年劳动教育学时",
+            "kind": "prerequisite"
+          }
+        ],
+        "exclusiveKeywords": ["综测权重", "综测比例", "70%", "30%", "智育占比"],
+        "followUpQuestion": "2026级奖学金综合素质测评的智育和实践分比例怎么算？"
       },
       {
         "id": "chunk-sch-2026-2",
@@ -264,7 +707,28 @@
         "clauseNumber": "第二条",
         "heading": "参评基本门槛与一票否决项",
         "content": "参评国家奖学金、国家励志奖学金及校级优秀学生奖学金的学生，须满足：1. 当学年所有必修课及专业限选课首次考核无不及格（补考通过亦不具备一、二等奖学金参评资格）；2. 无任何纪律处分且宿舍卫生安全检查无重大违纪通报。",
-        "keywords": ["奖学金", "挂科", "不及格", "补考", "参评条件", "国家奖学金", "励志奖学金"]
+        "keywords": ["奖学金", "挂科", "不及格", "补考", "参评条件", "国家奖学金", "励志奖学金"],
+        "matterId": "scholarship-2026-eligibility",
+        "matterTitle": "奖学金参评门槛与挂科红线",
+        "isGeneralContext": false,
+        "directConclusion": "参评奖学金须当学年所有必修课及专业限选课首次考核无不及格（补考通过不可评一、二等奖学金），且无纪律处分及宿舍重大违纪通报。",
+        "quickFacts": [
+          {
+            "id": "qf-sch26-fail",
+            "label": "学业门槛",
+            "value": "必修与限选课首次考核无挂科",
+            "kind": "warning",
+            "emphasis": true
+          },
+          {
+            "id": "qf-sch26-disc",
+            "label": "否决红线",
+            "value": "无纪律处分且无宿舍重大违纪通报",
+            "kind": "warning"
+          }
+        ],
+        "exclusiveKeywords": ["挂科", "不及格", "补考", "一票否决", "参评门槛"],
+        "followUpQuestion": "挂科补考通过后还能参评奖学金吗？"
       },
       {
         "id": "chunk-sch-2026-3",
@@ -277,7 +741,28 @@
         "clauseNumber": "第三条",
         "heading": "评审时间节点",
         "content": "奖学金评定每学年开展一次，集中在次学年9月15日至9月25日由学生本人发起申报，9月26日至10月8日经班级评议小组初核与学院公示（不少于5个工作日），逾期未提交申报材料视为自动放弃。",
-        "keywords": ["奖学金", "申报时间", "截止时间", "公示", "什么时候评"]
+        "keywords": ["奖学金", "申报时间", "截止时间", "公示", "什么时候评"],
+        "matterId": "scholarship-2026-schedule",
+        "matterTitle": "奖学金申报与公示时间",
+        "isGeneralContext": false,
+        "directConclusion": "奖学金每学年评定一次，9 月 15 日至 25 日由本人申报，9 月 26 日至 10 月 8 日初核并公示不少于 5 个工作日，逾期视为自动放弃。",
+        "quickFacts": [
+          {
+            "id": "qf-sch26-apply",
+            "label": "申报窗口",
+            "value": "每年 9月15日 – 9月25日",
+            "kind": "deadline",
+            "emphasis": true
+          },
+          {
+            "id": "qf-sch26-pub",
+            "label": "评审公示",
+            "value": "9月26日–10月8日（公示不少于5工作日）",
+            "kind": "hours"
+          }
+        ],
+        "exclusiveKeywords": ["申报时间", "评审时间", "奖学金公示", "9月15日", "9月25日"],
+        "followUpQuestion": "奖学金每年什么时候申报和公示？"
       }
     ]
   },
@@ -305,7 +790,28 @@
         "clauseNumber": "第一条",
         "heading": "综合测评权重构成（2025级及以前适用）",
         "content": "2025级及以前入学的本科生，综合素质测评总分由学业智育成绩（占75%）与德育、科创及社会实践分（占25%）构成。其余参评无挂科条件及每年9月集中评审节点与学院统一安排保持一致。",
-        "keywords": ["奖学金", "综测", "综合素质测评", "权重", "比例", "智育", "75%", "25%", "2025级"]
+        "keywords": ["奖学金", "综测", "综合素质测评", "权重", "比例", "智育", "75%", "25%", "2025级"],
+        "matterId": "scholarship-2025-weights",
+        "matterTitle": "2025级及以前综测权重与比例",
+        "isGeneralContext": false,
+        "directConclusion": "2025级及以前本科生综合素质测评总分由学业智育成绩占 75% 与德育、科创及社会实践分占 25% 构成，每年 9 月集中评审。",
+        "quickFacts": [
+          {
+            "id": "qf-sch25-ratio",
+            "label": "权重构成",
+            "value": "智育成绩 75% + 德育科创实践 25%",
+            "kind": "prerequisite",
+            "emphasis": true
+          },
+          {
+            "id": "qf-sch25-time",
+            "label": "评审节点",
+            "value": "每年 9 月集中评审（须无挂科）",
+            "kind": "deadline"
+          }
+        ],
+        "exclusiveKeywords": ["75%", "25%", "2025级综测", "老生奖学金比例"],
+        "followUpQuestion": "2025级及以前本科生奖学金综测比例怎么计算？"
       }
     ]
   },
@@ -333,7 +839,28 @@
         "clauseNumber": "第一条",
         "heading": "申请时间与次数限制",
         "content": "全日制本科生在校期间原则上仅有一次转专业机会，统一安排在一年级第二学期第3周开放网上报名（具体日期以教务处当学期通知为准）。艺术类、中外合作办学及强基/定向招生专业学生按国家招生政策原则上不得跨大类转专业。",
-        "keywords": ["转专业", "申请时间", "大一", "次数", "中外合作", "限制"]
+        "keywords": ["转专业", "申请时间", "大一", "次数", "中外合作", "限制"],
+        "matterId": "transfer-schedule-limit",
+        "matterTitle": "转专业时间与次数限制",
+        "isGeneralContext": false,
+        "directConclusion": "全日制本科生在校期间原则上仅有 1 次转专业机会，统一在一年级第二学期第 3 周开放网上报名，艺术/中外合作/强基定向生原则上不可跨大类转专业。",
+        "quickFacts": [
+          {
+            "id": "qf-tr-time",
+            "label": "报名时间",
+            "value": "一年级第二学期第 3 周网上报名",
+            "kind": "deadline",
+            "emphasis": true
+          },
+          {
+            "id": "qf-tr-limit",
+            "label": "次数与限制",
+            "value": "原则上仅 1 次；特殊招生类不得跨大类",
+            "kind": "warning"
+          }
+        ],
+        "exclusiveKeywords": ["转专业时间", "第3周", "几次转专业", "中外合作转专业"],
+        "followUpQuestion": "转专业什么时候开放报名？在校期间有几次机会？"
       },
       {
         "id": "chunk-transfer-2",
@@ -346,7 +873,28 @@
         "clauseNumber": "第二条",
         "heading": "成绩与资格门槛",
         "content": "申请转专业须同时满足：1. 第一学期所有修读课程平均学分绩点（GPA）排名位列原专业前30%（含）；2. 无任何不及格课程记录；3. 无任何纪律处分。每位学生限报1个拟转入专业志愿。",
-        "keywords": ["转专业", "绩点", "GPA", "排名", "30%", "挂科", "志愿", "条件"]
+        "keywords": ["转专业", "绩点", "GPA", "排名", "30%", "挂科", "志愿", "条件"],
+        "matterId": "transfer-gpa-threshold",
+        "matterTitle": "转专业绩点与资格门槛",
+        "isGeneralContext": false,
+        "directConclusion": "转专业须同时满足第一学期 GPA 位列原专业前 30%（含）、无挂科记录、无纪律处分，且限报 1 个专业志愿。",
+        "quickFacts": [
+          {
+            "id": "qf-tr-gpa",
+            "label": "绩点门槛",
+            "value": "第一学期 GPA 排名前 30%（含）",
+            "kind": "prerequisite",
+            "emphasis": true
+          },
+          {
+            "id": "qf-tr-clean",
+            "label": "硬性条件",
+            "value": "无挂科、无纪律处分，限报 1 个志愿",
+            "kind": "warning"
+          }
+        ],
+        "exclusiveKeywords": ["转专业条件", "转专业绩点", "前30%", "专业志愿"],
+        "followUpQuestion": "转专业对第一学期绩点排名和挂科有什么要求？"
       },
       {
         "id": "chunk-transfer-3",
@@ -359,7 +907,28 @@
         "clauseNumber": "第三条",
         "heading": "选拔考核与学分补修",
         "content": "转入学院对符合资格的学生组织选拔考核，总成绩 = 笔试成绩 × 60% + 综合面试成绩 × 40%，按接收计划择优录取并公示5个工作日。成功转入后，须按转入专业培养方案补修缺失的学科基础课。",
-        "keywords": ["转专业", "笔试", "面试", "考核", "补修学分", "公示"]
+        "keywords": ["转专业", "笔试", "面试", "考核", "补修学分", "公示"],
+        "matterId": "transfer-exam-credits",
+        "matterTitle": "转专业考核方式与学分补修",
+        "isGeneralContext": false,
+        "directConclusion": "转专业考核总成绩按笔试 60% + 综合面试 40% 择优录取并公示 5 个工作日，转入后须补修缺失的学科基础课。",
+        "quickFacts": [
+          {
+            "id": "qf-tr-exam",
+            "label": "考核权重",
+            "value": "笔试 60% + 综合面试 40%",
+            "kind": "prerequisite",
+            "emphasis": true
+          },
+          {
+            "id": "qf-tr-credit",
+            "label": "转入后续",
+            "value": "公示 5 工作日；补修缺失学科基础课",
+            "kind": "hours"
+          }
+        ],
+        "exclusiveKeywords": ["转专业考试", "笔试60%", "面试40%", "补修学分"],
+        "followUpQuestion": "转专业考核的笔试面试比例及转入后补修课程规定是什么？"
       }
     ]
   },
@@ -387,7 +956,28 @@
         "clauseNumber": "第一条",
         "heading": "资助档次与标准",
         "content": "经认定的家庭经济困难学生可按档次享受国家助学金：一等（特别困难）4500元/学年，二等（困难）3500元/学年，三等（一般困难）2800元/学年，按月发放到学生本人学校联名银行卡。",
-        "keywords": ["助学金", "贫困生", "困难认定", "家庭经济困难", "资助", "多少钱", "档次"]
+        "keywords": ["助学金", "贫困生", "困难认定", "家庭经济困难", "资助", "多少钱", "档次"],
+        "matterId": "aid-tiers-amount",
+        "matterTitle": "国家助学金档次与资助标准",
+        "isGeneralContext": false,
+        "directConclusion": "国家助学金分三档按月发放至学校联名银行卡：一等 4500 元/学年、二等 3500 元/学年、三等 2800 元/学年。",
+        "quickFacts": [
+          {
+            "id": "qf-aid-tiers",
+            "label": "三档标准",
+            "value": "一等 4500 / 二等 3500 / 三等 2800 元/学年",
+            "kind": "prerequisite",
+            "emphasis": true
+          },
+          {
+            "id": "qf-aid-pay",
+            "label": "发放方式",
+            "value": "按月发放至学生本人学校联名银行卡",
+            "kind": "hours"
+          }
+        ],
+        "exclusiveKeywords": ["助学金标准", "助学金多少钱", "4500", "3500", "2800", "资助档次"],
+        "followUpQuestion": "国家助学金分几个档次？每学年分别有多少钱？"
       },
       {
         "id": "chunk-aid-2",
@@ -400,7 +990,29 @@
         "clauseNumber": "第二条",
         "heading": "申请材料与隐私保护红线",
         "content": "每年9月上旬启动认定，学生通过加密表单填写《家庭经济困难学生认定申请表》，如有低保证、特困供养证、残疾人证、脱贫不稳定户或突发重病大额医疗票据等佐证材料可一并提交。学院在民主评议和公示环节严格遵守隐私保护原则，公示内容严禁涉及学生身份证号、家庭住址、联系方式及具体致贫隐私细节，严禁要求学生当众“比穷”。",
-        "keywords": ["贫困生", "困难补助", "困难认定", "申请表", "隐私", "低保", "助学金申请"]
+        "keywords": ["贫困生", "困难补助", "困难认定", "申请表", "隐私", "低保", "助学金申请"],
+        "matterId": "aid-application-privacy",
+        "matterTitle": "困难认定申请材料与隐私保护",
+        "isGeneralContext": false,
+        "directConclusion": "每年 9 月上旬通过加密表单提交《家庭经济困难学生认定申请表》及佐证材料；评议与公示严格保护隐私，严禁公开身份证号、家庭住址及致贫细节。",
+        "quickFacts": [
+          {
+            "id": "qf-aid-time",
+            "label": "启动时间",
+            "value": "每年 9 月上旬通过加密表单填报",
+            "kind": "deadline",
+            "emphasis": true
+          },
+          {
+            "id": "qf-aid-priv",
+            "label": "隐私红线",
+            "value": "严禁公示敏感信息及当众“比穷”",
+            "kind": "warning",
+            "emphasis": true
+          }
+        ],
+        "exclusiveKeywords": ["困难认定材料", "低保证", "比穷", "助学金隐私", "认定申请表"],
+        "followUpQuestion": "申请家庭经济困难认定需要准备哪些材料？公示会泄露隐私吗？"
       }
     ]
   },
@@ -428,7 +1040,34 @@
         "clauseNumber": "第一条",
         "heading": "大学生医保集中参保时间",
         "content": "2026级全日制新生须在每年9月1日至10月20日期间完成城乡居民基本医疗保险参保缴费（按市医保局标准统一代收）。逾期未参保将无法补缴，导致次年无法享受大学生门诊与住院医保报销待遇；如已在生源地参保且不重复参保，须在10月15日前向辅导员提交《自愿放弃校内参保声明书》。",
-        "keywords": ["医保", "医疗保险", "参保", "缴费", "报销", "10月20日", "放弃参保"]
+        "keywords": ["医保", "医疗保险", "参保", "缴费", "报销", "10月20日", "放弃参保", "10月15日"],
+        "matterId": "dorm-insurance",
+        "matterTitle": "大学生医保集中参保与放弃声明",
+        "isGeneralContext": false,
+        "directConclusion": "2026级新生须在每年 9 月 1 日至 10 月 20 日完成大学生医保参保缴费（逾期无法补缴）；已在生源地参保的须在 10 月 15 日前向辅导员提交放弃参保声明书。",
+        "quickFacts": [
+          {
+            "id": "qf-ins-dl",
+            "label": "参保缴费期",
+            "value": "每年 9月1日 – 10月20日（逾期不可补缴）",
+            "kind": "deadline",
+            "emphasis": true
+          },
+          {
+            "id": "qf-ins-waive",
+            "label": "放弃参保声明",
+            "value": "10月15日前向辅导员提交声明书",
+            "kind": "deadline"
+          },
+          {
+            "id": "qf-ins-warn",
+            "label": "逾期后果",
+            "value": "次年无法享受大学生门诊与住院医保报销",
+            "kind": "warning"
+          }
+        ],
+        "exclusiveKeywords": ["医保", "医疗保险", "参保", "大学生医保", "10月20日", "放弃参保", "医保缴费"],
+        "followUpQuestion": "大学生医保集中参保截止时间是什么时候？生源地已参保怎么处理？"
       },
       {
         "id": "chunk-dorm-2",
@@ -438,10 +1077,78 @@
         "department": "后勤保障处 / 校医院",
         "academicYear": "2026-2027",
         "targetCohorts": ["2026级新生"],
-        "clauseNumber": "第二条",
-        "heading": "宿舍作息、门禁与安全用电",
-        "content": "学生宿舍实行门禁与晚归登记制度：周日至周四23:30关门熄灯，周五、周六及法定节假日24:00关门。宿舍内严禁使用额定功率800W及以上的违章发热电器（如热得快、电煮锅、电饭煲、卷发棒大功率款、电热毯等），严禁私拉乱接插线板及电动车电池入楼充电。违规使用违章电器一经查实，当场暂扣物品并视情节给予通报批评直至严重警告处分。",
-        "keywords": ["宿舍", "门禁", "熄灯", "晚归", "违章电器", "大功率", "电煮锅", "吹风机", "800W"]
+        "clauseNumber": "第二条（1）",
+        "heading": "宿舍门禁与熄灯时间",
+        "content": "学生宿舍实行门禁与晚归登记制度：周日至周四23:30关门熄灯，周五、周六及法定节假日24:00关门。",
+        "keywords": ["宿舍", "门禁", "熄灯", "晚归", "23:30", "24:00", "关门", "作息"],
+        "matterId": "dorm-curfew",
+        "matterTitle": "宿舍门禁与熄灯时间",
+        "isGeneralContext": false,
+        "directConclusion": "学生宿舍实行门禁与晚归登记制度：周日至周四 23:30 关门熄灯，周五、周六及法定节假日 24:00 关门。",
+        "quickFacts": [
+          {
+            "id": "qf-curfew-wk",
+            "label": "周日至周四",
+            "value": "23:30 关门熄灯",
+            "kind": "hours",
+            "emphasis": true
+          },
+          {
+            "id": "qf-curfew-we",
+            "label": "周五六/节假日",
+            "value": "24:00 关门",
+            "kind": "hours",
+            "emphasis": true
+          },
+          {
+            "id": "qf-curfew-rule",
+            "label": "管理要求",
+            "value": "实行门禁与晚归登记制度",
+            "kind": "warning"
+          }
+        ],
+        "exclusiveKeywords": ["门禁", "熄灯", "晚归", "关门时间", "宿舍门禁", "23:30", "24:00"],
+        "followUpQuestion": "学生宿舍平时和周末几点门禁熄灯？"
+      },
+      {
+        "id": "chunk-dorm-3",
+        "docId": "doc-dorm-insurance-2026",
+        "docTitle": "2026级新生报到、医保参保与学生宿舍管理规定",
+        "docCode": "校后字〔2026〕05号",
+        "department": "后勤保障处 / 校医院",
+        "academicYear": "2026-2027",
+        "targetCohorts": ["2026级新生"],
+        "clauseNumber": "第二条（2）",
+        "heading": "宿舍违章电器与安全用电管理",
+        "content": "宿舍内严禁使用额定功率800W及以上的违章发热电器（如热得快、电煮锅、电饭煲、卷发棒大功率款、电热毯等），严禁私拉乱接插线板及电动车电池入楼充电。违规使用违章电器一经查实，当场暂扣物品并视情节给予通报批评直至严重警告处分。",
+        "keywords": ["宿舍", "违章电器", "大功率", "800W", "安全用电", "电煮锅", "热得快", "电饭煲", "吹风机", "卷发棒", "电热毯", "电动车电池"],
+        "matterId": "dorm-appliances",
+        "matterTitle": "宿舍违章电器管理",
+        "isGeneralContext": false,
+        "directConclusion": "宿舍严禁使用 800W 及以上违章发热电器、私拉乱接插线板及电动车电池入楼充电；违规将当场暂扣物品并给予通报批评直至严重警告处分。",
+        "quickFacts": [
+          {
+            "id": "qf-app-limit",
+            "label": "功率红线",
+            "value": "严禁 800W 及以上违章发热电器",
+            "kind": "warning",
+            "emphasis": true
+          },
+          {
+            "id": "qf-app-list",
+            "label": "常见违禁品",
+            "value": "热得快、电煮锅、电饭煲、电热毯、电动车电池",
+            "kind": "warning"
+          },
+          {
+            "id": "qf-app-penalty",
+            "label": "违规处分",
+            "value": "当场暂扣，通报批评直至严重警告",
+            "kind": "warning"
+          }
+        ],
+        "exclusiveKeywords": ["违章电器", "大功率", "800W", "电煮锅", "热得快", "电热毯", "安全用电", "电动车电池"],
+        "followUpQuestion": "宿舍哪些属于违章大功率电器？功率上限是多少？"
       }
     ]
   }

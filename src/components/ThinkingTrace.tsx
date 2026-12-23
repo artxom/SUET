@@ -7,9 +7,11 @@ import {
   ChevronDown,
   Compass,
   Filter,
+  Layers,
   Loader2,
   ShieldAlert,
   ShieldCheck,
+  Target,
 } from 'lucide-react';
 import type { TraceStep, TraceStepStage } from '@shared/types';
 
@@ -29,14 +31,41 @@ function getStageIcon(stage: TraceStepStage, status: TraceStep['status']) {
       return ShieldCheck;
     case 'version_filter':
       return Filter;
+    case 'intent_scoping':
+      return Target;
     case 'retrieval':
       return BookOpen;
     case 'media_match':
       return Compass;
     case 'thinking':
       return Brain;
+    case 'answer_organize':
+      return Layers;
     case 'output_check':
+    default:
       return CheckCircle2;
+  }
+}
+
+function getStageMeta(stage: TraceStepStage): { tag: string; emphasized?: boolean } {
+  switch (stage) {
+    case 'guardrail':
+      return { tag: '安全围栏' };
+    case 'version_filter':
+      return { tag: '版本治理' };
+    case 'intent_scoping':
+      return { tag: '意图聚焦', emphasized: true };
+    case 'retrieval':
+      return { tag: '条款检索' };
+    case 'media_match':
+      return { tag: '导览匹配' };
+    case 'thinking':
+      return { tag: '深度思考' };
+    case 'answer_organize':
+      return { tag: '结构编排', emphasized: true };
+    case 'output_check':
+    default:
+      return { tag: '输出复检' };
   }
 }
 
@@ -168,12 +197,15 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
             <ol className="space-y-1.5">
               {steps.map((step, index) => {
                 const Icon = getStageIcon(step.stage, step.status);
+                const stageMeta = getStageMeta(step.stage);
                 const isLast = index === steps.length - 1;
                 const statusColor =
                   step.status === 'running'
                     ? 'text-[var(--accent)]'
                     : step.status === 'done'
-                      ? 'text-[var(--status-success-text)]'
+                      ? stageMeta.emphasized
+                        ? 'text-[var(--accent)]'
+                        : 'text-[var(--status-success-text)]'
                       : step.status === 'warning'
                         ? 'text-[var(--status-warning-text)]'
                         : 'text-[var(--status-danger-text)]';
@@ -182,10 +214,16 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
                   step.status === 'running'
                     ? 'bg-[var(--accent)]'
                     : step.status === 'done'
-                      ? 'bg-[var(--status-success-text)]'
+                      ? stageMeta.emphasized
+                        ? 'bg-[var(--accent)]'
+                        : 'bg-[var(--status-success-text)]'
                       : step.status === 'warning'
                         ? 'bg-[var(--status-warning-text)]'
                         : 'bg-[var(--status-danger-text)]';
+
+                const displayLabel = step.label || stageMeta.tag;
+                const showStagePill =
+                  stageMeta.emphasized || !displayLabel.includes(stageMeta.tag);
 
                 return (
                   <li key={step.id} className="relative flex items-start gap-2.5 text-xs">
@@ -207,10 +245,29 @@ export const ThinkingTrace: React.FC<ThinkingTraceProps> = ({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <Icon className={`h-3 w-3 shrink-0 ${statusColor}`} />
-                          <span className="truncate font-medium text-[var(--text-primary)]">
-                            {step.label}
+                          <span
+                            className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md ${
+                              stageMeta.emphasized && step.status !== 'blocked'
+                                ? 'bg-[var(--accent-soft)]'
+                                : 'bg-transparent'
+                            }`}
+                          >
+                            <Icon className={`h-3 w-3 shrink-0 ${statusColor}`} />
                           </span>
+                          <span className="truncate font-medium text-[var(--text-primary)]">
+                            {displayLabel}
+                          </span>
+                          {showStagePill && (
+                            <span
+                              className={`hidden shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium sm:inline-flex ${
+                                stageMeta.emphasized
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                  : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'
+                              }`}
+                            >
+                              {stageMeta.tag}
+                            </span>
+                          )}
                         </div>
                         {step.durationMs !== undefined && (
                           <span className="tnum shrink-0 text-[10.5px] text-[var(--text-muted)]">
