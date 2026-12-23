@@ -1,6 +1,6 @@
 {
   "name": "campus-counselor-agent-h5",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,12 +19,16 @@
     "package": "node tools/package-release.mjs"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.143",
+    "@ai-sdk/openai-compatible": "^3.0.111",
+    "ai": "^7.1.18",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.7",

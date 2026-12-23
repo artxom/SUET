@@ -5,9 +5,15 @@ import {
   Moon,
   Settings2,
   SlidersHorizontal,
+  Sparkles,
   Sun,
 } from 'lucide-react';
-import type { CollegeConfig, FormSchema, SystemStatus } from '@shared/types';
+import type {
+  CampusProcessGuide,
+  CollegeConfig,
+  FormSchema,
+  SystemStatus,
+} from '@shared/types';
 import { fetchBootstrap } from './api/client';
 import { StudentChatView } from './components/StudentChatView';
 import { AdminWorkbench } from './components/AdminWorkbench';
@@ -24,6 +30,7 @@ export const App: React.FC = () => {
   const [demoMode, setDemoMode] = useState(false);
   const [college, setCollege] = useState<CollegeConfig | null>(null);
   const [forms, setForms] = useState<FormSchema[]>([]);
+  const [guides, setGuides] = useState<CampusProcessGuide[]>([]);
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,8 +63,9 @@ export const App: React.FC = () => {
       const data = await fetchBootstrap();
       setCollege(data.college);
       setForms(data.forms);
+      setGuides(data.guides ?? []);
       setStatus(data.status);
-      document.title = `${data.college.collegeName} · ${data.college.assistantName}`;
+      document.title = `${data.college.universityName} · ${data.college.assistantName}`;
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : '无法连接后端服务');
@@ -89,27 +97,69 @@ export const App: React.FC = () => {
   if (!college || !status) {
     return (
       <div className="flex h-full items-center justify-center bg-[var(--bg-canvas)] text-sm text-[var(--text-muted)]">
-        加载中...
+        <div className="flex items-center gap-2.5">
+          <span className="thinking-pulse-dot h-2 w-2 rounded-full bg-[var(--ai-accent-start)]" />
+          <span>正在连接校园服务...</span>
+        </div>
       </div>
     );
   }
 
+  const isLiveLlm = status.llmMode === 'live_llm';
+  const modelTooltip = isLiveLlm
+    ? `在线模型：${status.llmProvider} · ${status.llmModel}${status.enableReasoning ? '（深度思考已开启）' : ''}`
+    : `当前运行模式：${status.llmProvider}（离线条款引擎）`;
+
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Calm, compact top bar (PC + 375px WeChat H5) */}
-      <header className="no-print pt-safe z-30 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-md">
+      {/* Calm, frosted glass top bar (PC + 375px WeChat H5) */}
+      <header className="no-print pt-safe z-30 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-xl">
         <div className="flex h-13 items-center justify-between gap-2 px-3 sm:px-5 md:grid md:grid-cols-[1fr_auto_1fr]">
-          {/* Left: Brand */}
+          {/* Left: SUET Brand & restrained live model indicator */}
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-text)]">
+            <div className="ai-brand-mark relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[var(--accent-text)]">
               <GraduationCap className="h-4 w-4" />
+              <span
+                title={modelTooltip}
+                aria-hidden="true"
+                className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-surface)] ${
+                  isLiveLlm ? 'bg-emerald-500' : 'bg-sky-400'
+                }`}
+              />
             </div>
-            <h1 className="truncate text-[13.5px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-sm">
-              <span className="sm:hidden">{college.collegeName}</span>
-              <span className="hidden sm:inline">
-                {college.collegeName} · {college.assistantName}
+
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate text-[13.5px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-sm">
+                <span className="sm:hidden">{college.universityName}</span>
+                <span className="hidden sm:inline">
+                  {college.universityName} · {college.assistantName}
+                </span>
+              </h1>
+
+              {/* Quiet model status capsule (desktop) */}
+              <span
+                title={modelTooltip}
+                className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium xl:inline-flex ${
+                  isLiveLlm
+                    ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isLiveLlm
+                      ? 'thinking-pulse-dot bg-[var(--status-success-text)]'
+                      : 'bg-[var(--ai-accent-start)]'
+                  }`}
+                />
+                <span className="max-w-[126px] truncate">
+                  {isLiveLlm ? status.llmModel : '本地条款引擎'}
+                </span>
+                {isLiveLlm && status.enableReasoning && (
+                  <Sparkles className="h-2.5 w-2.5 shrink-0 opacity-85" />
+                )}
               </span>
-            </h1>
+            </div>
           </div>
 
           {/* Center: Single Segmented Control */}
@@ -179,6 +229,8 @@ export const App: React.FC = () => {
           <StudentChatView
             college={college}
             forms={forms}
+            guides={guides}
+            status={status}
             demoMode={demoMode}
             onExitDemoMode={() => setDemoMode(false)}
             onRefreshStatus={loadBootstrap}

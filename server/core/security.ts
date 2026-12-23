@@ -34,6 +34,7 @@ export const CONTENT_SECURITY_POLICY = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  "media-src 'self' blob: data:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "object-src 'none'",
@@ -74,8 +75,17 @@ export function createCorsMiddleware(allowedOrigins: string[] = []): RequestHand
         }
         callback(null, false);
       },
-      methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Accept'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: [
+        'Content-Type',
+        'Accept',
+        'X-File-Name',
+        'X-Media-Title',
+        'X-Guide-Id',
+        'X-Mime-Type',
+        'Range',
+      ],
+      exposedHeaders: ['Content-Range', 'Accept-Ranges', 'Content-Length'],
     });
     middleware(req, res, next);
   };

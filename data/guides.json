@@ -1,0 +1,553 @@
+[
+  {
+    "id": "guide-suet-transcript-ranking",
+    "title": "成绩单打印与成绩排名盖章导览",
+    "subtitle": "杨浦图书馆 8 楼自助打印 → 致远楼 908 文文老师集中盖章",
+    "category": "学业成绩与证明",
+    "docId": "doc-suet-senior-materials-2026",
+    "docTitle": "大四学年材料办理须知",
+    "docCode": "上电学工须知〔2026〕01号",
+    "targetCohorts": ["2023级大四", "2024级及以上", "全年级"],
+    "status": "active",
+    "triggerKeywords": [
+      "成绩单",
+      "成绩排名",
+      "排名证明",
+      "绩点",
+      "GPA",
+      "盖章",
+      "大四材料",
+      "政审表",
+      "致远楼908",
+      "致远楼",
+      "文文老师",
+      "杨浦图书馆",
+      "自助打印"
+    ],
+    "campus": "杨浦校区",
+    "serviceHours": "固定审批/盖章：每周二、周四下午（次日后领取材料）",
+    "contactInfo": "杨浦校区致远楼 908 · 文文老师 15821102966",
+    "importantWarnings": [
+      "所有升学、就业申报填报的绩点，务必与官方成绩单保持完全一致。",
+      "纸质成绩单在杨浦图书馆 8 楼自助打印，无需找辅导员；电子版可在教务系统自行查看。",
+      "成绩排名与政审等集中审批/盖章时间为每周二、周四下午，材料于次日后领取。"
+    ],
+    "mapNodes": [
+      {
+        "id": "node-jwxt-online",
+        "name": "教务系统（线上核对）",
+        "campus": "线上平台",
+        "building": "上海电力大学教务系统",
+        "room": "电子成绩单查询入口",
+        "role": "online",
+        "actionSummary": "自行查看并核对电子版成绩单及绩点",
+        "x": 16,
+        "y": 24
+      },
+      {
+        "id": "node-yp-library-8f",
+        "name": "杨浦图书馆 8 楼",
+        "campus": "杨浦校区",
+        "building": "杨浦图书馆",
+        "room": "8 楼自助打印区",
+        "floor": "8F",
+        "role": "start",
+        "actionSummary": "自助打印纸质版官方成绩单（无需找辅导员）",
+        "hours": "图书馆开放时段内自助办理",
+        "x": 36,
+        "y": 66
+      },
+      {
+        "id": "node-zhiyuan-908",
+        "name": "致远楼 908（文文老师）",
+        "campus": "杨浦校区",
+        "building": "致远楼",
+        "room": "908 室",
+        "floor": "9F",
+        "role": "destination",
+        "actionSummary": "提交成绩单与《成绩排名个人证明》办理集中盖章",
+        "hours": "每周二、周四下午集中审批/盖章（次日后领取）",
+        "contact": "文文老师 15821102966",
+        "x": 78,
+        "y": 42
+      }
+    ],
+    "materials": [
+      {
+        "id": "mat-paper-transcript",
+        "name": "纸质版成绩单",
+        "required": true,
+        "sourceHint": "杨浦图书馆 8 楼自助打印（无需找辅导员）",
+        "note": "升学、就业申报填报的绩点务必与成绩单完全一致"
+      },
+      {
+        "id": "mat-ranking-personal-cert",
+        "name": "成绩排名个人证明",
+        "required": true,
+        "sourceHint": "使用学院参考模板自行填写后打印",
+        "note": "排名核算相关问题可先咨询文文老师（15821102966）"
+      },
+      {
+        "id": "mat-campus-card",
+        "name": "校园一卡通",
+        "required": true,
+        "sourceHint": "本人随身携带",
+        "note": "用于图书馆 8 楼自助终端身份核验"
+      }
+    ],
+    "steps": [
+      {
+        "stepNo": 1,
+        "title": "教务系统核对电子成绩与绩点",
+        "description": "登录学校教务系统查看电子版成绩单，提前确认各学期学分与绩点准确无误。",
+        "location": "教务系统（线上）",
+        "channel": "online",
+        "note": "升学与就业网申填报的绩点必须与成绩单完全一致"
+      },
+      {
+        "stepNo": 2,
+        "title": "前往杨浦图书馆 8 楼自助打印纸质成绩单",
+        "description": "携带校园一卡通前往杨浦图书馆 8 楼自助打印终端，直接打印纸质版成绩单，无需找辅导员。",
+        "location": "杨浦校区 · 杨浦图书馆 8 楼",
+        "channel": "offline",
+        "durationHint": "约 5 分钟"
+      },
+      {
+        "stepNo": 3,
+        "title": "按参考模板填写《成绩排名个人证明》",
+        "description": "使用参考模板自行填写个人成绩与排名信息并打印纸质版；如对排名有疑问可提前联系文文老师咨询。",
+        "location": "自行准备",
+        "channel": "hybrid"
+      },
+      {
+        "stepNo": 4,
+        "title": "周二/周四下午送至致远楼 908 办理盖章",
+        "description": "带齐成绩单与成绩排名个人证明两份材料，于每周二或周四下午前往杨浦校区致远楼 908 找文文老师办理盖章，次日后领取材料。",
+        "location": "杨浦校区 · 致远楼 908（文文老师 15821102966）",
+        "channel": "offline",
+        "durationHint": "次日后领取"
+      }
+    ],
+    "video": {
+      "id": "media-suet-transcript-ranking",
+      "type": "video",
+      "title": "上电大四成绩单打印与成绩排名盖章全流程导览",
+      "filename": "suet-senior-transcript-ranking.mp4",
+      "url": "/api/media/suet-senior-transcript-ranking.mp4",
+      "posterUrl": "/api/media/suet-senior-transcript-ranking.png",
+      "mimeType": "video/mp4",
+      "durationSec": 18,
+      "width": 1280,
+      "height": 720,
+      "sizeBytes": 2549119,
+      "source": "seed",
+      "caption": "包含杨浦校区地图路径（杨浦图书馆 8F → 致远楼 908）、楼层定位剖面与必带材料清单"
+    },
+    "storyboard": [
+      {
+        "sceneNo": 1,
+        "durationSec": 3,
+        "title": "片头标题与制度溯源",
+        "visualPrompt": "深蓝科技网格背景，玻璃态卡片淡入，展示上海电力大学杨浦校区成绩单与排名盖章导览标题与制度文号。",
+        "overlayText": "上海电力大学 · 杨浦校区｜大四成绩单与成绩排名办理导览",
+        "narration": "依据《大四学年材料办理须知》，带你一分钟走通成绩单打印与排名盖章全流程。"
+      },
+      {
+        "sceneNo": 2,
+        "durationSec": 6,
+        "title": "杨浦校区动态路线导航",
+        "visualPrompt": "科技感校园平面地图，亮青色流光轨迹从杨浦图书馆动态延伸至致远楼，节点弹出脉冲定位圈。",
+        "overlayText": "路线：杨浦图书馆 8 楼 → 致远楼 908 室",
+        "narration": "先前往杨浦图书馆八楼自助打印纸质成绩单，再前往致远楼九零八找文文老师盖章。"
+      },
+      {
+        "sceneNo": 3,
+        "durationSec": 5,
+        "title": "双楼栋楼层立体剖面定位",
+        "visualPrompt": "左右双楼栋 8F 与 9F 电梯指示灯逐层点亮，高亮标注图书馆 8 楼自助打印区与致远楼 908 集中盖章时间。",
+        "overlayText": "杨浦图书馆 8F 自助打印｜致远楼 908 周二/周四下午集中盖章（次日后领）",
+        "narration": "纸质成绩单无需找辅导员；排名盖章固定在每周二、周四下午办理，次日后领取。"
+      },
+      {
+        "sceneNo": 4,
+        "durationSec": 4,
+        "title": "必带材料打勾盘点与绩点提醒",
+        "visualPrompt": "材料清单卡片依次弹出并触发翡翠绿勾选动效，底部亮起琥珀黄提醒横条。",
+        "overlayText": "☑ 纸质成绩单  ☑ 成绩排名个人证明  ⚠ 升学就业填报绩点须与成绩单完全一致",
+        "narration": "请务必核对升学与就业申报绩点，确保与官方成绩单完全一致。"
+      }
+    ],
+    "externalVideoPrompt": "Modern clean tech-blue motion graphics explainer video (16:9, 1280x720) for Shanghai University of Electric Power campus guide: animated isometric campus map route from Yangpu Library 8F self-service printer to Zhiyuan Building Room 908, crisp glassmorphism step cards, glowing cyan path line, emerald checklist animation, amber GPA accuracy reminder.",
+    "aiGenerated": false,
+    "updatedAt": "2026-09-01T08:00:00+08:00"
+  },
+  {
+    "id": "guide-suet-student-id-cert",
+    "title": "学生证补办、注册章与在读证明导览",
+    "subtitle": "行政楼 802 学生事务中心 ⇄ 致远楼 908 盖章领证 · 一网通办在读证明",
+    "category": "学籍证件与证明",
+    "docId": "doc-suet-senior-materials-2026",
+    "docTitle": "大四学年材料办理须知",
+    "docCode": "上电学工须知〔2026〕01号",
+    "targetCohorts": ["2023级大四", "2024级及以上", "全年级"],
+    "status": "active",
+    "triggerKeywords": [
+      "学生证",
+      "补办",
+      "学生证补办",
+      "注册章",
+      "注册盖章",
+      "在读证明",
+      "行政楼802",
+      "行政中心802",
+      "学生事务中心",
+      "火车票优惠卡",
+      "临港校区",
+      "学术楼",
+      "一网通办",
+      "桌台自助盖章"
+    ],
+    "campus": "杨浦校区 / 临港校区",
+    "serviceHours": "补办周期约 30 个工作日；常规学生证注册章可随时至致远楼 908 桌台自助盖章",
+    "contactInfo": "杨浦：行政中心 802 / 致远楼 908（文文老师 15821102966）｜临港：学术楼一楼大厅“本科生事务”窗口",
+    "importantWarnings": [
+      "学生证补办经学生处受理后约 30 个工作日返还学院写卡并盖注册章，请尽早办理。",
+      "常规学期注册章直接前往致远楼 908 桌台自助盖章，无需预约集中盖章时段。",
+      "申请在读证明电子版时，务必在一网通办备注栏填写个人邮箱以便系统自动发送。"
+    ],
+    "mapNodes": [
+      {
+        "id": "node-ehall-cert",
+        "name": "一网通办平台（在读证明）",
+        "campus": "线上平台",
+        "building": "上海电力大学一网通办",
+        "room": "【在读证明通用模板】",
+        "role": "online",
+        "actionSummary": "发起在读证明申请并通知辅导员审核，备注个人邮箱收电子版",
+        "x": 14,
+        "y": 24
+      },
+      {
+        "id": "node-admin-802",
+        "name": "行政中心 802（杨浦事务中心）",
+        "campus": "杨浦校区",
+        "building": "长阳校区行政中心",
+        "room": "802 室",
+        "floor": "8F",
+        "role": "start",
+        "actionSummary": "学生证补办窗口填表交件；领取纸质版在读证明",
+        "x": 40,
+        "y": 68
+      },
+      {
+        "id": "node-lingang-academic-1f",
+        "name": "学术楼一楼大厅（临港事务中心）",
+        "campus": "临港校区",
+        "building": "临港校区学术楼",
+        "room": "一楼大厅“本科生事务”窗口",
+        "floor": "1F",
+        "role": "waypoint",
+        "actionSummary": "临港校区学生证补办与本科生事务受理窗口",
+        "x": 48,
+        "y": 24
+      },
+      {
+        "id": "node-zhiyuan-908-id",
+        "name": "致远楼 908（学院审核 & 自助章）",
+        "campus": "杨浦校区",
+        "building": "致远楼",
+        "room": "908 室",
+        "floor": "9F",
+        "role": "destination",
+        "actionSummary": "学院审核盖章、补办 30 个工作日后写优惠卡领证；常规注册章桌台自助盖",
+        "contact": "文文老师 15821102966",
+        "x": 82,
+        "y": 48
+      }
+    ],
+    "materials": [
+      {
+        "id": "mat-ecard-id",
+        "name": "校园一卡通",
+        "required": true,
+        "sourceHint": "本人随身携带",
+        "note": "前往学生事务中心补办学生证核验身份必备"
+      },
+      {
+        "id": "mat-one-inch-photo",
+        "name": "一寸彩色免冠照片",
+        "required": true,
+        "sourceHint": "提前备好纸质版",
+        "note": "窗口现场粘贴于新学生证及《补办登记表》"
+      },
+      {
+        "id": "mat-railway-card",
+        "name": "火车票优惠卡（外地生按需）",
+        "required": false,
+        "sourceHint": "窗口同步领贴，30 个工作日后由学院统一写卡",
+        "note": "需购买学生优惠火车票的外地生一并办理"
+      },
+      {
+        "id": "mat-personal-email",
+        "name": "个人常用邮箱（在读证明电子版）",
+        "required": false,
+        "sourceHint": "一网通办【在读证明通用模板】备注栏填写",
+        "note": "审核通过后电子版直接发送至预留邮箱；纸质版至行政楼 802 获取"
+      }
+    ],
+    "steps": [
+      {
+        "stepNo": 1,
+        "title": "① 携材料至学生事务中心窗口填表",
+        "description": "携带一卡通、一寸彩色免冠照片到学生事务中心窗口（杨浦：长阳校区行政中心 802 室；临港：学术楼一楼大厅“本科生事务”窗口）填写《补办登记表》，现场领填学生证并贴照片与火车票优惠卡（外地）交工作人员。",
+        "location": "行政中心 802 室 / 临港学术楼一楼大厅",
+        "channel": "offline"
+      },
+      {
+        "stepNo": 2,
+        "title": "② 经办人员定期汇总送学院审核盖章",
+        "description": "学生事务中心经办人员定期将补办材料汇总送至学院，由学院完成审核、签字与盖章。",
+        "location": "学院学生工作办公室（致远楼 908）",
+        "channel": "offline"
+      },
+      {
+        "stepNo": 3,
+        "title": "③ 学校学生处正式受理",
+        "description": "学院审核完毕后交由学校学生处统一受理制证与注册备案。",
+        "location": "学生处",
+        "channel": "offline"
+      },
+      {
+        "stepNo": 4,
+        "title": "④ 30 个工作日后返还学院写卡与盖注册章",
+        "description": "约 30 个工作日后学生处将新证返还学院，由学院统一完成火车票优惠卡写卡并加盖注册章。",
+        "location": "学院学生工作办公室（致远楼 908）",
+        "channel": "offline",
+        "durationHint": "30 个工作日"
+      },
+      {
+        "stepNo": 5,
+        "title": "⑤ 至学院领取新证（常规注册章自助盖）",
+        "description": "学生前往致远楼 908 领取补办完成的新学生证。平时每学期加盖学生证注册章，可直接至致远楼 908 桌台自助盖章。",
+        "location": "杨浦校区 · 致远楼 908",
+        "channel": "offline"
+      },
+      {
+        "stepNo": 6,
+        "title": "附：在读证明线上与纸质办理",
+        "description": "登录一网通办选择【在读证明通用模板】发起申请 → 告知辅导员审核 → 备注栏填个人邮箱即可直接收到电子版；如需纸质版，前往学生事务中心（行政楼 802）领取。",
+        "location": "一网通办平台 / 行政楼 802",
+        "channel": "hybrid"
+      }
+    ],
+    "video": {
+      "id": "media-suet-student-id-cert",
+      "type": "video",
+      "title": "上电学生证补办与在读证明办理全流程导览",
+      "filename": "suet-student-id-certificate.mp4",
+      "url": "/api/media/suet-student-id-certificate.mp4",
+      "posterUrl": "/api/media/suet-student-id-certificate.png",
+      "mimeType": "video/mp4",
+      "durationSec": 20,
+      "width": 1280,
+      "height": 720,
+      "sizeBytes": 2825655,
+      "source": "seed",
+      "caption": "包含行政楼 802 ⇄ 致远楼 908 双楼导航、学生证补办 5 步流程图与在读证明申请要点"
+    },
+    "storyboard": [
+      {
+        "sceneNo": 1,
+        "durationSec": 3,
+        "title": "片头标题与服务范围",
+        "visualPrompt": "深邃蓝灰科技网格背景，玻璃态卡片展示学生证补办、注册章与在读证明导览标题。",
+        "overlayText": "上海电力大学 · 办事导览｜学生证补办、注册章与在读证明",
+        "narration": "学生证丢失补办、学期注册盖章和在读证明怎么跑最省时？一图看懂办理路径。"
+      },
+      {
+        "sceneNo": 2,
+        "durationSec": 6,
+        "title": "双楼栋定位与临港校区指引",
+        "visualPrompt": "杨浦校区地图高亮流光双向连线行政中心 802 与致远楼 908，右侧楼层电梯动画定位 8F 与 9F，角落注记临港校区窗口。",
+        "overlayText": "行政中心 802（学生事务中心）⇄ 致远楼 908（学院盖章 & 桌台自助注册章）",
+        "narration": "杨浦校区在长阳行政中心 802 受理，临港校区在学术楼一楼大厅本科生事务窗口。"
+      },
+      {
+        "sceneNo": 3,
+        "durationSec": 6,
+        "title": "学生证补办 5 步动态流程图",
+        "visualPrompt": "横向 5 节点流光流程图依次点亮，清晰标注 30 个工作日周期、火车票优惠卡写卡与致远楼 908 桌台自助盖章。",
+        "overlayText": "① 事务中心填表 → ② 学院审核 → ③ 学生处受理 → ④ 30工作日返院写卡盖章 → ⑤ 学院领取",
+        "narration": "补办实行五步试行流程，学生处受理约三十个工作日后返还学院写卡盖章，再由本人领取。"
+      },
+      {
+        "sceneNo": 4,
+        "durationSec": 5,
+        "title": "随身材料与在读证明线上要点",
+        "visualPrompt": "清单卡片逐条勾选一卡通、一寸照片与在读证明一网通办邮箱备注提示。",
+        "overlayText": "☑ 一卡通  ☑ 一寸彩色免冠照片  ☑ 一网通办【在读证明通用模板】备注邮箱收电子版",
+        "narration": "办理在读证明请在一网通办选择通用模板并备注个人邮箱，纸质版前往行政楼 802 领取。"
+      }
+    ],
+    "externalVideoPrompt": "Sleek futuristic tech-blue campus explainer video (16:9, 1280x720) for Shanghai University of Electric Power student ID replacement and enrollment certificate: animated two-building map connecting Admin Building 802 and Zhiyuan Building 908, glowing 5-step process pipeline highlighting 30 working days, checklist animation for campus card, 1-inch photo, and online e-hall email delivery.",
+    "aiGenerated": false,
+    "updatedAt": "2026-09-01T08:00:00+08:00"
+  },
+  {
+    "id": "guide-suet-employment-docs",
+    "title": "就业推荐表、政审表与三方协议办理导览",
+    "subtitle": "就业信息网线上填报 → 致远楼 908 审核打印领表 · 录取新生名册咨询",
+    "category": "毕业就业与政审",
+    "docId": "doc-suet-senior-materials-2026",
+    "docTitle": "大四学年材料办理须知",
+    "docCode": "上电学工须知〔2026〕01号",
+    "targetCohorts": ["2023级大四", "2024级及以上", "全年级"],
+    "status": "active",
+    "triggerKeywords": [
+      "就业推荐表",
+      "三方协议",
+      "就业三方协议",
+      "政审表",
+      "政审",
+      "就业信息网",
+      "招生就业",
+      "本科录取新生名册",
+      "录取名册",
+      "021-35303781"
+    ],
+    "campus": "线上平台 / 杨浦校区",
+    "serviceHours": "固定审批/盖章：每周二、周四下午（次日后领取材料）",
+    "contactInfo": "杨浦校区致远楼 908 · 文文老师 15821102966｜录取名册专线：021-35303781",
+    "importantWarnings": [
+      "就业三方协议纸质版与电子版二者选其一，不可同时持有。",
+      "政审表请先将草拟完善的电子版发送给文文老师审核，再携纸质版至致远楼 908 盖章。",
+      "所有升学与就业材料中填写的绩点必须与官方成绩单保持完全一致。"
+    ],
+    "mapNodes": [
+      {
+        "id": "node-shiep-career-portal",
+        "name": "上电就业信息网（线上）",
+        "campus": "线上平台",
+        "building": "上海电力大学官网 → 招生就业 → 就业信息网",
+        "room": "学生登录 → 就业推荐表",
+        "role": "start",
+        "actionSummary": "在线完整填写就业推荐表并提交，联系辅导员线上审核",
+        "x": 18,
+        "y": 36
+      },
+      {
+        "id": "node-zhiyuan-908-employment",
+        "name": "致远楼 908（辅导员办公室）",
+        "campus": "杨浦校区",
+        "building": "致远楼",
+        "room": "908 室",
+        "floor": "9F",
+        "role": "destination",
+        "actionSummary": "打印纸质就业推荐表、领取纸质三方协议、政审表纸质盖章",
+        "hours": "每周二、周四下午集中审批/盖章（次日后领取材料）",
+        "contact": "文文老师 15821102966",
+        "x": 62,
+        "y": 56
+      },
+      {
+        "id": "node-admission-hotline",
+        "name": "本科录取新生名册咨询专线",
+        "campus": "线上平台",
+        "building": "学校招生与档案核验通道",
+        "room": "电话咨询 021-35303781",
+        "role": "online",
+        "actionSummary": "咨询办理含本人详细录取信息并加盖学校公章的《本科录取新生名册》",
+        "contact": "021-35303781",
+        "x": 84,
+        "y": 26
+      }
+    ],
+    "materials": [
+      {
+        "id": "mat-employment-rec-online",
+        "name": "就业推荐表线上填报记录",
+        "required": true,
+        "sourceHint": "上海电力大学官网 → 招生就业 → 就业信息网 → 学生登录 → 就业推荐表",
+        "note": "需先线上填写完整提交并联系辅导员审核，再到办公室打印纸质版"
+      },
+      {
+        "id": "mat-zhengshen-files",
+        "name": "政审表（电子版预审 + 纸质版盖章）",
+        "required": false,
+        "sourceHint": "模板一般由对方单位提供，学生先草拟完善",
+        "note": "先发电子版给文文老师审核，再携带纸质版于周二/周四下午至致远楼 908 盖章"
+      },
+      {
+        "id": "mat-tripartite-choice",
+        "name": "就业三方协议（纸质/电子二选一）",
+        "required": false,
+        "sourceHint": "纸质版至致远楼 908 辅导员办公室领取；电子版网申另行通知",
+        "note": "纸质版、电子版二者选其一，严禁同时持有"
+      },
+      {
+        "id": "mat-admission-roster",
+        "name": "本科录取新生名册（加盖学校公章）",
+        "required": false,
+        "sourceHint": "拨打 021-35303781 电话咨询办理",
+        "note": "落户或政审需要详细录取信息公章件时使用"
+      }
+    ],
+    "steps": [
+      {
+        "stepNo": 1,
+        "title": "就业推荐表：官网线上填报并请辅导员审核",
+        "description": "进入「上海电力大学官网 → 招生就业 → 就业信息网 → 学生登录 → 就业推荐表」，本人线上填写完整并提交，随后联系辅导员完成线上审核。",
+        "location": "上海电力大学就业信息网",
+        "channel": "online"
+      },
+      {
+        "stepNo": 2,
+        "title": "政审表：先发电子版预审，再携纸质版盖章",
+        "description": "使用对方单位提供的政审表模板草拟完善内容，先将电子版发给文文老师确认，再于每周二、周四下午携带纸质版到致远楼 908 盖章（次日后领取）。",
+        "location": "线上预审 → 杨浦校区致远楼 908",
+        "channel": "hybrid"
+      },
+      {
+        "stepNo": 3,
+        "title": "打印就业推荐表与领取三方协议",
+        "description": "就业推荐表线上审核通过后至致远楼 908 辅导员办公室打印纸质版；纸质版就业三方协议同步在办公室领取（电子版网申另行通知，纸质与电子仅可二选一）。",
+        "location": "杨浦校区 · 致远楼 908（文文老师 15821102966）",
+        "channel": "offline",
+        "note": "纸质版、电子版三方协议不可同时持有"
+      },
+      {
+        "stepNo": 4,
+        "title": "本科录取新生名册：致电专线咨询",
+        "description": "如升学、政审或落户需提供含本人详细录取信息并加盖学校公章的《本科录取新生名册》，请直接拨打 021-35303781 咨询办理流程。",
+        "location": "咨询电话 021-35303781",
+        "channel": "online"
+      }
+    ],
+    "storyboard": [
+      {
+        "sceneNo": 1,
+        "durationSec": 4,
+        "title": "毕业就业高频材料总览",
+        "visualPrompt": "深蓝科技界面卡片依次展开就业推荐表、政审表、三方协议、录取新生名册四项入口。",
+        "overlayText": "上海电力大学 · 就业推荐表 / 政审表 / 三方协议办理指南"
+      },
+      {
+        "sceneNo": 2,
+        "durationSec": 6,
+        "title": "就业推荐表与三方协议路径",
+        "visualPrompt": "屏幕演示官网→招生就业→就业信息网→学生登录路径，动态连接致远楼 908 打印与领表节点，弹出“纸质/电子二选一”醒目标签。",
+        "overlayText": "线上填报审核 → 致远楼 908 打印领表｜⚠ 三方协议纸质/电子二选一"
+      },
+      {
+        "sceneNo": 3,
+        "durationSec": 6,
+        "title": "政审表预审与录取名册热线",
+        "visualPrompt": "电子版发送至文文老师预审后流转至致远楼 908 周二/周四下午盖章，右下角展示 021-35303781 录取名册热线卡。",
+        "overlayText": "政审表先发电子版给文文老师 → 纸质版至致远楼 908 盖章｜录取名册：021-35303781"
+      }
+    ],
+    "externalVideoPrompt": "Clean modern university service motion graphics (16:9, 1280x720) for graduate employment documents at Shanghai University of Electric Power: animated portal click path for recommendation form, Zhiyuan Building 908 stamp schedule card, warning badge that paper and electronic tripartite agreements are mutually exclusive, and hotline card 021-35303781.",
+    "aiGenerated": false,
+    "updatedAt": "2026-09-01T08:00:00+08:00"
+  }
+]

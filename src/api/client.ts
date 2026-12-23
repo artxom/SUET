@@ -1,16 +1,27 @@
 import type {
   AuditLogEntry,
+  BootstrapResponse,
+  CampusProcessGuide,
   ChatRequest,
   ChatResponse,
+  ChatStreamEvent,
+  ChatUsageSummary,
   CollegeConfig,
   DocumentStatus,
-  FormSchema,
   FormSubmissionRecord,
+  GuideMediaAsset,
+  LlmAdminConfig,
+  LlmConfigUpdateRequest,
+  LlmProviderPreset,
+  LlmTestResult,
+  LlmUsageStats,
   PolicyChunk,
   PolicyDocument,
   SystemStatus,
   VerifiedQA,
 } from '@shared/types';
+
+export type { BootstrapResponse };
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -27,12 +38,6 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export interface BootstrapResponse {
-  college: CollegeConfig;
-  forms: FormSchema[];
-  status: SystemStatus;
-}
-
 export function fetchBootstrap() {
   return requestJson<BootstrapResponse>('/api/bootstrap');
 }
@@ -43,6 +48,222 @@ export function sendChatMessage(payload: ChatRequest) {
     body: JSON.stringify(payload),
   });
 }
+
+function extractSseDataLines(block: string): string | null {
+  const lines = block.split(/\r?\n/);
+  const dataLines: string[] = [];
+  for (const line of lines) {
+    if (line.startsWith('data:')) {
+      const value = line.slice(5);
+      dataLines.push(value.startsWith(' ') ? value.slice(1) : value);
+    }
+  }
+  if (dataLines.length === 0) return null;
+  const payload = dataLines.join('\n').trim();
+  if (!payload || payload === '[DONE]') return null;
+  return payload;
+}
+
+export async function streamChatMessage(
+  req: ChatRequest,
+  handlers: { onEvent: (ev: ChatStreamEvent) => void; signal?: AbortSignal }
+): Promise<ChatResponse> {
+  const res = await fetch('/api/chat/stream', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+    },
+    body: JSON.stringify(req),
+    signal: handlers.signal,
+  });
+
+  if (!res.ok) {
+    const errData = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(errData.error || `流式对话连接失败 (${res.status})`);
+  }
+
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.includes('text/event-stream')) {
+    throw new Error(`服务端未返回流式响应 (${contentType || 'unknown'})，需要降级为标准请求`);
+  }
+
+  if (!res.body) {
+    throw new Error('当前浏览器环境不支持 ReadableStream 流式读取');
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let finalResponse: ChatResponse | null = null;
+
+  const processEventBlock = (block: string) => {
+    const payload = extractSseDataLines(block);
+    if (!payload) return;
+    let parsed: ChatStreamEvent;
+    try {
+      parsed = JSON.parse(payload) as ChatStreamEvent;
+    } catch {
+      return;
+    }
+    handlers.onEvent(parsed);
+    if (parsed.type === 'error') {
+      throw new Error(parsed.error || '流式对话处理失败');
+    }
+    if (parsed.type === 'done') {
+      finalResponse = parsed.response;
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() ?? '';
+      for (const block of blocks) {
+        if (block.trim()) {
+          processEventBlock(block);
+        }
+      }
+    }
+
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      for (const block of buffer.split(/\r?\n\r?\n/)) {
+        if (block.trim()) {
+          processEventBlock(block);
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (!finalResponse) {
+    throw new Error('流式响应提前结束，未收到完整回答数据');
+  }
+  return finalResponse;
+}
+
+// =============================
+// 辅导员端大模型配置与计费统计
+// =============================
+
+export function fetchLlmConfig() {
+  return requestJson<{ config: LlmAdminConfig; presets: LlmProviderPreset[] }>('/api/llm/config');
+}
+
+export function updateLlmConfig(payload: LlmConfigUpdateRequest) {
+  return requestJson<{ config: LlmAdminConfig; status: SystemStatus }>('/api/llm/config', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function testLlmConnection(payload?: LlmConfigUpdateRequest) {
+  return requestJson<LlmTestResult>('/api/llm/test', {
+    method: 'POST',
+    body: JSON.stringify(payload ?? {}),
+  });
+}
+
+export function fetchLlmUsage() {
+  return requestJson<{ stats: LlmUsageStats }>('/api/llm/usage');
+}
+
+export function resetLlmUsage() {
+  return requestJson<{ stats: LlmUsageStats }>('/api/llm/usage/reset', {
+    method: 'POST',
+  });
+}
+
+// =============================
+// 办事导览、AI 生成与本地视频上传
+// =============================
+
+export function fetchGuides() {
+  return requestJson<{ guides: CampusProcessGuide[] }>('/api/guides');
+}
+
+export function createGuide(payload: Partial<CampusProcessGuide>) {
+  return requestJson<{ guide: CampusProcessGuide; status: SystemStatus }>('/api/guides', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateGuide(id: string, payload: Partial<CampusProcessGuide>) {
+  return requestJson<{ guide: CampusProcessGuide; status: SystemStatus }>(
+    `/api/guides/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function deleteGuide(id: string) {
+  return requestJson<{ ok: boolean; status: SystemStatus }>(
+    `/api/guides/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+    }
+  );
+}
+
+export function generateAiGuide(payload: {
+  docId?: string;
+  topic?: string;
+  rawText?: string;
+  targetCohorts?: string[];
+}) {
+  return requestJson<{
+    guideDraft: Omit<CampusProcessGuide, 'id' | 'updatedAt'>;
+    usage?: ChatUsageSummary;
+    mode: 'live_llm' | 'offline_demo';
+  }>('/api/guides/generate', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function uploadGuideMedia(
+  file: File,
+  meta?: { title?: string; guideId?: string }
+): Promise<{ media: GuideMediaAsset; guide?: CampusProcessGuide; status: SystemStatus }> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/octet-stream',
+    'X-File-Name': encodeURIComponent(file.name),
+  };
+  if (meta?.title) {
+    headers['X-Media-Title'] = encodeURIComponent(meta.title);
+  }
+  if (meta?.guideId) {
+    headers['X-Guide-Id'] = meta.guideId;
+  }
+  if (file.type) {
+    headers['X-Mime-Type'] = file.type;
+  }
+
+  const res = await fetch('/api/media/upload', {
+    method: 'POST',
+    headers,
+    body: file,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || `媒体文件上传失败 (${res.status})`);
+  }
+  return data as { media: GuideMediaAsset; guide?: CampusProcessGuide; status: SystemStatus };
+}
+
+// =============================
+// 制度治理、核准 QA、审计与加密表单
+// =============================
 
 export function fetchPolicies() {
   return requestJson<{ policies: PolicyDocument[] }>('/api/policies');

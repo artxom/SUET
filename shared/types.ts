@@ -138,10 +138,168 @@ export interface ExpiredDocNotice {
   academicYear: string;
 }
 
+// =============================
+// 结构化办事导览与视频资产契约
+// =============================
+
+export interface CampusMapNode {
+  id: string;
+  name: string;
+  campus: '杨浦校区' | '临港校区' | '线上平台' | string;
+  building: string;
+  room?: string;
+  floor?: string;
+  role: 'start' | 'waypoint' | 'destination' | 'online';
+  actionSummary: string;
+  hours?: string;
+  contact?: string;
+  /** 归一化校园平面图坐标 (0-100) */
+  x: number;
+  y: number;
+}
+
+export interface GuideStep {
+  stepNo: number;
+  title: string;
+  description: string;
+  location?: string;
+  channel?: 'online' | 'offline' | 'hybrid';
+  durationHint?: string;
+  note?: string;
+}
+
+export interface MaterialCheckItem {
+  id: string;
+  name: string;
+  required: boolean;
+  sourceHint: string;
+  note?: string;
+}
+
+export interface GuideMediaAsset {
+  id: string;
+  type: 'video' | 'image';
+  title: string;
+  filename: string;
+  url: string;
+  posterUrl?: string;
+  mimeType: string;
+  durationSec?: number;
+  width?: number;
+  height?: number;
+  sizeBytes?: number;
+  source: 'seed' | 'uploaded' | 'external';
+  caption?: string;
+  uploadedAt?: string;
+}
+
+export interface VideoStoryboardScene {
+  sceneNo: number;
+  durationSec: number;
+  title: string;
+  visualPrompt: string;
+  overlayText: string;
+  narration?: string;
+}
+
+export interface CampusProcessGuide {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  docId?: string;
+  docTitle?: string;
+  docCode?: string;
+  targetCohorts: string[];
+  status: DocumentStatus;
+  triggerKeywords: string[];
+  campus: string;
+  serviceHours?: string;
+  contactInfo?: string;
+  importantWarnings: string[];
+  mapNodes: CampusMapNode[];
+  materials: MaterialCheckItem[];
+  steps: GuideStep[];
+  video?: GuideMediaAsset;
+  mediaAssets?: GuideMediaAsset[];
+  storyboard?: VideoStoryboardScene[];
+  externalVideoPrompt?: string;
+  aiGenerated?: boolean;
+  updatedAt: string;
+}
+
+// =============================
+// 实时思考轨迹与 SSE 流式协议
+// =============================
+
+export type TraceStepStage =
+  | 'guardrail'
+  | 'version_filter'
+  | 'retrieval'
+  | 'thinking'
+  | 'media_match'
+  | 'output_check';
+
+export interface TraceStep {
+  id: string;
+  stage: TraceStepStage;
+  label: string;
+  detail?: string;
+  status: 'running' | 'done' | 'warning' | 'blocked';
+  durationMs?: number;
+  timestamp?: string;
+}
+
+export interface ChatUsageSummary {
+  provider: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  reasoningTokens?: number;
+  cachedInputTokens?: number;
+  totalTokens: number;
+  estimatedCost: number;
+  currency: 'CNY' | 'USD';
+  savedByVerifiedQA?: boolean;
+}
+
+export type ChatStreamEvent =
+  | {
+      type: 'trace';
+      step: TraceStep;
+    }
+  | {
+      type: 'meta';
+      citations?: Citation[];
+      filteredOutExpiredDocs?: ExpiredDocNotice[];
+      matchedGuides?: CampusProcessGuide[];
+      suggestedForm?: FormSchema;
+      llmMode?: 'live_llm' | 'offline_demo';
+      llmProvider?: string;
+    }
+  | {
+      type: 'reasoning_delta';
+      delta: string;
+    }
+  | {
+      type: 'answer_delta';
+      delta: string;
+    }
+  | {
+      type: 'done';
+      response: ChatResponse;
+    }
+  | {
+      type: 'error';
+      error: string;
+      code?: string;
+    };
+
 export interface ChatRequest {
   message: string;
   cohort: string;
   history?: { role: 'user' | 'assistant'; content: string }[];
+  enableReasoning?: boolean;
 }
 
 export interface ChatResponse {
@@ -164,7 +322,176 @@ export interface ChatResponse {
   llmMode: 'live_llm' | 'offline_demo';
   llmProvider: string;
   processingMs: number;
+  reasoning?: string;
+  traceSteps?: TraceStep[];
+  matchedGuides?: CampusProcessGuide[];
+  usage?: ChatUsageSummary;
 }
+
+// =============================
+// 辅导员端大模型接入与计费统计
+// =============================
+
+export type LlmProviderPresetId =
+  | 'deepseek'
+  | 'dashscope'
+  | 'volcengine'
+  | 'siliconflow'
+  | 'moonshot'
+  | 'openai'
+  | 'gemini'
+  | 'custom';
+
+export interface LlmPresetModelOption {
+  id: string;
+  label: string;
+  supportsReasoning?: boolean;
+  inputPricePer1M: number;
+  outputPricePer1M: number;
+  cacheHitInputPricePer1M?: number;
+  currency: 'CNY' | 'USD';
+}
+
+export interface LlmProviderPreset {
+  id: LlmProviderPresetId;
+  name: string;
+  baseUrl: string;
+  defaultModel: string;
+  models: LlmPresetModelOption[];
+}
+
+export interface LlmPricingConfig {
+  currency: 'CNY' | 'USD';
+  inputPricePer1M: number;
+  outputPricePer1M: number;
+  cacheHitInputPricePer1M?: number;
+  monthlyBudgetLimit?: number;
+  fallbackOfflineOnBudgetExceeded?: boolean;
+}
+
+export interface LlmAdminConfig {
+  enabled: boolean;
+  presetId: LlmProviderPresetId;
+  providerName: string;
+  baseUrl: string;
+  model: string;
+  hasApiKey: boolean;
+  apiKeyMasked: string;
+  apiKeySource: 'vault' | 'env' | 'none';
+  temperature: number;
+  maxTokens: number;
+  timeoutMs: number;
+  enableStreaming: boolean;
+  enableReasoning: boolean;
+  polishVerifiedQAWithLlm: boolean;
+  pricing: LlmPricingConfig;
+  updatedAt: string;
+}
+
+export interface LlmConfigUpdateRequest {
+  enabled?: boolean;
+  presetId?: LlmProviderPresetId;
+  providerName?: string;
+  baseUrl?: string;
+  model?: string;
+  apiKey?: string;
+  clearApiKey?: boolean;
+  temperature?: number;
+  maxTokens?: number;
+  timeoutMs?: number;
+  enableStreaming?: boolean;
+  enableReasoning?: boolean;
+  polishVerifiedQAWithLlm?: boolean;
+  pricing?: Partial<LlmPricingConfig>;
+}
+
+export interface LlmTestResult {
+  ok: boolean;
+  providerName: string;
+  model: string;
+  latencyMs: number;
+  supportsReasoning?: boolean;
+  sampleAnswer?: string;
+  sampleReasoning?: string;
+  usage?: ChatUsageSummary;
+  error?: string;
+  testedAt: string;
+}
+
+export type LlmUsageScene = 'student_chat' | 'guide_generation' | 'connectivity_test';
+
+export interface LlmUsageRecord {
+  id: string;
+  timestamp: string;
+  scene: LlmUsageScene;
+  cohort?: string;
+  providerName: string;
+  model: string;
+  mode: 'live_llm' | 'verified_qa_bypass' | 'offline_fallback' | 'guardrail_blocked';
+  inputTokens: number;
+  outputTokens: number;
+  reasoningTokens: number;
+  cachedInputTokens?: number;
+  totalTokens: number;
+  estimatedCost: number;
+  currency: 'CNY' | 'USD';
+  latencyMs: number;
+  success: boolean;
+  errorMessage?: string;
+}
+
+export interface LlmUsageDailyPoint {
+  date: string;
+  requests: number;
+  liveRequests: number;
+  verifiedQAHits: number;
+  totalTokens: number;
+  estimatedCost: number;
+}
+
+export interface LlmUsageModelBreakdown {
+  providerName: string;
+  model: string;
+  requests: number;
+  inputTokens: number;
+  outputTokens: number;
+  reasoningTokens: number;
+  totalTokens: number;
+  estimatedCost: number;
+  avgLatencyMs: number;
+}
+
+export interface LlmUsageStats {
+  currency: 'CNY' | 'USD';
+  totalRequests: number;
+  liveRequests: number;
+  verifiedQAHits: number;
+  offlineFallbackCount: number;
+  estimatedSavedTokens: number;
+  estimatedSavedCost: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalReasoningTokens: number;
+  totalTokens: number;
+  totalEstimatedCost: number;
+  todayRequests: number;
+  todayLiveRequests: number;
+  todayTokens: number;
+  todayEstimatedCost: number;
+  monthEstimatedCost: number;
+  monthlyBudgetLimit?: number;
+  budgetUsageRatio: number;
+  budgetExceeded: boolean;
+  avgLatencyMs: number;
+  dailyTrend: LlmUsageDailyPoint[];
+  byModel: LlmUsageModelBreakdown[];
+  recentRecords: LlmUsageRecord[];
+  updatedAt: string;
+}
+
+// =============================
+// 审计日志、隐私台账与系统状态
+// =============================
 
 export interface AuditLogEntry {
   id: string;
@@ -198,6 +525,8 @@ export interface SystemStatus {
   llmMode: 'live_llm' | 'offline_demo';
   llmProvider: string;
   llmModel: string;
+  enableReasoning?: boolean;
+  enableStreaming?: boolean;
   externalPlatformName: string;
   externalWebhookConfigured: boolean;
   stats: {
@@ -207,5 +536,17 @@ export interface SystemStatus {
     activeVerifiedQAs: number;
     auditBlockedCount: number;
     formSubmissionCount: number;
+    guideCount?: number;
+    videoGuideCount?: number;
+    totalTokensUsed?: number;
+    totalEstimatedCost?: number;
+    billingCurrency?: 'CNY' | 'USD';
   };
+}
+
+export interface BootstrapResponse {
+  college: CollegeConfig;
+  forms: FormSchema[];
+  guides?: CampusProcessGuide[];
+  status: SystemStatus;
 }

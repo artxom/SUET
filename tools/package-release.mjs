@@ -2,9 +2,9 @@
 /**
  * Clean release packager for campus-counselor-agent-h5.
  *
- * Stages only compiled runtime assets, read-only seed JSONs, dependency manifests,
- * env template, and release docs into a clean tarball, generates SHA256SUMS.txt,
- * and self-verifies the archive listing against forbidden files.
+ * Stages only compiled runtime assets, read-only seed JSONs, seed media assets,
+ * dependency manifests, env template, and release docs into a clean tarball,
+ * generates SHA256SUMS.txt, and self-verifies the archive listing against forbidden files.
  */
 
 import crypto from 'node:crypto';
@@ -26,9 +26,12 @@ const REQUIRED_DIST_FILES = [
 const SEED_FILES = [
   'data/college.json',
   'data/forms.json',
+  'data/guides.json',
   'data/policies.json',
   'data/verifiedQAs.json',
 ];
+
+const ALLOWED_SEED_MEDIA_EXTS = new Set(['.mp4', '.png', '.webp', '.gif']);
 
 const ROOT_FILES = [
   'package.json',
@@ -95,6 +98,31 @@ function copyFilteredDir(srcDir, destDir) {
       fs.copyFileSync(srcPath, destPath);
     }
   }
+}
+
+function copySeedMediaAssets(srcDir, destDir) {
+  const copiedRelPaths = [];
+  if (!fs.existsSync(srcDir)) {
+    return copiedRelPaths;
+  }
+
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    if (entry.name === '.DS_Store' || entry.name.startsWith('._') || entry.name.startsWith('.')) {
+      continue;
+    }
+    if (!entry.isFile()) {
+      continue;
+    }
+    const ext = path.extname(entry.name).toLowerCase();
+    if (!ALLOWED_SEED_MEDIA_EXTS.has(ext)) {
+      continue;
+    }
+    fs.mkdirSync(destDir, { recursive: true });
+    fs.copyFileSync(path.join(srcDir, entry.name), path.join(destDir, entry.name));
+    copiedRelPaths.push(`data/media/${entry.name}`);
+  }
+
+  return copiedRelPaths.sort();
 }
 
 function copyFileToStage(relPath, stageDir) {
@@ -178,6 +206,10 @@ function main() {
     for (const rel of SEED_FILES) {
       copyFileToStage(rel, stageDir);
     }
+    const stagedSeedMedia = copySeedMediaAssets(
+      path.join(ROOT_DIR, 'data', 'media'),
+      path.join(stageDir, 'data', 'media'),
+    );
     for (const rel of ROOT_FILES) {
       copyFileToStage(rel, stageDir);
     }
@@ -210,6 +242,7 @@ function main() {
     const requiredArchiveEntries = [
       ...REQUIRED_DIST_FILES,
       ...SEED_FILES,
+      ...stagedSeedMedia,
       ...ROOT_FILES,
     ];
     for (const required of requiredArchiveEntries) {
@@ -235,7 +268,7 @@ function main() {
 
     const sizeKiB = (fs.statSync(tarballPath).size / 1024).toFixed(1);
     console.log(
-      `[PACKAGE] OK archive=release/${tarballName} size=${sizeKiB}KiB entries=${entries.length} sha256=${digest}`,
+      `[PACKAGE] OK archive=release/${tarballName} size=${sizeKiB}KiB entries=${entries.length} media=${stagedSeedMedia.length} sha256=${digest}`,
     );
   } finally {
     fs.rmSync(stageDir, { recursive: true, force: true });

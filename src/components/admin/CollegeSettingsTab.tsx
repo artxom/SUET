@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, RotateCcw, Save } from 'lucide-react';
+import { ArrowRight, Cpu, RotateCcw, Save } from 'lucide-react';
 import type { CollegeConfig, SystemStatus } from '@shared/types';
 import { resetDemoData, updateCollegeConfig } from '../../api/client';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -10,6 +10,7 @@ interface CollegeSettingsTabProps {
   onCollegeUpdated: (college: CollegeConfig) => void;
   onRefresh: () => Promise<void>;
   onToast: (message: string, tone?: 'info' | 'error') => void;
+  onOpenLlmConfig?: () => void;
 }
 
 export const CollegeSettingsTab: React.FC<CollegeSettingsTabProps> = ({
@@ -18,6 +19,7 @@ export const CollegeSettingsTab: React.FC<CollegeSettingsTabProps> = ({
   onCollegeUpdated,
   onRefresh,
   onToast,
+  onOpenLlmConfig,
 }) => {
   const [uniName, setUniName] = useState(college.universityName);
   const [colName, setColName] = useState(college.collegeName);
@@ -168,47 +170,69 @@ export const CollegeSettingsTab: React.FC<CollegeSettingsTabProps> = ({
           </div>
         </form>
 
-        {/* Runtime Status */}
-        <div className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">运行状态</h3>
+        {/* Runtime Status & Model Entry */}
+        <div className="flex flex-col justify-between space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">运行状态</h3>
 
-          <dl className="overflow-hidden rounded-xl border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] text-xs">
-            <div className="flex justify-between gap-4 px-3.5 py-2.5">
-              <dt className="text-[var(--text-muted)]">检索模式</dt>
-              <dd className="font-medium text-[var(--text-primary)]">
-                {status.llmMode === 'live_llm' ? '在线模型 + 条款检索' : '本地离线条款引擎'}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4 px-3.5 py-2.5">
-              <dt className="text-[var(--text-muted)]">模型提供方</dt>
-              <dd className="font-medium text-[var(--text-primary)]">{status.llmProvider}</dd>
-            </div>
-            <div className="flex justify-between gap-4 px-3.5 py-2.5">
-              <dt className="text-[var(--text-muted)]">当前模型</dt>
-              <dd className="font-mono text-[var(--text-secondary)]">{status.llmModel}</dd>
-            </div>
-            <div className="flex justify-between gap-4 px-3.5 py-2.5">
-              <dt className="text-[var(--text-muted)]">表单同步目标</dt>
-              <dd className="text-right font-medium text-[var(--text-primary)]">
-                {status.externalPlatformName}
-              </dd>
-            </div>
-          </dl>
-
-          <details className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-medium text-[var(--text-secondary)]">
-              <span>环境变量配置</span>
-              <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="border-t border-[var(--border-subtle)] p-3.5">
-              <div className="rounded-lg bg-[var(--bg-code)] p-3 font-mono text-[11px] leading-6 text-[var(--text-code)]">
-                <div>LLM_API_KEY=your_api_key</div>
-                <div>LLM_BASE_URL=https://api.deepseek.com/v1</div>
-                <div>LLM_MODEL=deepseek-chat</div>
-                <div>LLM_PROVIDER_NAME=DeepSeek</div>
+            <dl className="overflow-hidden rounded-xl border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] text-xs">
+              <div className="flex justify-between gap-4 px-3.5 py-2.5">
+                <dt className="text-[var(--text-muted)]">检索模式</dt>
+                <dd className="font-medium text-[var(--text-primary)]">
+                  {status.llmMode === 'live_llm' ? '在线模型 + 条款检索' : '本地离线条款引擎'}
+                </dd>
               </div>
+              <div className="flex justify-between gap-4 px-3.5 py-2.5">
+                <dt className="text-[var(--text-muted)]">模型提供方</dt>
+                <dd className="font-medium text-[var(--text-primary)]">{status.llmProvider}</dd>
+              </div>
+              <div className="flex justify-between gap-4 px-3.5 py-2.5">
+                <dt className="text-[var(--text-muted)]">当前模型</dt>
+                <dd className="font-mono text-[var(--text-secondary)]">{status.llmModel}</dd>
+              </div>
+              <div className="flex justify-between gap-4 px-3.5 py-2.5">
+                <dt className="text-[var(--text-muted)]">交互能力</dt>
+                <dd className="font-medium text-[var(--text-secondary)]">
+                  {[
+                    status.enableStreaming !== false ? 'SSE 流式' : '标准响应',
+                    status.enableReasoning !== false ? '深度思考' : '常规输出',
+                  ].join(' · ')}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 px-3.5 py-2.5">
+                <dt className="text-[var(--text-muted)]">表单同步目标</dt>
+                <dd className="text-right font-medium text-[var(--text-primary)]">
+                  {status.externalPlatformName}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          {onOpenLlmConfig && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+                  <Cpu className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[var(--text-primary)]">
+                    大模型与 API Key 热配置
+                  </div>
+                  <div className="truncate text-[11px] text-[var(--text-muted)]">
+                    密钥经 AES-256-GCM 加密存于本机保险箱，支持在线切换厂商
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenLlmConfig}
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)] shadow-[var(--shadow-card)] transition hover:bg-[var(--accent-soft)]"
+              >
+                模型接入
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
-          </details>
+          )}
         </div>
       </div>
 
