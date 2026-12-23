@@ -19,32 +19,20 @@ import { StudentChatView } from './components/StudentChatView';
 import { AdminWorkbench } from './components/AdminWorkbench';
 import {
   applyTheme,
-  getInitialTheme,
-  hasStoredThemePreference,
+  getInitialThemeForView,
+  parseHashToView,
+  viewToHash,
+  type AppView,
   type ThemeMode,
 } from './utils/theme';
 
-export type AppView = 'home' | 'student' | 'debug' | 'admin';
-
-function parseHashToView(hash: string): AppView {
-  const pathPart = hash.replace(/^#/, '').split('?')[0] ?? '';
-  const normalized = pathPart.replace(/\/+$/, '').toLowerCase();
-  if (normalized === '/student' || normalized === 'student') return 'student';
-  if (normalized === '/debug' || normalized === 'debug') return 'debug';
-  if (normalized === '/admin' || normalized === 'admin') return 'admin';
-  return 'home';
-}
-
-function viewToHash(view: AppView): string {
-  if (view === 'student') return '#/student';
-  if (view === 'debug') return '#/debug';
-  if (view === 'admin') return '#/admin';
-  return '#/';
-}
+export type { AppView };
 
 export const App: React.FC = () => {
   const [view, setView] = useState<AppView>(() => parseHashToView(window.location.hash));
-  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
+  const [theme, setTheme] = useState<ThemeMode>(() =>
+    getInitialThemeForView(parseHashToView(window.location.hash)),
+  );
   const [demoMode, setDemoMode] = useState(false);
   const [college, setCollege] = useState<CollegeConfig | null>(null);
   const [forms, setForms] = useState<FormSchema[]>([]);
@@ -54,14 +42,21 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const handleHashChange = () => {
-      setView(parseHashToView(window.location.hash));
+      const nextView = parseHashToView(window.location.hash);
+      const nextTheme = getInitialThemeForView(nextView);
+      applyTheme(nextTheme, false);
+      setView(nextView);
+      setTheme(nextTheme);
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
   const navigateTo = useCallback((nextView: AppView) => {
+    const nextTheme = getInitialThemeForView(nextView);
+    applyTheme(nextTheme, false);
     setView(nextView);
+    setTheme(nextTheme);
     const targetHash = viewToHash(nextView);
     if (window.location.hash !== targetHash) {
       window.location.hash = targetHash;
@@ -72,27 +67,11 @@ export const App: React.FC = () => {
     applyTheme(theme, false);
   }, [theme]);
 
-  useEffect(() => {
-    if (!window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (e: MediaQueryListEvent) => {
-      if (!hasStoredThemePreference()) {
-        const next: ThemeMode = e.matches ? 'dark' : 'light';
-        setTheme(next);
-        applyTheme(next, false);
-      }
-    };
-    mq.addEventListener('change', handleChange);
-    return () => mq.removeEventListener('change', handleChange);
-  }, []);
-
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
-      applyTheme(next, true);
-      return next;
-    });
-  }, []);
+    const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+    applyTheme(next, true, view);
+    setTheme(next);
+  }, [theme, view]);
 
   const loadBootstrap = useCallback(async () => {
     try {

@@ -454,4 +454,43 @@ describe('HTTP API Integration: All Endpoints, Headers, Vault Isolation & Saniti
     expect(r3.status).toBe(429);
     expect(r3.headers.get('retry-after')).toBeTruthy();
   });
+
+  it('persists newly added Verified QA via POST /api/verified-qas (with whitespace trimming) and serves it verbatim immediately on POST /api/chat', async () => {
+    const { app } = bootTestApp();
+    const baseUrl = await startServer(app);
+    const expectedAnswer = '那就去创业咯，此回答用作qa功能测试';
+
+    const createRes = await fetch(`${baseUrl}/api/verified-qas`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question: ' 没有就业证明如何处理 ',
+        variants: ['  没有就业证明如何处理 ', '没开出就业证明怎么办', '没开出就业证明怎么办'],
+        answer: `  ${expectedAnswer}  `,
+        targetCohorts: ['全年级'],
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as { qa: VerifiedQA };
+    expect(created.qa.question).toBe('没有就业证明如何处理');
+    expect(created.qa.answer).toBe(expectedAnswer);
+    expect(created.qa.variants).toEqual(['没开出就业证明怎么办']);
+
+    for (const msg of [' 没有就业证明如何处理', '没有就业证明如何处理？', '没有就业证明怎么办']) {
+      const chatRes = await fetch(`${baseUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: msg,
+          cohort: '2023级大四',
+          history: [{ role: 'user', content: '你好' }],
+        }),
+      });
+      expect(chatRes.status, msg).toBe(200);
+      const body = (await chatRes.json()) as ChatResponse;
+      expect(body.mode, msg).toBe('verified_qa');
+      expect(body.answer, msg).toBe(expectedAnswer);
+      expect(body.reasoning, msg).toBeUndefined();
+    }
+  });
 });

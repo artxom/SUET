@@ -1,15 +1,16 @@
 @import "tailwindcss";
 
-:root {
+:root,
+[data-theme="light"] {
   color-scheme: light;
 
-  /* Core surfaces (Apple macOS / iOS Light neutral hierarchy) */
-  --bg-canvas: #f5f5f7;
+  /* Core surfaces (Crisp Apple macOS / iOS Light neutral hierarchy) */
+  --bg-canvas: #f7f8fa;
   --bg-surface: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-subtle: #eceef2;
-  --bg-hover: #e5e7ec;
-  --bg-glass: rgba(255, 255, 255, 0.84);
+  --bg-subtle: #f0f2f5;
+  --bg-hover: #e6e9ef;
+  --bg-glass: rgba(255, 255, 255, 0.88);
   --bg-code: #1d1d1f;
 
   /* Typography */
@@ -75,32 +76,32 @@
   --status-privacy-text: #4644b5;
 
   /* Quiet Apple elevation & overlays */
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.03);
-  --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.05);
-  --backdrop-scrim: rgba(0, 0, 0, 0.36);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 0.5px rgba(15, 23, 42, 0.04);
+  --shadow-elevated: 0 12px 32px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --backdrop-scrim: rgba(15, 23, 42, 0.34);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Core surfaces (True Apple macOS / iOS Dark hierarchy) */
-  --bg-canvas: #000000;
-  --bg-surface: #1c1c1e;
-  --bg-elevated: #2c2c2e;
-  --bg-subtle: #242426;
-  --bg-hover: #323236;
-  --bg-glass: rgba(28, 28, 30, 0.84);
-  --bg-code: #141416;
+  /* Core surfaces (Refined Apple macOS Dark hierarchy for Admin Workbench) */
+  --bg-canvas: #0b0d10;
+  --bg-surface: #16181d;
+  --bg-elevated: #242830;
+  --bg-subtle: #1f2229;
+  --bg-hover: #2b303a;
+  --bg-glass: rgba(22, 24, 29, 0.86);
+  --bg-code: #111317;
 
   /* Typography */
   --text-primary: #f5f5f7;
-  --text-secondary: #c7c7cc;
-  --text-muted: #8e8e93;
+  --text-secondary: #cbd0d8;
+  --text-muted: #9198a5;
   --text-code: #f5f5f7;
 
   /* Borders & dividers (Subtle translucent hairlines) */
-  --border-subtle: rgba(255, 255, 255, 0.1);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.17);
 
   /* Single restrained accent (Apple iOS Dark Blue) */
   --accent: #0a84ff;

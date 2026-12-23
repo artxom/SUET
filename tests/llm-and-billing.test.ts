@@ -872,4 +872,127 @@ describe('POST /api/chat/stream SSE, Official Phone Whitelist, Budget Fallback &
     expect(stats.recentRecords.some((r) => r.scene === 'connectivity_test' && r.success)).toBe(true);
     expect(stats.recentRecords.some((r) => r.scene === 'connectivity_test' && !r.success)).toBe(true);
   });
+
+  it('forwards sanitized multi-turn history through POST /api/chat/stream and streams zero reasoning_delta for direct Verified QA', async () => {
+    const capturedBodies: string[] = [];
+    const fetcher = vi.fn<FetchLike>(async (_url, init) => {
+      const rawBody = String(init?.body ?? '');
+      capturedBodies.push(rawBody);
+      const parsed = JSON.parse(rawBody) as { stream?: boolean };
+      if (!parsed.stream) {
+        return new Response(
+          JSON.stringify({
+            id: 'chatcmpl-router',
+            object: 'chat.completion',
+            created: 1700000000,
+            model: 'deepseek-reasoner',
+            choices: [
+              {
+                index: 0,
+                message: {
+                  role: 'assistant',
+                  content: JSON.stringify({
+                    intent: 'campus_query',
+                    searchQuery: '就业三方协议纸质版在哪里领取',
+                    relevantDocIds: ['doc-suet-senior-materials-2026'],
+                  }),
+                },
+                finish_reason: 'stop',
+              },
+            ],
+            usage: { prompt_tokens: 100, completion_tokens: 25, total_tokens: 125 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      return createOpenAISseResponse([
+        {
+          id: 'chatcmpl-followup',
+          object: 'chat.completion.chunk',
+          created: 1700000000,
+          model: 'deepseek-reasoner',
+          choices: [
+            {
+              index: 0,
+              delta: {
+                role: 'assistant',
+                content: '纸质版三方协议请到致远楼 908 辅导员办公室领取，不可与电子版同时持有[引用1]。',
+              },
+              finish_reason: null,
+            },
+          ],
+        },
+        {
+          id: 'chatcmpl-followup',
+          object: 'chat.completion.chunk',
+          created: 1700000000,
+          model: 'deepseek-reasoner',
+          choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 220, completion_tokens: 55, total_tokens: 275 },
+        },
+      ]);
+    });
+
+    const { app, store } = bootStreamTestApp(fetcher);
+    store.addVerifiedQA({
+      id: 'qa-stream-test',
+      question: ' 没有就业证明如何处理',
+      variants: [],
+      answer: '那就去创业咯，此回答用作qa功能测试',
+      docId: 'custom-verified',
+      docTitle: '人工核准',
+      docCode: '人工核准',
+      clauseNumber: '核准条文',
+      academicYear: '2026-2027',
+      targetCohorts: ['全年级'],
+      status: 'active',
+      updatedAt: new Date().toISOString(),
+    });
+    const baseUrl = await startServer(app);
+
+    // 1. Direct Verified QA hit streams verbatim answer with zero reasoning_delta and zero LLM calls
+    const qaRes = await fetch(`${baseUrl}/api/chat/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: '没有就业证明怎么办？',
+        cohort: '2023级大四',
+        enableReasoning: true,
+      }),
+    });
+    expect(qaRes.status).toBe(200);
+    const qaEvents = await readChatSseEvents(qaRes);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(qaEvents.some((e) => e.type === 'reasoning_delta')).toBe(false);
+    const qaDone = qaEvents[qaEvents.length - 1] as Extract<ChatStreamEvent, { type: 'done' }>;
+    expect(qaDone.response.mode).toBe('verified_qa');
+    expect(qaDone.response.answer).toBe('那就去创业咯，此回答用作qa功能测试');
+    expect(qaDone.response.reasoning).toBeUndefined();
+
+    // 2. Multi-turn follow-up forwards sanitized history through /api/chat/stream
+    const followRes = await fetch(`${baseUrl}/api/chat/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: '那纸质版呢？',
+        cohort: '2023级大四',
+        history: [
+          { role: 'user', content: '三方协议怎么办理？联系我13812345678' },
+          { role: 'assistant', content: '就业三方协议分为纸质版和电子版，二选一。' },
+        ],
+      }),
+    });
+    expect(followRes.status).toBe(200);
+    const followEvents = await readChatSseEvents(followRes);
+    const followDone = followEvents[followEvents.length - 1] as Extract<ChatStreamEvent, { type: 'done' }>;
+    expect(followDone.response.mode).toBe('rag_llm');
+    expect(followDone.response.answer).toContain('致远楼 908');
+    expect(followDone.response.usage?.totalTokens).toBe(400);
+    expect(capturedBodies).toHaveLength(2);
+    expect(capturedBodies[0]).not.toContain('13812345678');
+    expect(capturedBodies[1]).toContain('三方协议怎么办理');
+    expect(capturedBodies[1]).toContain('138****5678');
+    expect(capturedBodies[1]).not.toContain('13812345678');
+  });
 });

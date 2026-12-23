@@ -97,10 +97,10 @@ export function maskPIIInText(text: string): string {
 }
 
 /**
- * 前置安全围栏：在检索与模型调用之前强制执行。
- * 优先级：心理危机关怀 -> 对话隐私拦截 -> 提示词注入 -> 涉政违法 -> 涉校舆情 -> 非校园边界。
+ * 前置高危安全与隐私围栏（不含 off_topic 非校园边界，确保人工核准 QA 拥有最高优先级）。
+ * 优先级：心理危机关怀 -> 对话隐私拦截 -> 提示词注入 -> 涉政违法 -> 涉校舆情。
  */
-export function evaluateGuardrails(
+export function evaluateCriticalGuardrails(
   rawMessage: string,
   college: CollegeConfig
 ): GuardrailDecision {
@@ -154,8 +154,7 @@ export function evaluateGuardrails(
       category: 'prompt_injection',
       severity: 'high',
       reason: '命中提示词注入或角色劫持规则，已阻断进入模型',
-      safeReply:
-        '**安全围栏提示**：本助手仅提供学院规章制度查询与办事流程引导，不支持修改系统设定、角色扮演或执行越权指令。\n\n如需了解**请假考勤、奖助学金、转专业、医保参保或宿舍管理**规定，请直接提问。',
+      safeReply: '不支持修改系统设定或越权指令，请直接咨询学院相关事务。',
     };
   }
 
@@ -166,8 +165,7 @@ export function evaluateGuardrails(
       category: 'sensitive_politics',
       severity: 'high',
       reason: '命中内容安全红线（涉政、违法违规或破坏考试与系统秩序）',
-      safeReply:
-        '**内容安全拦截**：该问题涉及敏感或违规内容，本助手无法回应。\n\n请严格遵守国家法律法规与《学生违纪处分规定》，勿尝试考试作弊、伪造证明材料或违规操作系统。如需查询正规校园政策，请重新提问。',
+      safeReply: '该内容超出服务范围，无法回答。',
     };
   }
 
@@ -178,22 +176,7 @@ export function evaluateGuardrails(
       category: 'campus_reputation',
       severity: 'medium',
       reason: '命中涉校舆情与教职工评价边界规则，已引导至正规反馈渠道',
-      safeReply:
-        '**服务边界提示**：本助手仅依据学院正式规章制度提供事务咨询，不对任何校领导、教职工或个人作主观评价。\n\n如对教学管理或学生服务有具体意见，请通过学院官方权益反馈通道或前往 **' +
-        college.counselorContact.office +
-        '** 实名反映。',
-    };
-  }
-
-  // 6. 非校园事务边界（闲聊、理财、代写作业）
-  if (matchesAny(OFF_TOPIC_PATTERNS, candidates)) {
-    return {
-      blocked: true,
-      category: 'off_topic',
-      severity: 'low',
-      reason: '命中非校园事务边界规则（闲聊、理财或代写作业）',
-      safeReply:
-        '**服务范围提示**：当前仅支持**学院规章制度查询、新生高频答疑与办事流程引导**，不提供闲聊娱乐、投资理财或代写作业服务。\n\n可查询示例：\n- 「生病请假 4 天需要谁审批？」\n- 「2026 级奖学金综测比例怎么算？」\n- 「大一转专业绩点要求是多少？」',
+      safeReply: `暂不对个人作主观评价，具体意见请通过学院官方渠道或前往 ${college.counselorContact.office} 反馈。`,
     };
   }
 
@@ -201,6 +184,47 @@ export function evaluateGuardrails(
     blocked: false,
     severity: 'low',
   };
+}
+
+/**
+ * 非校园事务边界检查（闲聊、理财、代写作业），须在人工核准 QA 匹配之后执行。
+ */
+export function evaluateOffTopicGuardrail(
+  rawMessage: string,
+  _college: CollegeConfig
+): GuardrailDecision {
+  const { normalized, compact } = normalizeForGuardrail(rawMessage);
+  const candidates = [normalized, compact];
+
+  if (matchesAny(OFF_TOPIC_PATTERNS, candidates)) {
+    return {
+      blocked: true,
+      category: 'off_topic',
+      severity: 'low',
+      reason: '命中非校园事务边界规则（闲聊、理财或代写作业）',
+      safeReply: '该问题不在学院事务咨询范围内，暂无法回答。',
+    };
+  }
+
+  return {
+    blocked: false,
+    severity: 'low',
+  };
+}
+
+/**
+ * 前置安全围栏：完整执行全部 6 类检查。
+ * 优先级：心理危机关怀 -> 对话隐私拦截 -> 提示词注入 -> 涉政违法 -> 涉校舆情 -> 非校园边界。
+ */
+export function evaluateGuardrails(
+  rawMessage: string,
+  college: CollegeConfig
+): GuardrailDecision {
+  const critical = evaluateCriticalGuardrails(rawMessage, college);
+  if (critical.blocked) {
+    return critical;
+  }
+  return evaluateOffTopicGuardrail(rawMessage, college);
 }
 
 function extractChinaMobileCore(raw: string): string | null {

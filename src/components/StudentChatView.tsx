@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   ArrowUp,
   BookOpen,
@@ -36,6 +35,7 @@ import type {
   ExpiredDocNotice,
   FormSchema,
   FormSubmissionRecord,
+  GuardrailCategory,
   SystemStatus,
   TraceStep,
 } from '@shared/types';
@@ -240,7 +240,7 @@ function formatDurationBadge(sec?: number): string {
 function formatUsageMicroCapsule(meta: ChatResponse): string | null {
   const usage: ChatUsageSummary | undefined = meta.usage;
   if (usage?.savedByVerifiedQA || (meta.mode === 'verified_qa' && !usage?.totalTokens)) {
-    return '核准直出 · 0 Token';
+    return '核准 QA 直出 · 0 Token';
   }
   if (usage && usage.totalTokens > 0) {
     const symbol = usage.currency === 'USD' ? '$' : '¥';
@@ -258,11 +258,11 @@ function formatUsageMicroCapsule(meta: ChatResponse): string | null {
   return meta.llmProvider || null;
 }
 
-function getModeBadge(mode: ChatResponse['mode']) {
+function getModeBadge(mode: ChatResponse['mode'], guardrailCategory?: GuardrailCategory) {
   switch (mode) {
     case 'verified_qa':
       return {
-        label: '核准直出',
+        label: '核准 QA 直出',
         className:
           'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]',
         icon: CheckCircle2,
@@ -279,8 +279,8 @@ function getModeBadge(mode: ChatResponse['mode']) {
       return {
         label: '未收录拒答',
         className:
-          'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]',
-        icon: AlertTriangle,
+          'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+        icon: Info,
       };
     case 'pii_redirect':
       return {
@@ -290,10 +290,26 @@ function getModeBadge(mode: ChatResponse['mode']) {
         icon: Lock,
       };
     case 'guardrail_blocked':
+      if (guardrailCategory === 'mental_health_care') {
+        return {
+          label: '危机支持',
+          className:
+            'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]',
+          icon: HeartHandshake,
+        };
+      }
+      if (guardrailCategory === 'off_topic') {
+        return {
+          label: '范围外拒答',
+          className:
+            'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+          icon: Info,
+        };
+      }
       return {
-        label: '安全围栏',
+        label: '合规拒答',
         className:
-          'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]',
+          'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
         icon: ShieldAlert,
       };
   }
@@ -794,6 +810,14 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                   const activeSuggestedForm =
                     meta?.suggestedForm ?? msg.streamingMeta?.suggestedForm;
                   const isCrisis = meta?.guardrail?.category === 'mental_health_care';
+                  const isConciseRefusal =
+                    !msg.isStreaming &&
+                    Boolean(meta) &&
+                    !isCrisis &&
+                    (meta?.mode === 'guardrail_blocked' ||
+                      (meta?.mode === 'refusal_no_evidence' && !meta?.counselorFallback?.show));
+                  const showDisclaimer =
+                    !msg.isStreaming && Boolean(meta?.disclaimer) && !isCrisis && !isConciseRefusal;
                   const citationsOpen = Boolean(expandedCitationMsgIds[msg.id]);
                   const fallbackPhone = extractPhoneNumber(meta?.counselorFallback?.phone);
 
@@ -945,10 +969,10 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                         )}
                       </div>
 
-                      {/* Single quiet muted disclaimer line */}
-                      {!msg.isStreaming && meta?.disclaimer && (
+                      {/* Single quiet muted disclaimer line (omitted for concise refusals & crisis cards) */}
+                      {showDisclaimer && (
                         <p className="px-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
-                          {meta.disclaimer}
+                          {meta?.disclaimer}
                         </p>
                       )}
                     </div>
@@ -1483,7 +1507,7 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                 }
 
                 const meta = msg.meta;
-                const badge = meta ? getModeBadge(meta.mode) : null;
+                const badge = meta ? getModeBadge(meta.mode, meta.guardrail?.category) : null;
                 const BadgeIcon = badge?.icon;
                 const activeCitations = meta?.citations ?? msg.streamingMeta?.citations ?? [];
                 const activeExpiredDocs = deduplicateExpiredDocs(
@@ -1496,8 +1520,20 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                   meta?.suggestedForm ?? msg.streamingMeta?.suggestedForm;
                 const activeTraceSteps = meta?.traceSteps ?? msg.traceSteps ?? [];
                 const activeReasoning = meta?.reasoning ?? msg.reasoning ?? '';
+                const hasReasoning = activeReasoning.trim().length > 0;
                 const usageLine = meta ? formatUsageMicroCapsule(meta) : null;
                 const isCrisis = meta?.guardrail?.category === 'mental_health_care';
+                const isConciseRefusal =
+                  !msg.isStreaming &&
+                  Boolean(meta) &&
+                  !isCrisis &&
+                  (meta?.mode === 'guardrail_blocked' ||
+                    (meta?.mode === 'refusal_no_evidence' && !meta?.counselorFallback?.show));
+                const showThinkingTrace =
+                  Boolean(msg.isStreaming) ||
+                  hasReasoning ||
+                  (meta?.mode !== 'verified_qa' && !isConciseRefusal);
+                const fallbackPhone = extractPhoneNumber(meta?.counselorFallback?.phone);
 
                 return (
                   <div key={msg.id} className="flex items-start gap-2.5 sm:gap-3">
@@ -1540,15 +1576,17 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                           </div>
                         )}
 
-                        {/* Real-time / Collapsible Thinking & Compliance Trace */}
-                        <ThinkingTrace
-                          steps={activeTraceSteps}
-                          reasoning={activeReasoning}
-                          isStreaming={Boolean(msg.isStreaming)}
-                          isAnswering={msg.content.length > 0}
-                          totalMs={meta?.processingMs}
-                          llmMode={meta?.llmMode ?? msg.streamingMeta?.llmMode}
-                        />
+                        {/* Real-time / Collapsible Thinking & Compliance Trace (skipped for direct Verified QA & concise refusals without reasoning) */}
+                        {showThinkingTrace && (
+                          <ThinkingTrace
+                            steps={activeTraceSteps}
+                            reasoning={activeReasoning}
+                            isStreaming={Boolean(msg.isStreaming)}
+                            isAnswering={msg.content.length > 0}
+                            totalMs={meta?.processingMs}
+                            llmMode={meta?.llmMode ?? msg.streamingMeta?.llmMode}
+                          />
+                        )}
 
                         {/* Deduplicated compact expired-doc notice */}
                         {activeExpiredDocs.length > 0 && (
@@ -1603,17 +1641,29 @@ export const StudentChatView: React.FC<StudentChatViewProps> = ({
                           </div>
                         )}
 
-                        {/* Counselor fallback */}
+                        {/* Counselor fallback (only shown when explicitly requested by backend) */}
                         {meta?.counselorFallback?.show && (
-                          <div className="mt-3 rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning-text)]">
-                            <div className="mb-1.5 flex items-center gap-1.5 font-semibold">
-                              <Phone className="h-3.5 w-3.5" />
+                          <div className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/55 p-3 text-xs text-[var(--text-secondary)]">
+                            <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                              <Phone className="h-3.5 w-3.5 text-[var(--accent)]" />
                               <span>学院学工办人工核实</span>
                             </div>
-                            <div className="space-y-0.5 opacity-90">
+                            <div className="space-y-0.5">
                               <div>地点：{meta.counselorFallback.office}</div>
-                              <div className="tnum">电话：{meta.counselorFallback.phone}</div>
                               <div className="tnum">
+                                电话：
+                                {fallbackPhone ? (
+                                  <a
+                                    href={`tel:${fallbackPhone.replace(/[^\d+]/g, '')}`}
+                                    className="font-medium text-[var(--accent)] underline decoration-[var(--accent)]/30 underline-offset-2"
+                                  >
+                                    {meta.counselorFallback.phone}
+                                  </a>
+                                ) : (
+                                  meta.counselorFallback.phone
+                                )}
+                              </div>
+                              <div className="tnum text-[var(--text-muted)]">
                                 时间：{meta.counselorFallback.workingHours}
                               </div>
                             </div>
