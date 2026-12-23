@@ -6,12 +6,17 @@ import type {
   CampusProcessGuide,
   ChatRequest,
   DocumentStatus,
+  GuideMediaAsset,
   LlmConfigUpdateRequest,
+  LlmPricingSource,
   LlmProviderPresetId,
+  MediaStorageConfigUpdateRequest,
+  MediaStoragePresetId,
   PolicyDocument,
   SystemStatus,
   VerifiedQA,
 } from '../shared/types.js';
+import { createAdminAuthManager } from './core/adminAuth.js';
 import { loadConfig, type AppConfig } from './core/config.js';
 import {
   createLLMClient,
@@ -21,6 +26,23 @@ import {
   type LLMClient,
   type RuntimeLlmConfig,
 } from './core/llmClient.js';
+import {
+  buildObjectKey,
+  findMediaStoragePreset,
+  isValidHttpOrHttpsUrl,
+  MEDIA_STORAGE_PRESETS,
+  sanitizeKeyPrefix,
+  testS3Connection,
+  uploadObjectToS3,
+  VALID_MEDIA_STORAGE_PRESET_IDS,
+  type RuntimeMediaStorageConfig,
+} from './core/mediaStorage.js';
+import {
+  BUILTIN_CATALOG_UPDATED_AT,
+  BUILTIN_MODEL_PRICING,
+  fetchOnlinePricingCatalog,
+  resolveModelPricing,
+} from './core/modelCatalog.js';
 import {
   AppError,
   applySecurityMiddleware,
@@ -37,7 +59,9 @@ import {
 } from './modules/guardrails/index.js';
 import { cleanAndChunkDocument } from './modules/ingestion/index.js';
 import {
+  buildExternalMediaAsset,
   generateGuideWithAI,
+  isVideoFilename,
   matchGuidesForQuery,
   resolveMediaFilePath,
   saveUploadedMedia,
@@ -83,7 +107,16 @@ const VALID_PRESET_IDS = new Set<LlmProviderPresetId>([
   'moonshot',
   'openai',
   'gemini',
+  'openrouter',
   'custom',
+]);
+
+const VALID_PRICING_SOURCES = new Set<LlmPricingSource>([
+  'provider_api',
+  'online_catalog',
+  'builtin_catalog',
+  'manual',
+  'unknown',
 ]);
 
 function assertOptionalString(
@@ -143,6 +176,10 @@ function assertOptionalNumber(
     throw new AppError(`${fieldLabel}必须在 ${min} 到 ${max} 之间`, 400);
   }
   return num;
+}
+
+function paramString(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] || '' : value || '';
 }
 
 function safeDecodeHeader(value: unknown): string | undefined {
@@ -241,7 +278,83 @@ function parseLlmConfigUpdate(body: Record<string, unknown>): LlmConfigUpdateReq
         rawPricing.fallbackOfflineOnBudgetExceeded
       );
     }
+    if (
+      typeof rawPricing.pricingSource === 'string' &&
+      VALID_PRICING_SOURCES.has(rawPricing.pricingSource as LlmPricingSource)
+    ) {
+      pricingPatch.pricingSource = rawPricing.pricingSource as LlmPricingSource;
+    }
+    const pricingUpdatedAt = assertOptionalString(
+      rawPricing.pricingUpdatedAt,
+      '价目表更新时间',
+      64
+    );
+    if (pricingUpdatedAt) {
+      pricingPatch.pricingUpdatedAt = pricingUpdatedAt;
+    }
     patch.pricing = pricingPatch;
+  }
+
+  return patch;
+}
+
+function parseMediaStorageConfigUpdate(
+  body: Record<string, unknown>
+): MediaStorageConfigUpdateRequest {
+  const patch: MediaStorageConfigUpdateRequest = {};
+
+  if (body.enabled !== undefined) patch.enabled = Boolean(body.enabled);
+  if (body.presetId !== undefined) {
+    if (
+      typeof body.presetId !== 'string' ||
+      !VALID_MEDIA_STORAGE_PRESET_IDS.has(body.presetId as MediaStoragePresetId)
+    ) {
+      throw new AppError('不支持的对象存储服务商预设标识', 400);
+    }
+    patch.presetId = body.presetId as MediaStoragePresetId;
+  }
+
+  const providerName = assertOptionalString(body.providerName, '存储服务商名称', 120);
+  if (providerName !== undefined) patch.providerName = providerName;
+
+  const endpoint = assertOptionalString(body.endpoint, 'S3 Endpoint', 300);
+  if (endpoint !== undefined) {
+    if (endpoint.length > 0 && !isValidHttpOrHttpsUrl(endpoint)) {
+      throw new AppError('S3 Endpoint 必须为有效的 http:// 或 https:// 地址', 400);
+    }
+    patch.endpoint = endpoint;
+  }
+
+  const region = assertOptionalString(body.region, 'Region 地域', 80);
+  if (region !== undefined) patch.region = region;
+
+  const bucket = assertOptionalString(body.bucket, 'Bucket 名称', 120);
+  if (bucket !== undefined) patch.bucket = bucket;
+
+  const publicBaseUrl = assertOptionalString(body.publicBaseUrl, 'CDN 加速域名', 300);
+  if (publicBaseUrl !== undefined) {
+    if (publicBaseUrl.length > 0 && !isValidHttpOrHttpsUrl(publicBaseUrl)) {
+      throw new AppError('CDN 加速域名必须以 https:// 或 http:// 开头', 400);
+    }
+    patch.publicBaseUrl = publicBaseUrl;
+  }
+
+  const keyPrefix = assertOptionalString(body.keyPrefix, '对象路径前缀', 120);
+  if (keyPrefix !== undefined) patch.keyPrefix = sanitizeKeyPrefix(keyPrefix);
+
+  if (body.forcePathStyle !== undefined) patch.forcePathStyle = Boolean(body.forcePathStyle);
+
+  const accessKeyId = assertOptionalString(body.accessKeyId, 'AccessKey ID', 256);
+  if (accessKeyId !== undefined && accessKeyId.length > 0) patch.accessKeyId = accessKeyId;
+
+  const secretAccessKey = assertOptionalString(body.secretAccessKey, 'SecretAccessKey', 512);
+  if (secretAccessKey !== undefined && secretAccessKey.length > 0) {
+    patch.secretAccessKey = secretAccessKey;
+  }
+
+  if (body.clearCredentials === true) patch.clearCredentials = true;
+  if (body.blockLocalVideoStreaming !== undefined) {
+    patch.blockLocalVideoStreaming = Boolean(body.blockLocalVideoStreaming);
   }
 
   return patch;
@@ -304,16 +417,24 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
 
   // Fail-fast in production if PRIVACY_ENCRYPTION_SECRET is weak/missing,
   // and ensure dev/demo/smoke vault key exists with 0600 permissions.
-  store.getEncryptionSecret();
+  const encryptionSecret = store.getEncryptionSecret();
+
+  const adminAuth = createAdminAuthManager({
+    adminPassword: config.adminPassword,
+    signingSecret: encryptionSecret,
+  });
+
+  const fetcher = options.fetcher ?? globalThis.fetch;
 
   const llmClient =
     options.llmClient ??
     createLLMClient({
       getConfig: () => store.getLlmRuntimeConfig(),
-      fetcher: options.fetcher,
+      fetcher,
     });
 
   const app = express();
+  app.set('trust proxy', 1);
   applySecurityMiddleware(app, { allowedOrigins: config.corsAllowedOrigins });
   app.use(express.json({ limit: '4mb' }));
 
@@ -337,16 +458,26 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     message: '表单提交过于频繁，请稍后再试',
   });
 
+  const adminLoginRateLimiter = createRateLimiter({
+    windowMs: 5 * 60_000,
+    max: 12,
+    enabled: rateLimitEnabled,
+    message: '口令尝试次数过多，请 5 分钟后再试',
+  });
+
   function buildSystemStatus(): SystemStatus {
     const llmCfg = llmClient.getConfig();
     const adminCfg = store.getLlmAdminConfig();
+    const mediaStorageCfg = store.getMediaStorageRuntimeConfig();
     const usageStats = store.getLlmUsageStats(adminCfg.pricing);
     const activeDocs = store.policies.filter((d) => d.status === 'active').length;
     const archivedDocs = store.policies.filter((d) => d.status === 'archived').length;
     const totalChunks = store.policies.reduce((sum, d) => sum + d.chunks.length, 0);
     const activeVerifiedQAs = store.verifiedQAs.filter((q) => q.status === 'active').length;
     const activeGuides = store.guides.filter((g) => g.status === 'active');
-    const videoGuideCount = activeGuides.filter((g) => Boolean(g.video)).length;
+    const videoGuideCount = activeGuides.filter(
+      (g) => Boolean(g.video && g.video.deliveryStatus !== 'archived_pending')
+    ).length;
 
     return {
       appVersion: APP_VERSION,
@@ -358,6 +489,10 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
       enableStreaming: adminCfg.enableStreaming,
       externalPlatformName: config.externalPlatformName,
       externalWebhookConfigured: Boolean(config.externalPlatformWebhookUrl),
+      adminAuthEnabled: adminAuth.isEnabled(),
+      mediaCdnConfigured: mediaStorageCfg.isConfigured,
+      mediaCdnProvider: mediaStorageCfg.isConfigured ? mediaStorageCfg.providerName : undefined,
+      blockLocalVideoStreaming: mediaStorageCfg.blockLocalVideoStreaming,
       stats: {
         activeDocs,
         archivedDocs,
@@ -372,6 +507,100 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
         billingCurrency: usageStats.currency,
       },
     };
+  }
+
+  async function publishGuideLocalVideoToCdn(
+    guide: CampusProcessGuide,
+    storageCfg: RuntimeMediaStorageConfig
+  ): Promise<CampusProcessGuide> {
+    if (!guide.video) {
+      throw new AppError(`导览《${guide.title}》尚未关联任何本地视频`, 400);
+    }
+
+    const candidateFilename = (guide.video.archiveFilename || guide.video.filename || '').trim();
+    const resolvedVideo = resolveMediaFilePath(
+      candidateFilename,
+      store.getRuntimeMediaDir(),
+      store.getSeedMediaDir()
+    );
+    if (!resolvedVideo) {
+      throw new AppError(
+        `未在服务器留档或内置媒体目录中找到视频文件（${candidateFilename || '未知'}）`,
+        404
+      );
+    }
+
+    const videoBuffer = fs.readFileSync(resolvedVideo.filePath);
+    const sha256 =
+      guide.video.archiveSha256 ||
+      crypto.createHash('sha256').update(videoBuffer).digest('hex');
+    const videoKey = buildObjectKey(storageCfg.keyPrefix, path.basename(resolvedVideo.filePath));
+    const uploadedVideo = await uploadObjectToS3(
+      storageCfg,
+      {
+        objectKey: videoKey,
+        body: videoBuffer,
+        contentType: resolvedVideo.mimeType,
+      },
+      fetcher
+    );
+
+    // Also sync local poster image to CDN if present so posters never depend on app server bandwidth
+    let nextPosterUrl = guide.video.posterUrl;
+    if (nextPosterUrl && nextPosterUrl.startsWith('/api/media/')) {
+      const posterFile = nextPosterUrl.slice('/api/media/'.length);
+      const resolvedPoster = resolveMediaFilePath(
+        posterFile,
+        store.getRuntimeMediaDir(),
+        store.getSeedMediaDir()
+      );
+      if (resolvedPoster) {
+        try {
+          const posterBuf = fs.readFileSync(resolvedPoster.filePath);
+          const posterKey = buildObjectKey(
+            storageCfg.keyPrefix,
+            path.basename(resolvedPoster.filePath)
+          );
+          const uploadedPoster = await uploadObjectToS3(
+            storageCfg,
+            {
+              objectKey: posterKey,
+              body: posterBuf,
+              contentType: resolvedPoster.mimeType,
+            },
+            fetcher
+          );
+          nextPosterUrl = uploadedPoster.publicUrl;
+        } catch {
+          // Keep existing local poster if poster upload fails
+        }
+      }
+    }
+
+    const updatedVideo: GuideMediaAsset = {
+      ...guide.video,
+      url: uploadedVideo.publicUrl,
+      posterUrl: nextPosterUrl,
+      source: 'external',
+      playbackKind: 'direct',
+      deliveryStatus: 'cdn_published',
+      archiveFilename: path.basename(resolvedVideo.filePath),
+      archiveSha256: sha256,
+      archiveSizeBytes: resolvedVideo.sizeBytes,
+      cdnKey: uploadedVideo.key,
+      cdnProvider: storageCfg.providerName,
+      publishedAt: new Date().toISOString(),
+      caption:
+        guide.video.caption && !guide.video.caption.includes('待推送')
+          ? guide.video.caption
+          : `已本地留档并由 ${storageCfg.providerName} CDN 加速分发`,
+    };
+
+    const updated = store.updateGuide(guide.id, { video: updatedVideo });
+    if (!updated) {
+      throw new AppError('更新导览 CDN 视频链接失败', 500);
+    }
+    return updated;
   }
 
   function createRagDependencies(abortSignal?: AbortSignal) {
@@ -402,6 +631,38 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
       schemaVersion: DATA_SCHEMA_VERSION,
       timestamp: new Date().toISOString(),
     });
+  });
+
+  // Optional admin access gate (auto-bypassed when ADMIN_PASSWORD is empty)
+  app.get('/api/admin/auth/status', (req, res) => {
+    res.json({
+      enabled: adminAuth.isEnabled(),
+      authenticated: adminAuth.isRequestAuthenticated(req),
+    });
+  });
+
+  app.post('/api/admin/auth/login', adminLoginRateLimiter, (req, res, next) => {
+    try {
+      if (!adminAuth.isEnabled()) {
+        res.json({ ok: true, enabled: false, authenticated: true });
+        return;
+      }
+      const body = (req.body || {}) as { password?: unknown };
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (!adminAuth.verifyPassword(password)) {
+        throw new AppError('后台访问口令不正确', 401);
+      }
+      const token = adminAuth.createSessionToken();
+      adminAuth.setSessionCookie(req, res, token);
+      res.json({ ok: true, enabled: true, authenticated: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/admin/auth/logout', (req, res) => {
+    adminAuth.clearSessionCookie(req, res);
+    res.json({ ok: true, enabled: adminAuth.isEnabled(), authenticated: !adminAuth.isEnabled() });
   });
 
   // Bootstrap initial state for frontend
@@ -500,17 +761,24 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
   });
 
   // =============================
-  // 辅导员端大模型配置与 Token 计费统计
+  // 辅导员端大模型配置、动态模型清单与 Token 计费统计
   // =============================
 
-  app.get('/api/llm/config', (_req, res) => {
+  app.get('/api/llm/config', adminAuth.requireAdmin, (_req, res) => {
+    const cache = store.getPricingCatalogCache();
     res.json({
       config: store.getLlmAdminConfig(),
       presets: LLM_PROVIDER_PRESETS,
+      pricingCatalog: {
+        source: cache ? 'online' : 'builtin',
+        entryCount: cache ? cache.entries.length : BUILTIN_MODEL_PRICING.length,
+        updatedAt: cache?.fetchedAt ?? BUILTIN_CATALOG_UPDATED_AT,
+        onlineSyncedAt: cache?.fetchedAt,
+      },
     });
   });
 
-  app.put('/api/llm/config', (req, res, next) => {
+  app.put('/api/llm/config', adminAuth.requireAdmin, (req, res, next) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const patch = parseLlmConfigUpdate(body);
@@ -524,7 +792,86 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
-  app.post('/api/llm/test', async (req, res, next) => {
+  app.post('/api/llm/models', adminAuth.requireAdmin, async (req, res, next) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const patch = parseLlmConfigUpdate(body);
+      const current = store.getLlmRuntimeConfig();
+
+      const override: Partial<RuntimeLlmConfig> = {
+        presetId: patch.presetId ?? current.presetId,
+        rawProviderName: patch.providerName ?? current.rawProviderName,
+        baseUrl: patch.baseUrl ?? current.baseUrl,
+        apiKey: patch.clearApiKey ? '' : (patch.apiKey ?? current.apiKey),
+      };
+
+      const result = await llmClient.listModels(override, {
+        onlineCatalog: store.getPricingCatalogCache(),
+      });
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/llm/pricing/refresh', adminAuth.requireAdmin, async (_req, res, next) => {
+    try {
+      const cache = await fetchOnlinePricingCatalog(fetcher);
+      store.savePricingCatalogCache(cache);
+      res.json({
+        ok: true,
+        source: 'online',
+        entryCount: cache.entries.length,
+        updatedAt: cache.fetchedAt,
+        onlineSyncedAt: cache.fetchedAt,
+      });
+    } catch (err) {
+      const existing = store.getPricingCatalogCache();
+      res.status(502).json({
+        ok: false,
+        error: sanitizeErrorMessage(
+          new AppError(
+            err instanceof Error ? err.message : '在线价目表刷新失败，已继续使用本地内置价目表',
+            502
+          )
+        ),
+        source: existing ? 'online' : 'builtin',
+        entryCount: existing ? existing.entries.length : BUILTIN_MODEL_PRICING.length,
+        updatedAt: existing?.fetchedAt ?? BUILTIN_CATALOG_UPDATED_AT,
+        onlineSyncedAt: existing?.fetchedAt,
+      });
+    }
+  });
+
+  app.post('/api/llm/pricing/lookup', adminAuth.requireAdmin, (req, res, next) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const model = assertOptionalString(body.model, '模型 ID', 160);
+      if (!model) {
+        throw new AppError('请提供需要查询单价的模型 ID', 400);
+      }
+      const rawPreset = typeof body.presetId === 'string' ? body.presetId : 'custom';
+      const presetId: LlmProviderPresetId = VALID_PRESET_IDS.has(rawPreset as LlmProviderPresetId)
+        ? (rawPreset as LlmProviderPresetId)
+        : 'custom';
+      const cache = store.getPricingCatalogCache();
+      const pricing = resolveModelPricing({
+        presetId,
+        modelId: model,
+        onlineCatalog: cache,
+      });
+      res.json({
+        matched: Boolean(pricing),
+        pricing: pricing ?? null,
+        catalogUpdatedAt: cache?.fetchedAt ?? BUILTIN_CATALOG_UPDATED_AT,
+        catalogSource: cache ? 'online' : 'builtin',
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/llm/test', adminAuth.requireAdmin, async (req, res, next) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const patch = parseLlmConfigUpdate(body);
@@ -573,18 +920,79 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
-  app.get('/api/llm/usage', (_req, res) => {
+  app.get('/api/llm/usage', adminAuth.requireAdmin, (_req, res) => {
     const adminCfg = store.getLlmAdminConfig();
     res.json({
       stats: store.getLlmUsageStats(adminCfg.pricing),
     });
   });
 
-  app.post('/api/llm/usage/reset', (_req, res, next) => {
+  app.post('/api/llm/usage/reset', adminAuth.requireAdmin, (_req, res, next) => {
     try {
       const adminCfg = store.getLlmAdminConfig();
       const stats = store.resetLlmUsage(adminCfg.pricing);
       res.json({ stats });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // =============================
+  // 云存储 / CDN 视频源自动发布配置与外链管理
+  // =============================
+
+  app.get('/api/media/storage/config', adminAuth.requireAdmin, (_req, res) => {
+    res.json({
+      config: store.getMediaStorageAdminConfig(),
+      presets: MEDIA_STORAGE_PRESETS,
+    });
+  });
+
+  app.put('/api/media/storage/config', adminAuth.requireAdmin, (req, res, next) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const patch = parseMediaStorageConfigUpdate(body);
+      const updated = store.saveMediaStorageConfig(patch);
+      res.json({
+        config: updated,
+        status: buildSystemStatus(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/media/storage/test', adminAuth.requireAdmin, async (req, res, next) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const patch = parseMediaStorageConfigUpdate(body);
+      const current = store.getMediaStorageRuntimeConfig();
+      const presetId = patch.presetId ?? current.presetId;
+      const preset = findMediaStoragePreset(presetId);
+
+      const testCfg: RuntimeMediaStorageConfig = {
+        ...current,
+        enabled: true,
+        presetId,
+        providerName: patch.providerName || current.providerName || preset.name,
+        endpoint: patch.endpoint !== undefined ? patch.endpoint : current.endpoint,
+        region: patch.region || current.region || preset.defaultRegion,
+        bucket: patch.bucket !== undefined ? patch.bucket : current.bucket,
+        publicBaseUrl:
+          patch.publicBaseUrl !== undefined ? patch.publicBaseUrl : current.publicBaseUrl,
+        keyPrefix: patch.keyPrefix !== undefined ? patch.keyPrefix : current.keyPrefix,
+        forcePathStyle:
+          patch.forcePathStyle !== undefined ? patch.forcePathStyle : current.forcePathStyle,
+        accessKeyId: patch.clearCredentials
+          ? ''
+          : (patch.accessKeyId ?? current.accessKeyId),
+        secretAccessKey: patch.clearCredentials
+          ? ''
+          : (patch.secretAccessKey ?? current.secretAccessKey),
+      };
+
+      const result = await testS3Connection(testCfg, fetcher);
+      res.json(result);
     } catch (err) {
       next(err);
     }
@@ -598,7 +1006,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     res.json({ guides: store.guides });
   });
 
-  app.post('/api/guides/generate', async (req, res, next) => {
+  app.post('/api/guides/generate', adminAuth.requireAdmin, async (req, res, next) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const docId = assertOptionalString(body.docId, '关联制度标识', 100);
@@ -636,7 +1044,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
-  app.post('/api/guides', (req, res, next) => {
+  app.post('/api/guides', adminAuth.requireAdmin, (req, res, next) => {
     try {
       const body = (req.body || {}) as Partial<CampusProcessGuide>;
       const title = assertOptionalString(body.title, '导览标题', MAX_SHORT_TEXT_LENGTH);
@@ -701,7 +1109,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
-  app.patch('/api/guides/:id', (req, res, next) => {
+  app.patch('/api/guides/:id', adminAuth.requireAdmin, (req, res, next) => {
     try {
       const body = (req.body || {}) as Partial<CampusProcessGuide>;
       const patch: Partial<CampusProcessGuide> = {};
@@ -774,7 +1182,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
       if (body.video !== undefined) patch.video = body.video;
       if (Array.isArray(body.mediaAssets)) patch.mediaAssets = body.mediaAssets;
 
-      const updated = store.updateGuide(req.params.id, patch);
+      const updated = store.updateGuide(paramString(req.params.id), patch);
       if (!updated) {
         throw new AppError('未找到指定的办事导览', 404);
       }
@@ -788,9 +1196,9 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
-  app.delete('/api/guides/:id', (req, res, next) => {
+  app.delete('/api/guides/:id', adminAuth.requireAdmin, (req, res, next) => {
     try {
-      const removed = store.deleteGuide(req.params.id);
+      const removed = store.deleteGuide(paramString(req.params.id));
       if (!removed) {
         throw new AppError('未找到指定的办事导览', 404);
       }
@@ -803,11 +1211,12 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
-  // Local media upload (MP4 / WebM / MOV / GIF up to 60MB with magic-byte validation)
+  // Local archival upload + automatic S3/CDN publishing when configured
   app.post(
     '/api/media/upload',
+    adminAuth.requireAdmin,
     express.raw({ type: 'application/octet-stream', limit: '62mb' }),
-    (req, res, next) => {
+    async (req, res, next) => {
       try {
         const buffer = req.body;
         if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
@@ -828,11 +1237,44 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
           throw new AppError('未找到要绑定视频的目标导览卡片', 404);
         }
 
-        const media = saveUploadedMedia(
+        // 1. Always archive locally first with magic-byte validation & SHA-256
+        let media = saveUploadedMedia(
           buffer,
           { filename, title, mimeType },
           store.getRuntimeMediaDir()
         );
+
+        let cdnWarning: string | undefined;
+        const storageCfg = store.getMediaStorageRuntimeConfig();
+        if (storageCfg.isConfigured) {
+          try {
+            const objectKey = buildObjectKey(storageCfg.keyPrefix, media.filename);
+            const uploaded = await uploadObjectToS3(
+              storageCfg,
+              {
+                objectKey,
+                body: buffer,
+                contentType: media.mimeType,
+              },
+              fetcher
+            );
+            media = {
+              ...media,
+              url: uploaded.publicUrl,
+              source: 'external',
+              playbackKind: 'direct',
+              deliveryStatus: 'cdn_published',
+              cdnKey: uploaded.key,
+              cdnProvider: storageCfg.providerName,
+              publishedAt: new Date().toISOString(),
+              caption: `已本地留档并自动推送至 ${storageCfg.providerName} CDN`,
+            };
+          } catch (err) {
+            cdnWarning = `视频已落盘服务器留档，但自动推送至 CDN 失败：${
+              err instanceof Error ? err.message : '请检查对象存储配置后重试'
+            }`;
+          }
+        }
 
         let updatedGuide: CampusProcessGuide | undefined;
         if (guideId) {
@@ -845,6 +1287,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
         res.status(201).json({
           media,
           guide: updatedGuide,
+          warning: cdnWarning,
           status: buildSystemStatus(),
         });
       } catch (err) {
@@ -853,9 +1296,157 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   );
 
+  // Bind external HTTPS video URL or Bilibili link / BV ID directly to a guide
+  app.post('/api/media/guides/:id/external', adminAuth.requireAdmin, async (req, res, next) => {
+    try {
+      const guide = store.guides.find((g) => g.id === req.params.id);
+      if (!guide) {
+        throw new AppError('未找到指定的办事导览', 404);
+      }
+      const body = (req.body || {}) as Record<string, unknown>;
+      const url = assertOptionalString(body.url, '外部视频链接', 1000);
+      if (!url) {
+        throw new AppError('请填写外部 HTTPS 视频直链或 B 站视频链接 / BV 号', 400);
+      }
+      const title = assertOptionalString(body.title, '视频标题', 120);
+      const posterUrl = assertOptionalString(body.posterUrl, '封面图链接', 1000);
+      const caption = assertOptionalString(body.caption, '视频说明', 300);
+      const durationSec = assertOptionalNumber(body.durationSec, '视频时长', 1, 7200);
+
+      const externalAsset = await buildExternalMediaAsset(
+        { url, title, posterUrl, caption, durationSec },
+        { fallbackTitle: guide.title, fetcher }
+      );
+
+      // Preserve existing local archive reference if the guide already had one on server
+      if (guide.video?.archiveFilename) {
+        externalAsset.archiveFilename = guide.video.archiveFilename;
+        externalAsset.archiveSha256 = guide.video.archiveSha256;
+        externalAsset.archiveSizeBytes = guide.video.archiveSizeBytes;
+      }
+
+      const updated = store.updateGuide(guide.id, { video: externalAsset });
+      res.json({
+        media: externalAsset,
+        guide: updated,
+        status: buildSystemStatus(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // One-click publish a single guide's archived or seed local video (+ poster) to cloud CDN
+  app.post('/api/media/guides/:id/publish-cdn', adminAuth.requireAdmin, async (req, res, next) => {
+    try {
+      const storageCfg = store.getMediaStorageRuntimeConfig();
+      if (!storageCfg.isConfigured) {
+        throw new AppError('请先在「视频源 / CDN 设置」中启用并完成云存储配置', 400);
+      }
+      const guide = store.guides.find((g) => g.id === req.params.id);
+      if (!guide) {
+        throw new AppError('未找到指定的办事导览', 404);
+      }
+      const updated = await publishGuideLocalVideoToCdn(guide, storageCfg);
+      res.json({
+        guide: updated,
+        media: updated.video,
+        status: buildSystemStatus(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // One-click batch migrate all local/seed videos to cloud CDN
+  app.post('/api/media/guides/publish-all-cdn', adminAuth.requireAdmin, async (_req, res, next) => {
+    try {
+      const storageCfg = store.getMediaStorageRuntimeConfig();
+      if (!storageCfg.isConfigured) {
+        throw new AppError('请先在「视频源 / CDN 设置」中启用并完成云存储配置', 400);
+      }
+      let publishedCount = 0;
+      let skippedCount = 0;
+      const failed: Array<{ guideId: string; title: string; error: string }> = [];
+
+      for (const guide of [...store.guides]) {
+        if (!guide.video) {
+          skippedCount += 1;
+          continue;
+        }
+        const alreadyRemote =
+          guide.video.deliveryStatus === 'cdn_published' ||
+          guide.video.deliveryStatus === 'external_linked' ||
+          guide.video.source === 'external';
+        if (alreadyRemote) {
+          skippedCount += 1;
+          continue;
+        }
+        try {
+          await publishGuideLocalVideoToCdn(guide, storageCfg);
+          publishedCount += 1;
+        } catch (err) {
+          failed.push({
+            guideId: guide.id,
+            title: guide.title,
+            error: err instanceof Error ? err.message : '推送失败',
+          });
+        }
+      }
+
+      res.json({
+        publishedCount,
+        skippedCount,
+        failed,
+        guides: store.guides,
+        status: buildSystemStatus(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Admin-only download endpoint for locally archived original media files
+  app.get('/api/media/archive/:filename', adminAuth.requireAdmin, (req, res, next) => {
+    try {
+      const rawName = Array.isArray(req.params.filename)
+        ? req.params.filename[0]
+        : req.params.filename;
+      const resolved = resolveMediaFilePath(
+        rawName,
+        store.getRuntimeMediaDir(),
+        store.getSeedMediaDir()
+      );
+      if (!resolved) {
+        throw new AppError('未找到指定的本地留档文件', 404);
+      }
+      const safeDownloadName = path.basename(resolved.filePath);
+      res.setHeader('Content-Type', resolved.mimeType);
+      res.setHeader('Content-Length', String(resolved.sizeBytes));
+      res.setHeader('Content-Disposition', `attachment; filename="${safeDownloadName}"`);
+      const stream = fs.createReadStream(resolved.filePath);
+      res.on('close', () => stream.destroy());
+      stream.on('error', () => {
+        if (!res.headersSent) res.status(500).end();
+        else res.end();
+      });
+      stream.pipe(res);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Secure media streaming with full HTTP Range support (206 Partial Content / 200 OK)
   app.get('/api/media/:filename', (req, res, next) => {
     try {
+      const storageCfg = store.getMediaStorageRuntimeConfig();
+      if (storageCfg.blockLocalVideoStreaming && isVideoFilename(req.params.filename)) {
+        throw new AppError(
+          '已开启本机视频直传拦截：视频须经云存储 CDN 或外部视频源播放（管理员可在后台下载留档或一键推送至 CDN）',
+          403
+        );
+      }
+
       const resolved = resolveMediaFilePath(
         req.params.filename,
         store.getRuntimeMediaDir(),
@@ -941,7 +1532,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
-  app.post('/api/policies/preview-clean', (req, res, next) => {
+  app.post('/api/policies/preview-clean', adminAuth.requireAdmin, (req, res, next) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const rawContent = assertOptionalString(
@@ -975,7 +1566,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
-  app.post('/api/policies', (req, res, next) => {
+  app.post('/api/policies', adminAuth.requireAdmin, (req, res, next) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const title = assertOptionalString(body.title, '制度标题', MAX_SHORT_TEXT_LENGTH);
@@ -1042,13 +1633,13 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
-  app.patch('/api/policies/:id/status', (req, res, next) => {
+  app.patch('/api/policies/:id/status', adminAuth.requireAdmin, (req, res, next) => {
     try {
       const { status } = (req.body || {}) as { status?: DocumentStatus };
       if (status !== 'active' && status !== 'archived') {
         throw new AppError('状态必须为 active 或 archived', 400);
       }
-      const policy = store.setPolicyStatus(req.params.id, status);
+      const policy = store.setPolicyStatus(paramString(req.params.id), status);
       if (!policy) {
         throw new AppError('未找到指定制度文档', 404);
       }
@@ -1063,7 +1654,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     res.json({ verifiedQAs: store.verifiedQAs });
   });
 
-  app.post('/api/verified-qas', (req, res, next) => {
+  app.post('/api/verified-qas', adminAuth.requireAdmin, (req, res, next) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const question = assertOptionalString(body.question, '标准问题', MAX_QA_QUESTION_LENGTH);
@@ -1104,13 +1695,13 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
-  app.patch('/api/verified-qas/:id/status', (req, res, next) => {
+  app.patch('/api/verified-qas/:id/status', adminAuth.requireAdmin, (req, res, next) => {
     try {
       const { status } = (req.body || {}) as { status?: DocumentStatus };
       if (status !== 'active' && status !== 'archived') {
         throw new AppError('状态无效', 400);
       }
-      const qa = store.setVerifiedQAStatus(req.params.id, status);
+      const qa = store.setVerifiedQAStatus(paramString(req.params.id), status);
       if (!qa) {
         throw new AppError('未找到该校准 QA', 404);
       }
@@ -1121,7 +1712,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
   });
 
   // Security guardrail audit logs
-  app.get('/api/audit-logs', (_req, res) => {
+  app.get('/api/audit-logs', adminAuth.requireAdmin, (_req, res) => {
     res.json({ logs: store.auditLogs });
   });
 
@@ -1160,14 +1751,14 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
   });
 
   // Masked submission ledger (never exposes encryptedPayload)
-  app.get('/api/forms/submissions', (_req, res) => {
+  app.get('/api/forms/submissions', adminAuth.requireAdmin, (_req, res) => {
     res.json({
       submissions: store.submissions.map((item) => item.record),
     });
   });
 
   // Update college branding & counselor contact config
-  app.patch('/api/college-config', (req, res, next) => {
+  app.patch('/api/college-config', adminAuth.requireAdmin, (req, res, next) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       const college = store.updateCollegeConfig({
@@ -1185,7 +1776,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
   });
 
   // Reset demo runtime state cleanly (preserves Layer 2 vault LLM API key!)
-  app.post('/api/demo/reset', (_req, res, next) => {
+  app.post('/api/demo/reset', adminAuth.requireAdmin, (_req, res, next) => {
     try {
       store.resetRuntime();
       res.json({

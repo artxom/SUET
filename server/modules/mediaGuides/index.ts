@@ -14,11 +14,17 @@ import type {
   PolicyDocument,
   VideoStoryboardScene,
 } from '../../../shared/types.js';
-import { calculateEstimatedCost, type LLMClient } from '../../core/llmClient.js';
+import { calculateEstimatedCost, type FetchLike, type LLMClient } from '../../core/llmClient.js';
 import { AppError } from '../../core/security.js';
 
 export const MAX_MEDIA_UPLOAD_BYTES = 60 * 1024 * 1024; // 60 MB
 const SAFE_MEDIA_FILENAME_REGEX = /^[a-zA-Z0-9._-]+$/;
+const VIDEO_FILE_EXTS = new Set(['.mp4', '.webm', '.mov']);
+
+export function isVideoFilename(filename: string): boolean {
+  const ext = path.extname((filename || '').trim()).toLowerCase();
+  return VIDEO_FILE_EXTS.has(ext);
+}
 
 const SERVABLE_MIME_BY_EXT: Record<string, string> = {
   '.mp4': 'video/mp4',
@@ -269,6 +275,8 @@ export function saveUploadedMedia(
     throw err;
   }
 
+  const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+
   const fallbackName = (meta.filename || '')
     .replace(/[/\\]/g, '')
     .replace(/\.[^.]+$/, '')
@@ -284,7 +292,203 @@ export function saveUploadedMedia(
     mimeType: detected.mimeType,
     sizeBytes: buffer.length,
     source: 'uploaded',
-    caption: '辅导员本地上传媒体资产',
+    playbackKind: 'direct',
+    archiveFilename: safeFilename,
+    archiveSha256: sha256,
+    archiveSizeBytes: buffer.length,
+    deliveryStatus: 'archived_pending',
+    caption: '已落盘服务器留档（待推送至云存储 CDN）',
+    uploadedAt: new Date().toISOString(),
+  };
+}
+
+export interface ExternalVideoBindInput {
+  url: string;
+  title?: string;
+  posterUrl?: string;
+  durationSec?: number;
+  caption?: string;
+}
+
+const BILIBILI_BVID_REGEX = /\b(BV[0-9A-Za-z]{10})\b/;
+
+function extractBilibiliInfoFromString(raw: string): { bvid: string; page: number } | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  // Bare BV ID (e.g. BV1xx411c7mD)
+  if (/^BV[0-9A-Za-z]{10}$/.test(trimmed)) {
+    return { bvid: trimmed, page: 1 };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const isBilibiliHost =
+    host === 'bilibili.com' ||
+    host.endsWith('.bilibili.com');
+  if (!isBilibiliHost) return null;
+
+  const bvidFromQuery = parsed.searchParams.get('bvid')?.trim() || '';
+  const bvidMatch =
+    (BILIBILI_BVID_REGEX.test(bvidFromQuery) ? bvidFromQuery.match(BILIBILI_BVID_REGEX) : null) ??
+    parsed.pathname.match(BILIBILI_BVID_REGEX);
+
+  if (!bvidMatch?.[1]) return null;
+
+  const rawPage = parsed.searchParams.get('p') ?? parsed.searchParams.get('page');
+  const parsedPage = rawPage ? Number.parseInt(rawPage, 10) : 1;
+  const page = Number.isFinite(parsedPage) && parsedPage >= 1 && parsedPage <= 999 ? parsedPage : 1;
+
+  return { bvid: bvidMatch[1], page };
+}
+
+async function resolveB23ShortLink(
+  rawUrl: string,
+  fetcher: FetchLike = globalThis.fetch
+): Promise<string> {
+  const parsed = new URL(rawUrl);
+  if (parsed.hostname.toLowerCase() !== 'b23.tv') {
+    return rawUrl;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('b23.tv 短链解析超时')), 6_000);
+  try {
+    const res = await fetcher(rawUrl, {
+      method: 'HEAD',
+      redirect: 'manual',
+      signal: controller.signal,
+    });
+    const location = res.headers.get('location')?.trim();
+    if (location) {
+      return location;
+    }
+    return rawUrl;
+  } catch {
+    return rawUrl;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * 解析并安全校验外部视频源：
+ * - B 站视频链接 / BV 号 / b23.tv 短链 → 转为白名单官方嵌入地址 https://player.bilibili.com/player.html
+ * - 外部 HTTPS 视频直链（MP4 / WebM / MOV，如自建 CDN / OSS / COS） → 保留原生横屏剧场播放
+ * - 拒绝非 HTTPS 链接与任意非白名单网页 iframe 注入
+ */
+export async function buildExternalMediaAsset(
+  input: ExternalVideoBindInput,
+  options?: { fallbackTitle?: string; fetcher?: FetchLike }
+): Promise<GuideMediaAsset> {
+  const rawInput = (input.url || '').trim();
+  if (!rawInput) {
+    throw new AppError('请输入外部 HTTPS 视频链接或 B 站视频链接 / BV 号', 400);
+  }
+
+  let candidate = rawInput;
+  if (/^https?:\/\/b23\.tv\//i.test(candidate)) {
+    candidate = await resolveB23ShortLink(candidate, options?.fetcher);
+  }
+
+  let safePosterUrl: string | undefined;
+  if (input.posterUrl?.trim()) {
+    const rawPoster = input.posterUrl.trim();
+    if (rawPoster.startsWith('/api/media/')) {
+      safePosterUrl = rawPoster;
+    } else {
+      try {
+        const parsedPoster = new URL(rawPoster);
+        if (parsedPoster.protocol !== 'https:') {
+          throw new AppError('封面图链接必须使用 https:// 协议', 400);
+        }
+        safePosterUrl = parsedPoster.toString();
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        throw new AppError('封面图 URL 格式无效', 400);
+      }
+    }
+  }
+
+  const title = (input.title || '').trim() || options?.fallbackTitle || '外部导览视频';
+  const durationSec =
+    typeof input.durationSec === 'number' && Number.isFinite(input.durationSec) && input.durationSec > 0
+      ? Math.round(input.durationSec)
+      : undefined;
+
+  // 1. Check Bilibili link / BV ID
+  const bili = extractBilibiliInfoFromString(candidate);
+  if (bili) {
+    const embedUrl = `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(bili.bvid)}&page=${bili.page}&high_quality=1&danmaku=0`;
+    const externalPageUrl =
+      bili.page > 1
+        ? `https://www.bilibili.com/video/${encodeURIComponent(bili.bvid)}?p=${bili.page}`
+        : `https://www.bilibili.com/video/${encodeURIComponent(bili.bvid)}`;
+
+    return {
+      id: `media-${crypto.randomUUID().slice(0, 8)}`,
+      type: 'video',
+      title: title.slice(0, 120),
+      filename: `${bili.bvid}${bili.page > 1 ? `-p${bili.page}` : ''}.bilibili`,
+      url: embedUrl,
+      embedUrl,
+      externalPageUrl,
+      bvid: bili.bvid,
+      page: bili.page,
+      posterUrl: safePosterUrl,
+      mimeType: 'text/html',
+      durationSec,
+      source: 'external',
+      playbackKind: 'bilibili',
+      deliveryStatus: 'external_linked',
+      caption: (input.caption || '').trim() || `B 站外链内嵌播放（${bili.bvid}）`,
+      uploadedAt: new Date().toISOString(),
+    };
+  }
+
+  // 2. Otherwise must be a direct HTTPS video URL (reject non-HTTPS and unsupported HTML pages)
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(candidate);
+  } catch {
+    throw new AppError('视频链接格式无效，请输入有效的 https:// 直链或 B 站链接 / BV 号', 400);
+  }
+
+  if (parsedUrl.protocol !== 'https:') {
+    throw new AppError('外部视频直链必须使用 https:// 协议（确保微信 H5 与手机浏览器可正常播放）', 400);
+  }
+
+  const hostLower = parsedUrl.hostname.toLowerCase();
+  if (hostLower === 'b23.tv' || hostLower.endsWith('.bilibili.com') || hostLower === 'bilibili.com') {
+    throw new AppError('未能从该 B 站链接中识别出有效 BV 号，请直接粘贴含 BV... 的视频链接或 BV 号', 400);
+  }
+
+  const pathLower = parsedUrl.pathname.toLowerCase();
+  let mimeType = 'video/mp4';
+  if (pathLower.endsWith('.webm')) mimeType = 'video/webm';
+  else if (pathLower.endsWith('.mov')) mimeType = 'video/quicktime';
+  else if (pathLower.endsWith('.gif')) mimeType = 'image/gif';
+
+  const baseName = path.posix.basename(parsedUrl.pathname) || 'external-video.mp4';
+
+  return {
+    id: `media-${crypto.randomUUID().slice(0, 8)}`,
+    type: mimeType === 'image/gif' ? 'image' : 'video',
+    title: title.slice(0, 120),
+    filename: baseName.slice(0, 120),
+    url: parsedUrl.toString(),
+    posterUrl: safePosterUrl,
+    mimeType,
+    durationSec,
+    source: 'external',
+    playbackKind: 'direct',
+    deliveryStatus: 'external_linked',
+    caption: (input.caption || '').trim() || '外部 HTTPS 视频源直链播放',
     uploadedAt: new Date().toISOString(),
   };
 }

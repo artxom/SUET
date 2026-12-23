@@ -1,0 +1,60 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: suet-campus-assistant
+    restart: unless-stopped
+    ports:
+      - "${PUBLIC_PORT:-3001}:3001"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3001
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-}"
+      PRIVACY_ENCRYPTION_SECRET: "${PRIVACY_ENCRYPTION_SECRET:-}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      ADMIN_AUTH_DISABLE: "${ADMIN_AUTH_DISABLE:-false}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.deepseek.com/v1}"
+      LLM_MODEL: "${LLM_MODEL:-deepseek-reasoner}"
+      LLM_PROVIDER_NAME: "${LLM_PROVIDER_NAME:-DeepSeek}"
+      MEDIA_S3_ENDPOINT: "${MEDIA_S3_ENDPOINT:-}"
+      MEDIA_S3_REGION: "${MEDIA_S3_REGION:-}"
+      MEDIA_S3_BUCKET: "${MEDIA_S3_BUCKET:-}"
+      MEDIA_S3_ACCESS_KEY_ID: "${MEDIA_S3_ACCESS_KEY_ID:-}"
+      MEDIA_S3_SECRET_ACCESS_KEY: "${MEDIA_S3_SECRET_ACCESS_KEY:-}"
+      MEDIA_CDN_BASE_URL: "${MEDIA_CDN_BASE_URL:-}"
+      MEDIA_S3_KEY_PREFIX: "${MEDIA_S3_KEY_PREFIX:-campus-guides}"
+      MEDIA_S3_FORCE_PATH_STYLE: "${MEDIA_S3_FORCE_PATH_STYLE:-false}"
+      MEDIA_BLOCK_LOCAL_VIDEO_STREAMING: "${MEDIA_BLOCK_LOCAL_VIDEO_STREAMING:-false}"
+      EXTERNAL_PLATFORM_WEBHOOK_URL: "${EXTERNAL_PLATFORM_WEBHOOK_URL:-}"
+      EXTERNAL_PLATFORM_NAME: "${EXTERNAL_PLATFORM_NAME:-}"
+    volumes:
+      - campus_runtime:/app/data/runtime
+      - campus_vault:/app/data/vault
+
+  # 可选自动 HTTPS 反向代理：有域名时执行 `DOMAIN=assistant.example.edu.cn docker compose --profile https up -d`
+  caddy:
+    image: caddy:2-alpine
+    container_name: suet-campus-caddy
+    profiles:
+      - https
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: "${DOMAIN:-localhost}"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  campus_runtime:
+  campus_vault:
+  caddy_data:
+  caddy_config:

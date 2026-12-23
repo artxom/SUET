@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   Clock,
+  ExternalLink,
   Film,
   ListOrdered,
   Loader2,
@@ -20,7 +21,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import type { CampusProcessGuide } from '@shared/types';
+import type { CampusProcessGuide, GuideMediaAsset } from '@shared/types';
 
 export interface VideoGuideModalProps {
   guide: CampusProcessGuide | null;
@@ -46,9 +47,12 @@ function formatTime(sec?: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function formatSourceLabel(source?: 'seed' | 'uploaded' | 'external'): string {
-  if (source === 'uploaded') return '辅导员上传';
-  if (source === 'external') return '外部链接';
+function formatSourceLabel(video?: GuideMediaAsset): string {
+  if (!video) return '学院导览';
+  if (video.playbackKind === 'bilibili' || video.embedUrl) return 'B 站视频';
+  if (video.deliveryStatus === 'cdn_published') return video.cdnProvider ? `CDN · ${video.cdnProvider}` : 'CDN 加速';
+  if (video.source === 'external') return '外部视频源';
+  if (video.source === 'uploaded') return '辅导员上传';
   return '学院导览';
 }
 
@@ -149,9 +153,14 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
   const [videoError, setVideoError] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
 
+  const isBilibiliEmbed = Boolean(
+    guide?.video && (guide.video.playbackKind === 'bilibili' || guide.video.embedUrl)
+  );
   const isPortrait = viewport.height > viewport.width;
   const effectiveTheaterActive = Boolean(
     guide?.video &&
+      guide.video.deliveryStatus !== 'archived_pending' &&
+      !isBilibiliEmbed &&
       isMobile &&
       (theaterActive || (autoPlayOnOpen && !dismissedAutoTheater)),
   );
@@ -201,10 +210,11 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
     setControlsVisible(true);
     setDismissedAutoTheater(false);
 
-    if (guide && guide.video) {
+    if (guide && guide.video && guide.video.deliveryStatus !== 'archived_pending') {
       const mobileNow = detectMobileViewport();
+      const embedMode = Boolean(guide.video.playbackKind === 'bilibili' || guide.video.embedUrl);
       setIsMobile(mobileNow);
-      if (mobileNow && autoPlayOnOpen) {
+      if (mobileNow && autoPlayOnOpen && !embedMode) {
         setForceLandscape(true);
         setTheaterActive(true);
       } else {
@@ -328,7 +338,7 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
     };
   }, [clearHideTimer]);
 
-  if (!guide || !guide.video) return null;
+  if (!guide || !guide.video || guide.video.deliveryStatus === 'archived_pending') return null;
 
   const video = guide.video;
   const effectiveDuration = duration > 0 ? duration : video.durationSec ?? 0;
@@ -723,11 +733,13 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
                 {video.title || guide.title}
               </h3>
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--text-muted)]">
-                <span>{formatSourceLabel(video.source)}</span>
-                <span className="tnum inline-flex items-center gap-0.5">
-                  <Clock className="h-3 w-3" />
-                  {formatTime(video.durationSec)}
-                </span>
+                <span>{formatSourceLabel(video)}</span>
+                {video.durationSec ? (
+                  <span className="tnum inline-flex items-center gap-0.5">
+                    <Clock className="h-3 w-3" />
+                    {formatTime(video.durationSec)}
+                  </span>
+                ) : null}
                 <span className="hidden items-center gap-0.5 sm:inline-flex">
                   <MapPin className="h-3 w-3" />
                   {guide.campus}
@@ -751,7 +763,17 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <div className="space-y-3">
               <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-black">
-                {!videoError ? (
+                {isBilibiliEmbed ? (
+                  <iframe
+                    key={`${video.embedUrl || video.url}-${reloadNonce}`}
+                    src={video.embedUrl || video.url}
+                    title={video.title || guide.title}
+                    allow="autoplay; fullscreen; picture-in-picture"
+                    allowFullScreen
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full border-0"
+                  />
+                ) : !videoError ? (
                   isMobile ? (
                     <button
                       type="button"
@@ -813,6 +835,23 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
                   </div>
                 )}
               </div>
+
+              {isBilibiliEmbed && video.externalPageUrl && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/55 px-3.5 py-2 text-xs">
+                  <span className="text-[var(--text-muted)]">
+                    若手机端清晰度受限，可跳转原页面观看
+                  </span>
+                  <a
+                    href={video.externalPageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    去 B 站打开
+                  </a>
+                </div>
+              )}
 
               {video.caption && (
                 <p className="rounded-xl bg-[var(--bg-subtle)]/65 px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">

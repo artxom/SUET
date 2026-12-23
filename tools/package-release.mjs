@@ -56,6 +56,7 @@ const FORBIDDEN_PREFIXES = [
   'secrets/',
   '.secrets/',
   'logs/',
+  'docker/',
 ];
 
 const FORBIDDEN_EXTENSIONS = [
@@ -147,6 +148,9 @@ function isForbiddenArchiveEntry(rawEntry) {
   const base = path.posix.basename(normalized);
   if (base === '.DS_Store' || base.startsWith('._')) {
     return 'macOS metadata file';
+  }
+  if (base === 'Dockerfile' || base === 'docker-compose.yml' || base === '.dockerignore') {
+    return 'container deployment file excluded from clean Node tarball';
   }
   if (base === '.env' || (base.startsWith('.env.') && base !== '.env.example')) {
     return 'environment secret file';

@@ -176,6 +176,14 @@ export interface MaterialCheckItem {
   note?: string;
 }
 
+export type GuideVideoPlaybackKind = 'direct' | 'bilibili';
+
+export type GuideMediaDeliveryStatus =
+  | 'cdn_published'
+  | 'external_linked'
+  | 'archived_pending'
+  | 'seed_local';
+
 export interface GuideMediaAsset {
   id: string;
   type: 'video' | 'image';
@@ -191,6 +199,91 @@ export interface GuideMediaAsset {
   source: 'seed' | 'uploaded' | 'external';
   caption?: string;
   uploadedAt?: string;
+  /** 播放方式：direct 原生视频流（保留手机自动横屏剧场） / bilibili 官方安全 iframe 嵌入 */
+  playbackKind?: GuideVideoPlaybackKind;
+  /** 第三方安全内嵌地址（如 B 站 player.bilibili.com） */
+  embedUrl?: string;
+  /** 外部原视频页地址（供移动端外链打开高清版） */
+  externalPageUrl?: string;
+  bvid?: string;
+  page?: number;
+  /** 本机服务器留档文件名（仅归档备份，不对外传输视频） */
+  archiveFilename?: string;
+  archiveSha256?: string;
+  archiveSizeBytes?: number;
+  /** 分发状态：cdn_published 已推送 CDN / external_linked 外部引用 / archived_pending 仅留档待发 / seed_local 内置演示 */
+  deliveryStatus?: GuideMediaDeliveryStatus;
+  cdnKey?: string;
+  cdnProvider?: string;
+  publishedAt?: string;
+}
+
+export type MediaStoragePresetId =
+  | 'aliyun_oss'
+  | 'tencent_cos'
+  | 'qiniu_kodo'
+  | 'volc_tos'
+  | 'cloudflare_r2'
+  | 'custom_s3';
+
+export interface MediaStoragePreset {
+  id: MediaStoragePresetId;
+  name: string;
+  defaultRegion: string;
+  endpointPlaceholder: string;
+  cdnPlaceholder: string;
+  forcePathStyle: boolean;
+  hint: string;
+}
+
+export interface MediaStorageAdminConfig {
+  enabled: boolean;
+  presetId: MediaStoragePresetId;
+  providerName: string;
+  endpoint: string;
+  region: string;
+  bucket: string;
+  publicBaseUrl: string;
+  keyPrefix: string;
+  forcePathStyle: boolean;
+  hasCredentials: boolean;
+  accessKeyIdMasked: string;
+  secretAccessKeyMasked: string;
+  credentialsSource: 'vault' | 'env' | 'none';
+  blockLocalVideoStreaming: boolean;
+  updatedAt: string;
+}
+
+export interface MediaStorageConfigUpdateRequest {
+  enabled?: boolean;
+  presetId?: MediaStoragePresetId;
+  providerName?: string;
+  endpoint?: string;
+  region?: string;
+  bucket?: string;
+  publicBaseUrl?: string;
+  keyPrefix?: string;
+  forcePathStyle?: boolean;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  clearCredentials?: boolean;
+  blockLocalVideoStreaming?: boolean;
+}
+
+export interface MediaStorageTestResult {
+  ok: boolean;
+  providerName: string;
+  endpoint: string;
+  bucket: string;
+  latencyMs: number;
+  samplePublicUrl?: string;
+  error?: string;
+  testedAt: string;
+}
+
+export interface AdminAuthStatus {
+  enabled: boolean;
+  authenticated: boolean;
 }
 
 export interface VideoStoryboardScene {
@@ -340,7 +433,62 @@ export type LlmProviderPresetId =
   | 'moonshot'
   | 'openai'
   | 'gemini'
+  | 'openrouter'
   | 'custom';
+
+export type LlmPricingSource =
+  | 'provider_api'
+  | 'online_catalog'
+  | 'builtin_catalog'
+  | 'manual'
+  | 'unknown';
+
+export interface LlmPricingMatch {
+  currency: 'CNY' | 'USD';
+  inputPricePer1M: number;
+  outputPricePer1M: number;
+  cacheHitInputPricePer1M?: number;
+  source: LlmPricingSource;
+  updatedAt?: string;
+  note?: string;
+}
+
+export type LlmModelCategory =
+  | 'chat'
+  | 'embedding'
+  | 'audio'
+  | 'image'
+  | 'moderation'
+  | 'other';
+
+export interface LlmDiscoveredModel {
+  id: string;
+  label: string;
+  ownedBy?: string;
+  category: LlmModelCategory;
+  supportsReasoning: boolean;
+  contextWindow?: number;
+  pricing?: LlmPricingMatch;
+}
+
+export interface LlmModelListResponse {
+  ok: boolean;
+  providerName: string;
+  baseUrl: string;
+  models: LlmDiscoveredModel[];
+  fetchedAt: string;
+  catalogUpdatedAt?: string;
+  catalogSource: 'online' | 'builtin';
+  warning?: string;
+  error?: string;
+}
+
+export interface LlmPricingCatalogStatus {
+  source: 'online' | 'builtin';
+  entryCount: number;
+  updatedAt: string;
+  onlineSyncedAt?: string;
+}
 
 export interface LlmPresetModelOption {
   id: string;
@@ -367,6 +515,8 @@ export interface LlmPricingConfig {
   cacheHitInputPricePer1M?: number;
   monthlyBudgetLimit?: number;
   fallbackOfflineOnBudgetExceeded?: boolean;
+  pricingSource?: LlmPricingSource;
+  pricingUpdatedAt?: string;
 }
 
 export interface LlmAdminConfig {
@@ -529,6 +679,10 @@ export interface SystemStatus {
   enableStreaming?: boolean;
   externalPlatformName: string;
   externalWebhookConfigured: boolean;
+  adminAuthEnabled?: boolean;
+  mediaCdnConfigured?: boolean;
+  mediaCdnProvider?: string;
+  blockLocalVideoStreaming?: boolean;
   stats: {
     activeDocs: number;
     archivedDocs: number;

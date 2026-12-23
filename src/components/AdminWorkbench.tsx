@@ -7,7 +7,9 @@ import {
   Cpu,
   FileText,
   Home,
+  KeyRound,
   Lock,
+  LogOut,
   Monitor,
   Moon,
   PanelLeft,
@@ -25,20 +27,28 @@ import type {
   CollegeConfig,
   FormSubmissionRecord,
   LlmAdminConfig,
+  LlmPricingCatalogStatus,
   LlmProviderPreset,
   LlmUsageStats,
+  MediaStorageAdminConfig,
+  MediaStoragePreset,
   PolicyDocument,
   SystemStatus,
   VerifiedQA,
 } from '@shared/types';
 import {
+  ApiError,
+  fetchAdminAuthStatus,
   fetchAuditLogs,
   fetchFormSubmissions,
   fetchGuides,
   fetchLlmConfig,
   fetchLlmUsage,
+  fetchMediaStorageConfig,
   fetchPolicies,
   fetchVerifiedQAs,
+  loginAdmin,
+  logoutAdmin,
 } from '../api/client';
 import { PolicyGovernanceTab } from './admin/PolicyGovernanceTab';
 import { MediaGuidesTab } from './admin/MediaGuidesTab';
@@ -113,6 +123,14 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
   const [tab, setTab] = useState<AdminTab>('policies');
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  // Optional Admin Access Gate (active when ADMIN_PASSWORD is configured)
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authEnabled, setAuthEnabled] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
+
   const [policies, setPolicies] = useState<PolicyDocument[]>([]);
   const [guides, setGuides] = useState<CampusProcessGuide[]>([]);
   const [qas, setQas] = useState<VerifiedQA[]>([]);
@@ -120,7 +138,12 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
   const [submissions, setSubmissions] = useState<FormSubmissionRecord[]>([]);
   const [llmConfig, setLlmConfig] = useState<LlmAdminConfig | null>(null);
   const [llmPresets, setLlmPresets] = useState<LlmProviderPreset[]>([]);
+  const [pricingCatalog, setPricingCatalog] = useState<LlmPricingCatalogStatus | null>(null);
   const [llmUsage, setLlmUsage] = useState<LlmUsageStats | null>(null);
+  const [mediaStorageConfig, setMediaStorageConfig] = useState<MediaStorageAdminConfig | null>(
+    null
+  );
+  const [mediaStoragePresets, setMediaStoragePresets] = useState<MediaStoragePreset[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'info' | 'error' } | null>(null);
@@ -157,15 +180,29 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [pRes, gRes, llmRes, usageRes, qRes, aRes, sRes] = await Promise.allSettled([
-        fetchPolicies(),
-        fetchGuides(),
-        fetchLlmConfig(),
-        fetchLlmUsage(),
-        fetchVerifiedQAs(),
-        fetchAuditLogs(),
-        fetchFormSubmissions(),
-      ]);
+      const [pRes, gRes, llmRes, usageRes, mediaStorageRes, qRes, aRes, sRes] =
+        await Promise.allSettled([
+          fetchPolicies(),
+          fetchGuides(),
+          fetchLlmConfig(),
+          fetchLlmUsage(),
+          fetchMediaStorageConfig(),
+          fetchVerifiedQAs(),
+          fetchAuditLogs(),
+          fetchFormSubmissions(),
+        ]);
+
+      const authRequired = [pRes, gRes, llmRes, usageRes, mediaStorageRes, qRes, aRes, sRes].some(
+        (r) =>
+          r.status === 'rejected' &&
+          r.reason instanceof ApiError &&
+          r.reason.status === 401
+      );
+      if (authRequired) {
+        setAuthEnabled(true);
+        setAuthenticated(false);
+        return;
+      }
 
       let firstErr: string | null = null;
       const captureErr = (r: PromiseSettledResult<unknown>) => {
@@ -183,12 +220,22 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
       if (llmRes.status === 'fulfilled') {
         setLlmConfig(llmRes.value.config);
         setLlmPresets(llmRes.value.presets);
+        if (llmRes.value.pricingCatalog) {
+          setPricingCatalog(llmRes.value.pricingCatalog);
+        }
       } else {
         captureErr(llmRes);
       }
 
       if (usageRes.status === 'fulfilled') setLlmUsage(usageRes.value.stats);
       else captureErr(usageRes);
+
+      if (mediaStorageRes.status === 'fulfilled') {
+        setMediaStorageConfig(mediaStorageRes.value.config);
+        setMediaStoragePresets(mediaStorageRes.value.presets);
+      } else {
+        captureErr(mediaStorageRes);
+      }
 
       if (qRes.status === 'fulfilled') setQas(qRes.value.verifiedQAs);
       else captureErr(qRes);
@@ -206,6 +253,63 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
       setLoading(false);
     }
   }, [showToast]);
+
+  const handleMediaStorageUpdated = useCallback(
+    async (nextConfig: MediaStorageAdminConfig) => {
+      setMediaStorageConfig(nextConfig);
+      onDataUpdated();
+    },
+    [onDataUpdated]
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchAdminAuthStatus()
+      .then((res) => {
+        if (!active) return;
+        setAuthEnabled(res.enabled);
+        setAuthenticated(res.authenticated);
+        setAuthChecked(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthEnabled(false);
+        setAuthenticated(true);
+        setAuthChecked(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleUnlockSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordInput.trim()) {
+      setAuthError('请输入辅导员后台访问口令');
+      return;
+    }
+    setUnlocking(true);
+    setAuthError(null);
+    try {
+      await loginAdmin(passwordInput.trim());
+      setPasswordInput('');
+      setAuthenticated(true);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : '口令验证失败');
+    } finally {
+      setUnlocking(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logoutAdmin();
+    } catch {
+      // Ignore logout error
+    }
+    setAuthenticated(false);
+    showToast('已锁定辅导员后台');
+  };
 
   const handleRefreshAll = useCallback(async () => {
     await loadAll();
@@ -247,8 +351,10 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
   }, [onDataUpdated]);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    if (authChecked && (!authEnabled || authenticated)) {
+      loadAll();
+    }
+  }, [authChecked, authEnabled, authenticated, loadAll]);
 
   const activePolicyCount =
     policies.length > 0
@@ -525,21 +631,34 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
             </span>
           </button>
 
-          {onToggleTheme && (
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              title={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-              aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-3.5 w-3.5" />
-              ) : (
-                <Moon className="h-3.5 w-3.5" />
-              )}
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-1">
+            {authEnabled && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="锁定辅导员后台"
+                aria-label="锁定辅导员后台"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--status-danger-text)]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                title={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+                aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="h-3.5 w-3.5" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Quick Portal Switcher */}
@@ -574,6 +693,86 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
       </div>
     </div>
   );
+
+  if (!authChecked) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-[var(--bg-canvas)] text-xs text-[var(--text-muted)]">
+        正在核验后台访问状态...
+      </div>
+    );
+  }
+
+  if (authEnabled && !authenticated) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-[var(--bg-canvas)] px-4">
+        <form
+          onSubmit={handleUnlockSubmit}
+          className="w-full max-w-sm space-y-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-elevated)]"
+        >
+          <div className="flex flex-col items-center text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              <KeyRound className="h-5 w-5" />
+            </div>
+            <h1 className="mt-3.5 text-base font-semibold text-[var(--text-primary)]">
+              辅导员管理后台
+            </h1>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              请输入访问口令解锁管理工作台
+            </p>
+          </div>
+
+          {authError && (
+            <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2 text-xs text-[var(--status-danger-text)]">
+              {authError}
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="admin-password-input" className="sr-only">
+              后台访问口令
+            </label>
+            <input
+              id="admin-password-input"
+              type="password"
+              autoFocus
+              autoComplete="current-password"
+              value={passwordInput}
+              onChange={(e) => setPasswordInput(e.target.value)}
+              placeholder="输入管理员口令"
+              className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={unlocking}
+            className="flex h-10 w-full items-center justify-center rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
+          >
+            {unlocking ? '验证中...' : '解锁后台'}
+          </button>
+
+          {onNavigate && (
+            <div className="flex items-center justify-center gap-4 pt-1 text-xs text-[var(--text-muted)]">
+              <button
+                type="button"
+                onClick={() => onNavigate('home')}
+                className="transition hover:text-[var(--text-primary)]"
+              >
+                返回入口首页
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('student')}
+                className="transition hover:text-[var(--text-primary)]"
+              >
+                前往学生端
+              </button>
+            </div>
+          )}
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -698,6 +897,9 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
                   college={college}
                   guides={guides}
                   policies={policies}
+                  mediaStorageConfig={mediaStorageConfig}
+                  mediaStoragePresets={mediaStoragePresets}
+                  onMediaStorageUpdated={handleMediaStorageUpdated}
                   onRefresh={handleRefreshAll}
                   onToast={showToast}
                 />
@@ -711,7 +913,9 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
                 <LlmConfigTab
                   config={llmConfig}
                   presets={llmPresets}
+                  pricingCatalog={pricingCatalog}
                   onUpdated={handleLlmConfigUpdated}
+                  onPricingCatalogChange={setPricingCatalog}
                   onUsageRefresh={handleUsageRefresh}
                   onToast={showToast}
                 />

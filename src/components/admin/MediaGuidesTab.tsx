@@ -5,9 +5,14 @@ import {
   CheckCircle2,
   Clapperboard,
   ClipboardList,
+  Cloud,
+  CloudUpload,
   Copy,
+  Download,
   Edit3,
+  ExternalLink,
   Film,
+  Link2,
   ListChecks,
   Loader2,
   MapPin,
@@ -23,21 +28,30 @@ import type {
   CampusProcessGuide,
   ChatUsageSummary,
   CollegeConfig,
+  GuideMediaAsset,
+  MediaStorageAdminConfig,
+  MediaStoragePreset,
   PolicyDocument,
 } from '@shared/types';
 import {
+  bindExternalGuideVideo,
   createGuide,
   deleteGuide,
   generateAiGuide,
+  publishGuideVideoToCdn,
   updateGuide,
   uploadGuideMedia,
 } from '../../api/client';
 import { ConfirmDialog } from './ConfirmDialog';
+import { MediaStorageDialog } from './MediaStorageDialog';
 
 interface MediaGuidesTabProps {
   college: CollegeConfig;
   guides: CampusProcessGuide[];
   policies: PolicyDocument[];
+  mediaStorageConfig: MediaStorageAdminConfig | null;
+  mediaStoragePresets: MediaStoragePreset[];
+  onMediaStorageUpdated: (config: MediaStorageAdminConfig) => Promise<void> | void;
   onRefresh: () => Promise<void>;
   onToast: (message: string, tone?: 'info' | 'error') => void;
 }
@@ -104,11 +118,56 @@ async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-const SOURCE_LABELS: Record<'seed' | 'uploaded' | 'external', string> = {
-  seed: '内置演示',
-  uploaded: '本地上传',
-  external: '外部视频',
-};
+function getVideoDeliveryMeta(video: GuideMediaAsset): {
+  label: string;
+  tone: 'success' | 'warning' | 'neutral';
+  canPushCdn: boolean;
+} {
+  if (video.deliveryStatus === 'cdn_published') {
+    return {
+      label: video.cdnProvider ? `CDN · ${video.cdnProvider}` : 'CDN 已发布',
+      tone: 'success',
+      canPushCdn: false,
+    };
+  }
+  if (video.playbackKind === 'bilibili' || Boolean(video.embedUrl)) {
+    return {
+      label: video.bvid ? `B 站内嵌 · ${video.bvid}` : 'B 站内嵌',
+      tone: 'success',
+      canPushCdn: false,
+    };
+  }
+  if (video.deliveryStatus === 'external_linked' || video.source === 'external') {
+    return {
+      label: '外部 HTTPS 直链',
+      tone: 'success',
+      canPushCdn: false,
+    };
+  }
+  if (video.deliveryStatus === 'archived_pending') {
+    return {
+      label: '仅本地留档 · 待推 CDN',
+      tone: 'warning',
+      canPushCdn: true,
+    };
+  }
+  return {
+    label: video.source === 'seed' ? '内置演示视频' : '本地留档',
+    tone: 'neutral',
+    canPushCdn: true,
+  };
+}
+
+function detectExternalLinkHint(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const bv = trimmed.match(/\b(BV[0-9A-Za-z]{10})\b/);
+  if (bv) return `已识别 B 站视频 ${bv[1]}（将自动转为官方安全嵌入播放器）`;
+  if (/^https?:\/\/b23\.tv\//i.test(trimmed)) return '已识别 B 站短链（保存时自动解析 BV 号）';
+  if (/^https:\/\//i.test(trimmed)) return '已识别外部 HTTPS 视频直链（完整保留手机横屏剧场）';
+  if (/^http:\/\//i.test(trimmed)) return '请使用 https:// 协议链接，避免微信 H5 拦截播放';
+  return null;
+}
 
 type DetailSubTab = 'steps' | 'map' | 'materials' | 'storyboard';
 
@@ -116,6 +175,9 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
   college,
   guides,
   policies,
+  mediaStorageConfig,
+  mediaStoragePresets,
+  onMediaStorageUpdated,
   onRefresh,
   onToast,
 }) => {
@@ -125,14 +187,19 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
   const [failedPosters, setFailedPosters] = useState<Record<string, boolean>>({});
   const [dragTargetId, setDragTargetId] = useState<string | null>(null);
   const [uploadingGuideId, setUploadingGuideId] = useState<string | null>(null);
+  const [publishingGuideId, setPublishingGuideId] = useState<string | null>(null);
+  const [storageDialogOpen, setStorageDialogOpen] = useState(false);
 
   // Dialog states
   const [previewGuide, setPreviewGuide] = useState<CampusProcessGuide | null>(null);
   const [storyboardGuide, setStoryboardGuide] = useState<CampusProcessGuide | null>(null);
   const [promptCopied, setPromptCopied] = useState(false);
 
-  // Upload / Create / Edit guide modal
+  // Upload / External / Create / Edit guide modal
   const [editorMode, setEditorMode] = useState<'closed' | 'create' | 'edit' | 'upload'>('closed');
+  const [videoBindTab, setVideoBindTab] = useState<'upload' | 'external'>('upload');
+  const [externalUrlInput, setExternalUrlInput] = useState('');
+  const [externalPosterInput, setExternalPosterInput] = useState('');
   const [targetGuide, setTargetGuide] = useState<CampusProcessGuide | null>(null);
   const [formTitle, setFormTitle] = useState('');
   const [formSubtitle, setFormSubtitle] = useState('');
@@ -202,6 +269,19 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
   }, [filteredGuides, selectedGuideId]);
 
   const withVideoCount = useMemo(() => guides.filter((g) => Boolean(g.video)).length, [guides]);
+  const cdnReady = Boolean(
+    mediaStorageConfig?.enabled &&
+      mediaStorageConfig?.hasCredentials &&
+      mediaStorageConfig?.endpoint &&
+      mediaStorageConfig?.bucket
+  );
+  const pendingLocalVideoCount = useMemo(
+    () =>
+      guides.filter(
+        (g) => Boolean(g.video) && getVideoDeliveryMeta(g.video!).canPushCdn
+      ).length,
+    [guides]
+  );
 
   // Reset detail sub-tab if storyboard is not present on newly selected guide
   useEffect(() => {
@@ -248,7 +328,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
     else if (!aiOpen && el.open) el.close();
   }, [aiOpen]);
 
-  // Direct drag-and-drop upload
+  // Direct drag-and-drop upload (local archive + auto CDN push if configured)
   const handleDirectUpload = async (guide: CampusProcessGuide, file: File) => {
     const err = validateMediaFile(file);
     if (err) {
@@ -257,14 +337,39 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
     }
     setUploadingGuideId(guide.id);
     try {
-      await uploadGuideMedia(file, { title: guide.title, guideId: guide.id });
+      const res = await uploadGuideMedia(file, { title: guide.title, guideId: guide.id });
       setFailedPosters((prev) => ({ ...prev, [guide.id]: false }));
       await onRefresh();
-      onToast(`已为《${guide.title}》挂载本地视频`);
+      if (res.warning) {
+        onToast(res.warning, 'error');
+      } else if (res.media.deliveryStatus === 'cdn_published') {
+        onToast(`已本地留档并自动推送至 CDN：《${guide.title}》`);
+      } else {
+        onToast(`已存入服务器留档（未配 CDN，暂不对学生直传）：《${guide.title}》`);
+      }
     } catch (e) {
       onToast(e instanceof Error ? e.message : '视频上传失败', 'error');
     } finally {
       setUploadingGuideId(null);
+    }
+  };
+
+  const handlePublishSingleToCdn = async (guide: CampusProcessGuide) => {
+    if (!cdnReady) {
+      setStorageDialogOpen(true);
+      onToast('请先启用并完成云存储 / CDN 配置');
+      return;
+    }
+    setPublishingGuideId(guide.id);
+    try {
+      await publishGuideVideoToCdn(guide.id);
+      setFailedPosters((prev) => ({ ...prev, [guide.id]: false }));
+      await onRefresh();
+      onToast(`已将《${guide.title}》推送至 CDN 并切换为外链`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : '推送至 CDN 失败', 'error');
+    } finally {
+      setPublishingGuideId(null);
     }
   };
 
@@ -301,10 +406,21 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
     setEditorMode('edit');
   };
 
-  const openUploadForGuide = (guide: CampusProcessGuide) => {
+  const openUploadForGuide = (
+    guide: CampusProcessGuide,
+    initialTab: 'upload' | 'external' = 'upload'
+  ) => {
     setTargetGuide(guide);
     setUploadFile(null);
     setUploadMediaTitle(guide.video?.title ?? guide.title);
+    setExternalUrlInput(
+      guide.video?.externalPageUrl ||
+        (guide.video?.source === 'external' ? guide.video.url : '')
+    );
+    setExternalPosterInput(
+      guide.video?.posterUrl?.startsWith('https://') ? guide.video.posterUrl : ''
+    );
+    setVideoBindTab(initialTab);
     setEditorError(null);
     setEditorMode('upload');
   };
@@ -344,20 +460,55 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
     setEditorError(null);
 
     if (editorMode === 'upload') {
-      if (!targetGuide || !uploadFile) {
+      if (!targetGuide) return;
+      if (videoBindTab === 'external') {
+        if (!externalUrlInput.trim()) {
+          setEditorError('请填写外部 HTTPS 视频直链或 B 站链接 / BV 号');
+          return;
+        }
+        setEditorBusy(true);
+        try {
+          const res = await bindExternalGuideVideo(targetGuide.id, {
+            url: externalUrlInput.trim(),
+            title: uploadMediaTitle.trim() || targetGuide.title,
+            posterUrl: externalPosterInput.trim() || undefined,
+          });
+          setFailedPosters((prev) => ({ ...prev, [targetGuide.id]: false }));
+          await onRefresh();
+          setEditorMode('closed');
+          onToast(
+            res.media.playbackKind === 'bilibili'
+              ? `已为《${targetGuide.title}》绑定 B 站内嵌视频 (${res.media.bvid})`
+              : `已为《${targetGuide.title}》绑定外部 HTTPS 视频源`
+          );
+        } catch (err) {
+          setEditorError(err instanceof Error ? err.message : '绑定外部视频失败');
+        } finally {
+          setEditorBusy(false);
+        }
+        return;
+      }
+
+      if (!uploadFile) {
         setEditorError('请先选择本地视频文件');
         return;
       }
       setEditorBusy(true);
       try {
-        await uploadGuideMedia(uploadFile, {
+        const res = await uploadGuideMedia(uploadFile, {
           title: uploadMediaTitle.trim() || targetGuide.title,
           guideId: targetGuide.id,
         });
         setFailedPosters((prev) => ({ ...prev, [targetGuide.id]: false }));
         await onRefresh();
         setEditorMode('closed');
-        onToast(`已更新《${targetGuide.title}》的视频`);
+        if (res.warning) {
+          onToast(res.warning, 'error');
+        } else if (res.media.deliveryStatus === 'cdn_published') {
+          onToast(`已本地留档并自动推送至 CDN：《${targetGuide.title}》`);
+        } else {
+          onToast(`已存入服务器留档，配置 CDN 后可一键推送上线`);
+        }
       } catch (err) {
         setEditorError(err instanceof Error ? err.message : '视频上传失败');
       } finally {
@@ -522,6 +673,11 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
     'w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none';
 
   const selectedVideo = selectedGuide?.video;
+  const selectedIsBilibili = Boolean(
+    selectedVideo && (selectedVideo.playbackKind === 'bilibili' || selectedVideo.embedUrl)
+  );
+  const selectedDeliveryMeta = selectedVideo ? getVideoDeliveryMeta(selectedVideo) : null;
+  const selectedPublishing = selectedGuide ? publishingGuideId === selectedGuide.id : false;
   const selectedIsGif =
     selectedVideo?.type === 'image' || selectedVideo?.mimeType === 'image/gif';
   const selectedPosterFailed = selectedGuide ? Boolean(failedPosters[selectedGuide.id]) : false;
@@ -561,6 +717,20 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setStorageDialogOpen(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)]"
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  cdnReady ? 'bg-[var(--status-success-text)]' : 'bg-[var(--text-muted)]'
+                }`}
+              />
+              <Cloud className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <span>{cdnReady ? `CDN · ${mediaStorageConfig?.providerName}` : '视频源 / CDN'}</span>
+            </button>
+
             <button
               type="button"
               onClick={openCreateWithVideo}
@@ -645,6 +815,10 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                             }
                             className="h-full w-full object-cover"
                           />
+                        ) : video.playbackKind === 'bilibili' || video.embedUrl ? (
+                          <div className="flex h-full w-full flex-col items-center justify-center bg-[#1c1c1e] text-[10px] font-semibold text-white/85">
+                            <span>B 站</span>
+                          </div>
                         ) : (
                           <video
                             key={video.url}
@@ -681,11 +855,23 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${
                               video
-                                ? 'bg-[var(--status-success-text)]'
+                                ? getVideoDeliveryMeta(video).tone === 'warning'
+                                  ? 'bg-[var(--status-warning-text)]'
+                                  : 'bg-[var(--status-success-text)]'
                                 : 'bg-[var(--border-strong)]'
                             }`}
                           />
-                          {video ? (video.durationSec ? `${video.durationSec}s` : '已配视频') : '待配视频'}
+                          {video
+                            ? video.deliveryStatus === 'archived_pending'
+                              ? '待推 CDN'
+                              : video.playbackKind === 'bilibili'
+                                ? 'B 站内嵌'
+                                : video.deliveryStatus === 'cdn_published'
+                                  ? 'CDN'
+                                  : video.durationSec
+                                    ? `${video.durationSec}s`
+                                    : '已配视频'
+                            : '待配视频'}
                         </span>
                         <span>·</span>
                         <span>{guide.steps.length} 步</span>
@@ -728,13 +914,51 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
-                      disabled={selectedUploading}
-                      onClick={() => openUploadForGuide(selectedGuide)}
+                      disabled={selectedUploading || selectedPublishing}
+                      onClick={() => openUploadForGuide(selectedGuide, 'upload')}
                       className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--accent-soft-strong)] disabled:opacity-50"
                     >
                       <Upload className="h-3.5 w-3.5" />
-                      {selectedVideo ? '替换视频' : '上传视频'}
+                      {selectedVideo ? '更新视频' : '绑定视频'}
                     </button>
+
+                    <button
+                      type="button"
+                      disabled={selectedUploading || selectedPublishing}
+                      onClick={() => openUploadForGuide(selectedGuide, 'external')}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                    >
+                      <Link2 className="h-3.5 w-3.5" />
+                      外链/B站
+                    </button>
+
+                    {selectedVideo && selectedDeliveryMeta?.canPushCdn && (
+                      <button
+                        type="button"
+                        disabled={selectedPublishing || selectedUploading}
+                        onClick={() => void handlePublishSingleToCdn(selectedGuide)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)]/60 px-2.5 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--accent-soft)] disabled:opacity-50"
+                      >
+                        {selectedPublishing ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <CloudUpload className="h-3.5 w-3.5" />
+                        )}
+                        {selectedPublishing ? '推送中...' : '推至 CDN'}
+                      </button>
+                    )}
+
+                    {selectedVideo?.archiveFilename && (
+                      <a
+                        href={`/api/media/archive/${encodeURIComponent(selectedVideo.archiveFilename)}`}
+                        download
+                        title="下载服务器留档原始视频"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        留档
+                      </a>
+                    )}
 
                     {selectedHasStoryboard && (
                       <button
@@ -812,6 +1036,14 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                             }
                             className="h-full w-full object-cover"
                           />
+                        ) : selectedIsBilibili ? (
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#16181f] text-white/85">
+                            <Film className="h-9 w-9 text-white/60" />
+                            <div className="text-sm font-semibold">{selectedVideo.title}</div>
+                            <div className="font-mono text-xs text-white/60">
+                              B 站内嵌 · {selectedVideo.bvid || 'player.bilibili.com'}
+                            </div>
+                          </div>
                         ) : (
                           <video
                             key={selectedVideo.url}
@@ -836,7 +1068,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
 
                         <div className="tnum absolute right-3 bottom-3 left-3 flex items-center justify-between gap-2">
                           <span className="rounded-md bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
-                            {SOURCE_LABELS[selectedVideo.source]} · {selectedVideo.filename}
+                            {selectedDeliveryMeta?.label} · {selectedVideo.filename}
                           </span>
                           {(selectedVideo.durationSec || selectedVideo.sizeBytes) && (
                             <span className="rounded-md bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
@@ -853,7 +1085,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => openUploadForGuide(selectedGuide)}
+                        onClick={() => openUploadForGuide(selectedGuide, 'upload')}
                         className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center transition hover:bg-[var(--bg-subtle)]"
                       >
                         <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent)]">
@@ -863,7 +1095,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                           暂未挂载演示视频
                         </div>
                         <div className="text-xs text-[var(--text-muted)]">
-                          拖拽 MP4 / WebM / MOV / GIF 至此，或点击选择本地文件（≤ 60 MB）
+                          拖拽视频至此自动留档/发布 CDN，或点击绑定外部直链 / B 站视频
                         </div>
                       </button>
                     )}
@@ -875,6 +1107,21 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                       </div>
                     )}
                   </div>
+
+                  {selectedVideo?.deliveryStatus === 'archived_pending' && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-4 py-2.5 text-xs text-[var(--status-warning-text)]">
+                      <span>
+                        当前视频仅保存于本机留档，学生端暂不可见。配置云存储后可一键推送至 CDN，或改绑外部直链 / B 站。
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handlePublishSingleToCdn(selectedGuide)}
+                        className="shrink-0 rounded-lg bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] shadow-xs"
+                      >
+                        {cdnReady ? '立即推至 CDN' : '配置 CDN'}
+                      </button>
+                    </div>
+                  )}
 
                   {/* Key Info Summary Grid */}
                   <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--border-subtle)] text-xs sm:grid-cols-2">
@@ -1089,7 +1336,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                   {previewGuide.video.title || previewGuide.title}
                 </h3>
                 <div className="tnum mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                  <span>{SOURCE_LABELS[previewGuide.video.source]}</span>
+                  <span>{getVideoDeliveryMeta(previewGuide.video).label}</span>
                   <span className="font-mono">{previewGuide.video.filename}</span>
                   {previewGuide.video.sizeBytes && (
                     <span>{formatBytes(previewGuide.video.sizeBytes)}</span>
@@ -1107,7 +1354,31 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
             </div>
 
             <div className="subtle-scroll flex-1 overflow-y-auto p-5">
-              {previewGuide.video.type === 'image' ||
+              {previewGuide.video.playbackKind === 'bilibili' || previewGuide.video.embedUrl ? (
+                <div className="space-y-3">
+                  <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
+                    <iframe
+                      src={previewGuide.video.embedUrl || previewGuide.video.url}
+                      title={previewGuide.video.title || previewGuide.title}
+                      allow="autoplay; fullscreen; picture-in-picture"
+                      allowFullScreen
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full border-0"
+                    />
+                  </div>
+                  {previewGuide.video.externalPageUrl && (
+                    <a
+                      href={previewGuide.video.externalPageUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      在 B 站打开原视频
+                    </a>
+                  )}
+                </div>
+              ) : previewGuide.video.type === 'image' ||
               previewGuide.video.mimeType === 'image/gif' ? (
                 <img
                   src={previewGuide.video.url}
@@ -1305,7 +1576,7 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
               <div>
                 <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
                   {editorMode === 'upload'
-                    ? '上传 / 替换本地视频'
+                    ? '绑定 / 更新导览视频'
                     : editorMode === 'create'
                       ? '新建办事导览'
                       : '编辑导览信息'}
@@ -1442,13 +1713,110 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                 </div>
               )}
 
-              {(editorMode === 'upload' || editorMode === 'create') && (
+              {editorMode === 'upload' && (
+                <div className="flex rounded-lg bg-[var(--bg-subtle)] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVideoBindTab('upload');
+                      setEditorError(null);
+                    }}
+                    className={`flex-1 rounded-[6px] py-1.5 text-xs font-semibold transition ${
+                      videoBindTab === 'upload'
+                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    上传视频（留档 + CDN）
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVideoBindTab('external');
+                      setEditorError(null);
+                    }}
+                    className={`flex-1 rounded-[6px] py-1.5 text-xs font-semibold transition ${
+                      videoBindTab === 'external'
+                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    外部直链 / B 站内嵌
+                  </button>
+                </div>
+              )}
+
+              {editorMode === 'upload' && videoBindTab === 'external' && (
+                <div className="space-y-3.5">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                      外部视频链接或 B 站 BV 号
+                    </label>
+                    <input
+                      value={externalUrlInput}
+                      onChange={(e) => setExternalUrlInput(e.target.value)}
+                      placeholder="https://cdn.example.edu.cn/guide.mp4 或 https://www.bilibili.com/video/BV..."
+                      className={`font-mono ${inputClass}`}
+                    />
+                    {detectExternalLinkHint(externalUrlInput) && (
+                      <div className="mt-1.5 text-[11px] font-medium text-[var(--accent)]">
+                        {detectExternalLinkHint(externalUrlInput)}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                      视频显示标题
+                    </label>
+                    <input
+                      value={uploadMediaTitle}
+                      onChange={(e) => setUploadMediaTitle(e.target.value)}
+                      placeholder="在学生端播放器顶部展示的标题"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                      自定义封面图 URL（选填，仅 https://）
+                    </label>
+                    <input
+                      value={externalPosterInput}
+                      onChange={(e) => setExternalPosterInput(e.target.value)}
+                      placeholder="https://cdn.example.edu.cn/poster.png"
+                      className={`font-mono ${inputClass}`}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {((editorMode === 'upload' && videoBindTab === 'upload') || editorMode === 'create') && (
                 <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/45 px-3.5 py-2 text-[11.5px]">
+                    <span className="text-[var(--text-secondary)]">
+                      {cdnReady
+                        ? `已接入 ${mediaStorageConfig?.providerName}：上传自动本地留档并推送 CDN 外链`
+                        : '未配置云存储：上传仅存入服务器留档，不从本机对外传输视频'}
+                    </span>
+                    {!cdnReady && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditorMode('closed');
+                          setStorageDialogOpen(true);
+                        }}
+                        className="shrink-0 font-semibold text-[var(--accent)] hover:underline"
+                      >
+                        配置 CDN
+                      </button>
+                    )}
+                  </div>
                   <div>
                     <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                       {editorMode === 'create'
-                        ? '挂载本地视频（可选，MP4 / WebM / MOV / GIF）'
-                        : '本地视频文件（MP4 / WebM / MOV / GIF，上限 60 MB）'}
+                        ? '上传视频（可选，MP4 / WebM / MOV / GIF）'
+                        : '选择本地视频文件（MP4 / WebM / MOV / GIF，上限 60 MB）'}
                     </label>
                     <input
                       ref={modalFileInputRef}
@@ -1546,7 +1914,11 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
                 {editorBusy
                   ? '处理中...'
                   : editorMode === 'upload'
-                    ? '开始上传'
+                    ? videoBindTab === 'external'
+                      ? '绑定外部视频'
+                      : cdnReady
+                        ? '留档并发布至 CDN'
+                        : '保存至服务器留档'
                     : editorMode === 'create'
                       ? uploadFile
                         ? '创建并上传'
@@ -2029,6 +2401,18 @@ export const MediaGuidesTab: React.FC<MediaGuidesTabProps> = ({
           </div>
         </dialog>
       )}
+
+      {/* Cloud Storage & CDN Auto-Publish Configuration Dialog */}
+      <MediaStorageDialog
+        open={storageDialogOpen}
+        config={mediaStorageConfig}
+        presets={mediaStoragePresets}
+        pendingLocalVideoCount={pendingLocalVideoCount}
+        onClose={() => setStorageDialogOpen(false)}
+        onUpdated={onMediaStorageUpdated}
+        onGuidesMigrated={onRefresh}
+        onToast={onToast}
+      />
 
       {/* Delete Guide Confirmation */}
       <ConfirmDialog

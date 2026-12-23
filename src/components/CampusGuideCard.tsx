@@ -186,8 +186,8 @@ export const CampusGuideCard: React.FC<CampusGuideCardProps> = ({
         )}
       </div>
 
-      {/* Prominent Clean 16:9 Video Preview Card (tap opens & plays directly, mobile auto-landscape!) */}
-      {guide.video && (
+      {/* Prominent Clean 16:9 Video Preview Card (hides archived_pending server-only videos from students) */}
+      {guide.video && guide.video.deliveryStatus !== 'archived_pending' && (
         <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/30 p-3.5 sm:p-4">
           <button
             type="button"
@@ -226,7 +226,9 @@ export const CampusGuideCard: React.FC<CampusGuideCardProps> = ({
                 {guide.video.title}
               </span>
               <span className="tnum shrink-0 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs">
-                {formatDuration(guide.video.durationSec)}
+                {guide.video.playbackKind === 'bilibili' || guide.video.embedUrl
+                  ? 'B 站视频'
+                  : formatDuration(guide.video.durationSec)}
               </span>
             </div>
           </button>

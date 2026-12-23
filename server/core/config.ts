@@ -18,10 +18,20 @@ export interface AppConfig {
   runtimeDir: string;
   vaultDir: string;
   privacyEncryptionSecret: string;
+  adminPassword: string;
   llmApiKey: string;
   llmBaseUrl: string;
   llmModel: string;
   llmProviderName: string;
+  mediaS3Endpoint: string;
+  mediaS3Region: string;
+  mediaS3Bucket: string;
+  mediaS3AccessKeyId: string;
+  mediaS3SecretAccessKey: string;
+  mediaCdnBaseUrl: string;
+  mediaS3KeyPrefix: string;
+  mediaS3ForcePathStyle: boolean;
+  mediaBlockLocalVideoStreaming: boolean;
   externalPlatformWebhookUrl: string;
   externalPlatformName: string;
   rateLimitWindowMs: number;
@@ -97,10 +107,22 @@ export function loadConfig(options: LoadConfigOptions = {}): AppConfig {
     runtimeDir,
     vaultDir,
     privacyEncryptionSecret: (env.PRIVACY_ENCRYPTION_SECRET || '').trim(),
+    adminPassword: (env.ADMIN_PASSWORD || '').trim(),
     llmApiKey: (env.LLM_API_KEY || '').trim(),
     llmBaseUrl: (env.LLM_BASE_URL || 'https://api.deepseek.com/v1').trim().replace(/\/+$/, ''),
     llmModel: (env.LLM_MODEL || 'deepseek-chat').trim() || 'deepseek-chat',
     llmProviderName: (env.LLM_PROVIDER_NAME || 'OpenAI 兼容大模型').trim() || 'OpenAI 兼容大模型',
+    mediaS3Endpoint: (env.MEDIA_S3_ENDPOINT || '').trim().replace(/\/+$/, ''),
+    mediaS3Region: (env.MEDIA_S3_REGION || '').trim(),
+    mediaS3Bucket: (env.MEDIA_S3_BUCKET || '').trim(),
+    mediaS3AccessKeyId: (env.MEDIA_S3_ACCESS_KEY_ID || '').trim(),
+    mediaS3SecretAccessKey: (env.MEDIA_S3_SECRET_ACCESS_KEY || '').trim(),
+    mediaCdnBaseUrl: (env.MEDIA_CDN_BASE_URL || '').trim().replace(/\/+$/, ''),
+    mediaS3KeyPrefix: (env.MEDIA_S3_KEY_PREFIX || 'campus-guides').trim(),
+    mediaS3ForcePathStyle: /^(1|true|yes)$/i.test((env.MEDIA_S3_FORCE_PATH_STYLE || '').trim()),
+    mediaBlockLocalVideoStreaming: /^(1|true|yes)$/i.test(
+      (env.MEDIA_BLOCK_LOCAL_VIDEO_STREAMING || '').trim()
+    ),
     externalPlatformWebhookUrl: (env.EXTERNAL_PLATFORM_WEBHOOK_URL || '').trim(),
     externalPlatformName:
       (env.EXTERNAL_PLATFORM_NAME || '').trim() || '暂未对接（本地 AES-256-GCM 加密归档）',
