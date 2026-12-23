@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+### Added
+
+- **三端分流首页门户与哈希路由**：新增 `PortalHomeView`（`#/`）入口页并支持 `#/student`、`#/debug`、`#/admin` 哈希路由与会话隔离；通过三张入口卡与 Apple Inset Grouped 对照表清晰说明适用人群、优先终端与界面范围，高亮标注**学生端**为最终上线正式版。
+- **人声配音与底部字幕校园导览视频**：重制两套预置 720P 导览视频（`suet-senior-transcript-ranking.mp4` 74 秒、`suet-student-id-certificate.mp4` 91 秒）与对应 PNG 封面，采用中文女声教师风格神经语音配音（`zh-CN-XiaoxiaoNeural`，48 kHz 立体声 AAC）、按句测时的平缓讲解节奏、Apple Keynote 浅色版式及底部无遮挡同步中文字幕，并同步更新 `data/guides.json` 分镜脚本与时长/字节元数据。
+- **手机端自动横屏全屏视频播放**：升级 `VideoGuideModal` 与 `CampusGuideCard`，移动端点击视频预览即尝试原生全屏与 `screen.orientation.lock('landscape')`，在竖屏 iOS Safari / 微信 WebView 下自动进入 90° 旋转全屏横屏影院，适配刘海屏安全区、旋转坐标进度条拖动、实体横屏切换监听及 3 秒自动隐藏控件（避免遮挡底部字幕）。
+
+### Changed
+
+- **Apple HIG 视觉体系与浅/深双色 Token 重构**：重构 `src/index.css` 语义化颜色与材质（浅色 `#f5f5f7`/`#ffffff`/主色 `#1d4e89`，深色 `#000000`/`#1c1c1e`/`#2c2c2e`/主色 `#0a84ff` 与半透明细描边），移除过载的极光渐变、多色霓虹光晕与雷达闪烁环，地图组件与聊天卡片统一为克制的 Apple 风格排版。
+- **正式学生端与导员/开发者调试端严格分流**：
+  - **学生端（`mode="student"`）**：面向手机浏览器与微信 H5，顶栏仅保留首页返回、标题与主题切换；隐藏 `ThinkingTrace` 思考轨迹、Token、费用、延迟、模型标识、匹配置信度、被过滤旧规列表及演示填充入口，仅展示答复、办事导览、原文条款核验与加密表单。
+  - **导员 / 开发者调试端（`mode="debug"`）**：完整保留实时思考轨迹、模型状态、Token 与预估费用、命中置信度、旧规过滤提示、年级对比及「演示模式」快捷入口。
+- **辅导员管理后台桌面端侧栏工作台重构**：将 `AdminWorkbench` 及 `src/components/admin/` 全部 8 个业务页签重构为面向 PC 宽屏的 macOS Split-View 工作台（左侧 248px 分组导航栏 + 底部引擎状态与三端切换，移除重复顶部导航），并在制度治理、视频导览、模型接入、用量计费、校准 QA、安全审计与隐私台账中采用 Master-Detail 与 Inset Grouped 桌面排版。
+- **媒体集成测试动态文件大小校验**：更新 `tests/media-guides.test.ts` 使用 `fs.statSync` 校验预置 MP4 字节数，避免后续更新导览视频时硬编码体积漂移。
+
 ## [1.1.0] - 2026-12-23
 
 ### Added
