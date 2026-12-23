@@ -1,4 +1,4 @@
-# 学院新生事务智能助手（`campus-counselor-agent-h5` v1.2.0）
+# 学院新生事务智能助手（`campus-counselor-agent-h5` v1.3.0）
 
 面向高校辅导员与学院微信公众号挂载场景的校园事务问答、流程导览与表单办理 Web 应用，适配 **PC 端工作台**、**主流手机浏览器**与**微信内置 H5**。服务端默认零配置运行离线现行条款检索，也可通过环境变量或辅导员后台热配置接入多厂商 OpenAI 兼容大模型（支持流式深度思考与 Token 计费统计）。
 
@@ -25,19 +25,18 @@
 
 ---
 
-## 深度思考、校园导览与模型计费能力（v1.1.0）
+## 深度思考、动态模型计费与校园视频 CDN 导览（v1.1.0 – v1.3.0）
 
-- **流式深度思考与多厂商模型接入（Vercel AI SDK v7）**：
+- **流式深度思考、官方模型拉取与多级自动计费（Vercel AI SDK v7）**：
   - 基于 `ai` 与 `@ai-sdk/openai-compatible` 提供 `POST /api/chat/stream` SSE 流式回答，前端 `ThinkingTrace` 实时呈现检索核验与深度思考轨迹（兼容原生 `reasoning_content` 与 `<think>` 标签提取）。
-  - 辅导员后台「模型接入」内置 DeepSeek、阿里云百炼（通义千问）、火山方舟（豆包）、硅基流动、Moonshot Kimi、OpenAI、Google Gemini 及自定义端点预设，支持在线连通性测试与运行期热切换。
-  - 后台保存的 API Key 经 `AES-256-GCM` 加密落盘于 `data/vault/llm-config.json`（权限 `0o600`），接口与页面仅回传脱敏掩码，运行期数据重置不会误删密钥。
+  - 辅导员后台「模型接入」内置 DeepSeek、阿里云百炼（通义千问）、火山方舟（豆包）、硅基流动、Moonshot Kimi、OpenAI、Google Gemini、OpenRouter 及自定义端点预设；支持通过 `POST /api/llm/models` 从官方 API 实时拉取模型清单（可搜索下拉、默认过滤非对话模型、保留手动输入兜底），并按 `API 原生返回 → 在线公开价目表缓存 + 内置国内 CNY / 海外 USD 价目表 → 手动覆盖` 自动填充单价与来源标记。
+  - 后台保存的 API Key 与对象存储 AK/SK 均经 `AES-256-GCM` 加密落盘于 `data/vault/`（权限 `0o600`），接口与页面仅回传脱敏掩码，运行期数据重置不会误删密钥。
 - **Token 用量与费用计费看板**：
-  - 辅导员后台「用量计费」实时聚合输入、输出、缓存命中与深度思考 Token，按模型自定义单价（CNY/USD）核算费用，展示校准 QA 直答省流、14 天趋势、按模型分布与最近调用流水。
-  - 支持配置月度预算上限，超限时自动降级为离线现行条款检索，防止外部调用费用失控。
-- **实景校园矢量地图与配音字幕视频导览**：
-  - 内置上海电力大学电子与信息工程学院配置、《大四学年材料办理须知》（`上电学工须知〔2026〕01号`）、3 套结构化办事导览与 2 条预置 720P 导览 MP4（中文女声教师风格 AI 配音、按人声讲解节奏编排并内嵌底部同步中文字幕）。
-  - 学生端回答自动匹配办事导览卡片，支持 Apple 风格杨浦校区矢量地图与楼层切换、可勾选材料清单；移动端点击视频自动进入横屏全屏播放（兼容原生横屏锁与竖屏旋转影院，播放控件自动隐藏不遮挡字幕）。
-  - 辅导员后台「视频导览」支持本地上传视频/图片（60 MB 限制、MP4/WebM/MOV/GIF 魔数校验、HTTP `Range` 206 流式分发），并支持基于现行制度文本调用模型生成结构化导览与分镜脚本（离线时自动降级为规则生成）。
+  - 辅导员后台「用量计费」实时聚合输入、输出、缓存命中与深度思考 Token，按 CNY/USD 核算费用，展示校准 QA 直答省流、14 天趋势、按模型分布与最近调用流水，支持月度预算上限与超限自动降级。
+- **实景校园矢量地图与 CDN / 外链视频导览**：
+  - 内置上海电力大学电子与信息工程学院配置、《大四学年材料办理须知》（`上电学工须知〔2026〕01号`）、3 套结构化办事导览与 2 条预置 720P 导览 MP4（中文女声教师风格 AI 配音 + 同步底部中文字幕，已纳入 Git 仓库）。
+  - 辅导员后台「视频导览 → 视频源 / CDN」内置零依赖通用 S3 SigV4 上传客户端（兼容阿里云 OSS / 腾讯云 COS / 七牛云 Kodo / 火山引擎 TOS / Cloudflare R2 / MinIO）：上传视频先在服务器落盘留档（含 SHA-256），配置云存储后自动推送至对象存储并绑定 CDN HTTPS 播放外链，未配云存储时仅留档不对学生直传；支持将留档与 2 个内置演示视频批量推送至 CDN，并提供「禁止本机直传视频」生产开关阻断 `/api/media/*.mp4|webm|mov` 外发。
+  - 同时支持手工绑定外部 HTTPS 视频直链（保留手机自动横屏全屏剧场）以及 B 站视频链接 / `BV` 号 / `b23.tv` 短链（自动转为白名单 `https://player.bilibili.com/player.html` 安全内嵌，移动端附带原页打开入口）。
 
 ---
 
@@ -49,7 +48,7 @@
 2. **导员 / 开发者调试端（`#/debug`）**：面向辅导员校对知识库与开发者联调；保留深度思考轨迹、在线模型状态、单次 Token 与预估费用、命中置信度、被过滤旧规明细、年级对比，并可通过顶栏「演示模式」开关调出四项防线快捷场景与示例数据填充入口。
 3. **辅导员管理后台（`#/admin` · 电脑端工作台）**：面向 PC 宽屏采用左侧分组导航栏 + 右侧宽屏工作区布局，覆盖制度版本清洗、视频导览、校准 QA、模型接入、用量计费、安全审计、隐私台账与学院设置，避免重复导航。
 
-- **后台访问说明**：当前 `v1.2.0` MVP 阶段辅导员后台不设登录认证门禁；若部署至公网环境，请先在反向代理或应用层接入校内统一身份认证。
+- **公网后台口令保护**：配置环境变量 `ADMIN_PASSWORD`（或通过 Docker Compose 默认首次启动自动生成）即可为 `#/admin` 及管理接口启用签名 HttpOnly Cookie 门禁（含登录限流），学生端继续保持免登录访问；本地开发留空时默认免密。
 
 ---
 
@@ -58,23 +57,25 @@
 ```text
 .
 ├── server/
-│   ├── core/                 # 共享底座：version、config、crypto、storage、llmClient（Vercel AI SDK v7）、security
+│   ├── core/                 # 共享底座：version、config、crypto、storage、llmClient、modelCatalog、mediaStorage、adminAuth、security
 │   ├── modules/              # 独立业务模块：guardrails、ingestion、rag、privacyForms、mediaGuides（禁止互引）
-│   ├── app.ts                # Express 5 应用装配、SSE 流式对话与路由定义（createApp）
+│   ├── app.ts                # Express 5 应用装配、SSE 流式对话、CDN 推送与路由定义（createApp）
 │   └── index.ts              # 启动入口与 --smoke-test 冒烟自检
 ├── shared/
 │   └── types.ts              # 前后端共享 TypeScript 数据契约
 ├── src/
 │   ├── components/           # PortalHomeView、StudentChatView、ThinkingTrace、CampusGuideCard、CampusMapVisualizer、VideoGuideModal、CitationPanel、RichText、SecureFormModal、AdminWorkbench
-│   │   └── admin/            # 制度版本、视频导览、模型接入、用量计费、校准 QA、安全审计、隐私台账、学院设置与确认弹窗子组件
+│   │   └── admin/            # 制度版本、视频导览、视频源 CDN 弹窗、模型接入、用量计费、校准 QA、安全审计、隐私台账、学院设置与确认弹窗
 │   ├── api/client.ts         # 前端 API 与 SSE 流式客户端封装
 │   ├── App.tsx & index.css   # 三端哈希路由壳层、Apple HIG 浅/深双色语义 Token 与打印样式
 ├── data/
 │   ├── *.json                # Layer 1 只读种子（college、forms、guides、policies、verifiedQAs）
-│   ├── media/                # Layer 1 预置 720P 高清导览视频与封面资产
-│   ├── runtime/              # Layer 3 运行期业务数据、llm-usage.json 与上传媒体（已 gitignore，不打包）
-│   └── vault/                # Layer 2 私有加密保险箱：submissions.json、llm-config.json 与 .vault.key（已 gitignore，不打包）
-├── tests/                    # Vitest 核心单测、API 集成测试与静态架构/安全守卫测试（8 套 76 项）
+│   ├── media/                # Layer 1 预置 720P 高清导览视频与封面资产（已纳入 Git，克隆即带）
+│   ├── runtime/              # Layer 3 运行期业务数据、用量流水、价目表缓存与留档媒体（已 gitignore，不打包）
+│   └── vault/                # Layer 2 私有加密保险箱：submissions.json、llm-config.json、media-storage-config.json 与 .vault.key
+├── docker/                   # Docker 启动脚本与可选 Caddy 自动 HTTPS 反向代理配置
+├── Dockerfile & docker-compose.yml # GitHub 克隆后服务器一键公网部署编排
+├── tests/                    # Vitest 核心单测、API 集成测试与静态架构/安全守卫测试（9 套 83 项）
 ├── tools/
 │   └── package-release.mjs   # 干净运行时打包脚本与归档自检
 ├── .github/workflows/
@@ -85,7 +86,31 @@
 
 ---
 
-## 快速开始与常用命令
+## 服务器一键公网部署（Docker Compose）
+
+在已安装 Docker 与 Docker Compose 插件的 Linux 服务器上，克隆仓库后单条命令即可启动，镜像自动包含预置的 2 个演示视频与封面图，并将运行期数据（`campus_runtime`）与加密保险箱（`campus_vault`）持久化到独立数据卷：
+
+```bash
+# 1. 从 GitHub 克隆项目（自带 data/media/ 两个演示视频与封面）
+git clone <你的 GitHub 仓库地址> suet-assistant
+cd suet-assistant
+
+# 2. 方式 A：公网 IP 直接启动（默认映射 3001 端口，也可加 PUBLIC_PORT=80）
+docker compose up -d --build
+
+# 2. 方式 B：已解析域名时启用自动 HTTPS（内置 Caddy 反代并支持 SSE 流式刷新）
+DOMAIN=assistant.example.edu.cn docker compose --profile https up -d --build
+
+# 3. 查看首次启动自动生成的辅导员后台初始口令（若未在 .env 中预设 ADMIN_PASSWORD）
+docker compose logs app | grep -A 4 "Initial Counselor Admin Password"
+```
+
+- **后续无损升级**：在仓库目录执行 `git pull && docker compose up -d --build`，原有制度库、配置、大模型 Key 与 CDN 密钥保留在持久化卷中不丢失。
+- **公网视频带宽建议**：登录 `#/admin` → 「视频导览 → 视频源 / CDN」配置对象存储后，点击「一键推送至 CDN」并将「禁止本机直传视频」开启，即可把 2 个内置演示视频及后续新上传视频全部切换至 CDN 分发。
+
+---
+
+## 本地开发与常用命令
 
 环境要求：**Node.js >= 20**（推荐 Node 22 LTS）。
 
@@ -120,18 +145,23 @@ npm run package
 
 | 变量名 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `PORT` | `3001` | HTTP 服务监听端口 |
-| `HOST` | `127.0.0.1` | 绑定地址；需局域网或容器访问时设为 `0.0.0.0` |
+| `PORT` / `PUBLIC_PORT` | `3001` | HTTP 服务监听端口 / Docker 对外映射端口 |
+| `DOMAIN` | 空 | 启用 `docker compose --profile https` 自动 HTTPS 时填写已解析域名 |
+| `HOST` | `127.0.0.1` | 绑定地址；Docker 容器内默认为 `0.0.0.0` |
 | `NODE_ENV` | `development` | 设为 `production` 时开启强密钥启动门禁 |
 | `CORS_ALLOWED_ORIGINS` | 空（允许同源及本机回环） | 逗号分隔的允许跨域来源白名单 |
 | `CAMPUS_DATA_DIR` | `./data` | Layer 1 只读种子 JSON 与预置媒体目录 |
-| `CAMPUS_RUNTIME_DIR` | `./data/runtime` | Layer 3 运行期业务数据、用量流水与上传媒体目录 |
-| `CAMPUS_VAULT_DIR` | `./data/vault` | Layer 2 加密表单归档、`llm-config.json` 与 `.vault.key` 私有目录 |
-| `PRIVACY_ENCRYPTION_SECRET` | 开发态自动生成随机密钥 | 隐私表单与模型密钥加密主口令；`production` 模式下必填且长度 >= 32 字符，禁止使用占位示例值 |
-| `LLM_API_KEY` | 空（离线条款检索模式） | OpenAI 兼容模型密钥；也可在「辅导员后台 → 模型接入」热配置并加密落盘至保险箱 |
+| `CAMPUS_RUNTIME_DIR` | `./data/runtime` | Layer 3 运行期业务数据、用量流水、价目表缓存与留档媒体目录 |
+| `CAMPUS_VAULT_DIR` | `./data/vault` | Layer 2 加密表单归档、`llm-config.json`、`media-storage-config.json` 与 `.vault.key` 私有目录 |
+| `PRIVACY_ENCRYPTION_SECRET` | 开发态/Docker 首次启动自动生成 | 隐私表单与密钥保险箱加密主口令；`production` 下必填且 >= 32 字符 |
+| `ADMIN_PASSWORD` | 本地留空免密 / Docker 自动生成 | 辅导员后台（`#/admin`）访问口令；公网部署建议显式配置 |
+| `LLM_API_KEY` | 空（离线条款检索模式） | OpenAI 兼容模型密钥；也可在「辅导员后台 → 模型接入」热配置并加密落盘 |
 | `LLM_BASE_URL` | `https://api.deepseek.com/v1` | OpenAI 兼容接口地址 |
-| `LLM_MODEL` | `deepseek-reasoner` | 默认模型名称（支持深度思考模型与常规对话模型） |
+| `LLM_MODEL` | `deepseek-reasoner` | 默认模型 ID（可在后台实时拉取官方模型清单选择） |
 | `LLM_PROVIDER_NAME` | `DeepSeek` | 界面展示的模型提供方名称 |
+| `MEDIA_S3_ENDPOINT` / `BUCKET` / `REGION` / `ACCESS_KEY_ID` / `SECRET_ACCESS_KEY` | 空 | 可选对象存储 S3 兼容连接参数（也可在后台可视化配置并加密存保险箱） |
+| `MEDIA_CDN_BASE_URL` / `MEDIA_S3_KEY_PREFIX` | 空 / `campus-guides` | 对象存储绑定的 HTTPS CDN 加速域名与路径前缀 |
+| `MEDIA_BLOCK_LOCAL_VIDEO_STREAMING` | `false` | 设为 `true` 后禁止应用服务器对外直传视频流，强制走 CDN/外链 |
 | `EXTERNAL_PLATFORM_WEBHOOK_URL` | 空（仅本地加密归档） | 可选外部平台回调地址，强制要求 `https://` 且 8 秒超时 |
 | `EXTERNAL_PLATFORM_NAME` | `暂未对接（本地 AES-256-GCM 加密归档）` | 回执单与后台展示的外部同步目标名称 |
 
@@ -148,6 +178,7 @@ npm run package
 
 | 版本 | 发布日期 | 数据协议版本 | 自动化测试 | 关键变更 |
 | :--- | :--- | :--- | :--- | :--- |
+| `v1.3.0` | 2026-12-23 | `1.0.0` | 83 项（9 套）全绿 | 新增官方 API 实时模型清单拉取与智能过滤、多级自动计费单价匹配与公开价目表缓存、零依赖 S3 SigV4 对象存储/CDN 自动发布与本地留档、B 站/外部 HTTPS 视频安全绑定及 CSP 白名单、可选辅导员后台口令门禁与 Docker Compose 公网一键部署方案。 |
 | `v1.2.0` | 2026-12-23 | `1.0.0` | 76 项（8 套）全绿 | 重构 Apple HIG 视觉 Token 与浅/深双色界面；新增三端分流首页（`#/`）并严格分离手机优先正式学生端（隐藏思考与费用等调试信息）、导员/开发者调试端与 PC 桌面侧栏辅导员管理后台；重制中文女声教师配音+底部同步字幕导览视频，并支持手机端自动横屏全屏播放。 |
 | `v1.1.0` | 2026-12-23 | `1.0.0` | 76 项（8 套）全绿 | 新增上海电力大学《大四学年材料办理须知》实景案例与 2 条预置 720P 导览 MP4、交互式校区地图与材料盘点卡、Vercel AI SDK v7 流式深度思考与多厂商后台热配置（Vault AES-256-GCM 加密）、Token/费用计费统计看板、本地视频上传/Range 206 流式分发、AI 分镜生成及官方公开电话白名单放行。 |
 | `v1.0.0` | 2026-12-22 | `1.0.0` | 60 项（6 套）全绿 | 完成服务端分层解耦与三层存储隔离、AES-256-GCM v2 加密与强密钥门禁、双层安全围栏、浅/深双色 Apple HIG 界面与独立演示模式、Vitest 测试套件及 `v*` 标签自动化打包发布流水线。 |

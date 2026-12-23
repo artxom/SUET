@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-23
+
+### Added
+
+- **官方 API 动态拉取模型清单**：新增 `POST /api/llm/models` 服务端代理（支持读取页面未保存配置或 Layer 2 保险箱密钥）并新增 OpenRouter 预设；前端 `LlmConfigTab` 升级为可搜索模型选择器，支持按对话/推理模型自动分类过滤（可切换显示全部），同时保留手动输入模型 ID 兜底（兼容火山方舟 `ep-xxx` 等自定义接入点）。
+- **多级自动计费单价匹配与公开价目表缓存**：新增 `server/core/modelCatalog.ts`、`POST /api/llm/pricing/refresh` 与 `POST /api/llm/pricing/lookup`；按 `服务商 API 实时返回 → 在线公开价目表缓存 + 扩充内置国内 CNY / 海外 USD 价目表 → 手动覆盖` 三级自动填充单价并展示来源与更新时间。
+- **对象存储 + CDN 自动发布、本机留档与外部/B 站视频引用**：
+  - 新增零依赖 AWS SigV4 对象存储核心模块 `server/core/mediaStorage.ts` 及后台 `MediaStorageDialog`，兼容阿里云 OSS、腾讯云 COS、七牛云 Kodo、火山引擎 TOS、Cloudflare R2 与自定义 S3/MinIO；访问密钥（AK/SK）经 `AES-256-GCM` 加密落盘于 `data/vault/media-storage-config.json`（权限 `0o600`），同步支持 `.env` 预填与连通性测试。
+  - 上传视频先在服务器落盘留档并记录 SHA-256 校验值；已配云存储时自动推送至对象存储并写入 CDN HTTPS 播放外链，未配云存储时标记为 `archived_pending` 且不对学生端播放；支持单条及批量将留档与 2 个内置演示视频推送至 CDN，并提供「禁止本机直传视频」生产带宽保护开关与管理员留档下载接口 `GET /api/media/archive/:filename`。
+  - 新增 `POST /api/media/guides/:id/external` 支持直接绑定外部 HTTPS 视频直链（保留手机自动横屏全屏剧场）以及 B 站视频链接 / `BV` 号 / `b23.tv` 短链（自动转为 `https://player.bilibili.com/player.html` 安全内嵌播放并在移动端附带跳转原页入口）。
+- **Docker Compose 一键公网部署与可选后台口令门禁**：
+  - 新增 `Dockerfile`、`docker-compose.yml`、`.dockerignore`、`docker/docker-entrypoint.sh` 与可选 `--profile https` 的 `docker/Caddyfile`；镜像内置仓库已跟踪的 2 个演示视频与封面图，挂载 `campus_runtime` 与 `campus_vault` 持久化卷，首次启动自动生成高熵加密主密钥与强管理员口令。
+  - 新增 `server/core/adminAuth.ts` 与 `GET /api/admin/auth/status`、`POST /api/admin/auth/login`、`POST /api/admin/auth/logout`；配置 `ADMIN_PASSWORD` 后对辅导员后台界面与管理接口启用签名 HttpOnly Cookie 鉴权（动态适配 HTTP 公网 IP 与 HTTPS 反代，含登录限流），学生端继续免登录访问，本地开发留空时保持免密。
+- **离线自动化测试扩充至 83 项**：新增 `tests/dynamic-models-cdn-auth.test.ts`（7 项），覆盖模型拉取与分类过滤、多级计费匹配、SigV4 签名、Vault 密钥隔离、CDN 自动发布与批量迁移、B 站短链解析与 CSP 校验、后台口令门禁及 Docker 部署文件守卫。
+
+### Changed
+
+- **CSP 安全头精准放行外部视频与 B 站内嵌白名单**：更新 `server/core/security.ts` 的 `Content-Security-Policy`，将 `img-src` 与 `media-src` 扩展至允许 `https:` 外部加速源，`frame-src` 严格仅放行 `'self' https://player.bilibili.com`。
+- **发布打包器排除容器编排文件**：更新 `tools/package-release.mjs` 显式禁止将 `Dockerfile`、`docker-compose.yml`、`.dockerignore` 与 `docker/` 打入干净 Node 运行时发布包 `release/*.tar.gz`。
+
 ## [1.2.0] - 2026-12-23
 
 ### Added
