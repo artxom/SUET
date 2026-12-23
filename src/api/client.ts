@@ -1,4 +1,5 @@
 import type {
+  AdminAuthStatus,
   AuditLogEntry,
   BootstrapResponse,
   CampusProcessGuide,
@@ -12,9 +13,17 @@ import type {
   GuideMediaAsset,
   LlmAdminConfig,
   LlmConfigUpdateRequest,
+  LlmModelListResponse,
+  LlmPricingCatalogStatus,
+  LlmPricingMatch,
   LlmProviderPreset,
+  LlmProviderPresetId,
   LlmTestResult,
   LlmUsageStats,
+  MediaStorageAdminConfig,
+  MediaStorageConfigUpdateRequest,
+  MediaStoragePreset,
+  MediaStorageTestResult,
   PolicyChunk,
   PolicyDocument,
   SystemStatus,
@@ -23,19 +32,57 @@ import type {
 
 export type { BootstrapResponse };
 
+export class ApiError extends Error {
+  public readonly status: number;
+  public readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
+    credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
       ...(init?.headers || {}),
     },
     ...init,
   });
-  const data = await res.json().catch(() => ({}));
+  const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
   if (!res.ok) {
-    throw new Error((data as { error?: string }).error || `请求失败 (${res.status})`);
+    throw new ApiError(data.error || `请求失败 (${res.status})`, res.status, data.code);
   }
   return data as T;
+}
+
+// =============================
+// 辅导员后台可选口令门禁
+// =============================
+
+export function fetchAdminAuthStatus() {
+  return requestJson<AdminAuthStatus>('/api/admin/auth/status');
+}
+
+export function loginAdmin(password: string) {
+  return requestJson<{ ok: boolean; enabled: boolean; authenticated: boolean }>(
+    '/api/admin/auth/login',
+    {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }
+  );
+}
+
+export function logoutAdmin() {
+  return requestJson<{ ok: boolean; enabled: boolean; authenticated: boolean }>(
+    '/api/admin/auth/logout',
+    { method: 'POST' }
+  );
 }
 
 export function fetchBootstrap() {
@@ -149,11 +196,15 @@ export async function streamChatMessage(
 }
 
 // =============================
-// 辅导员端大模型配置与计费统计
+// 辅导员端大模型配置、动态模型清单与计费统计
 // =============================
 
 export function fetchLlmConfig() {
-  return requestJson<{ config: LlmAdminConfig; presets: LlmProviderPreset[] }>('/api/llm/config');
+  return requestJson<{
+    config: LlmAdminConfig;
+    presets: LlmProviderPreset[];
+    pricingCatalog?: LlmPricingCatalogStatus;
+  }>('/api/llm/config');
 }
 
 export function updateLlmConfig(payload: LlmConfigUpdateRequest) {
@@ -163,10 +214,106 @@ export function updateLlmConfig(payload: LlmConfigUpdateRequest) {
   });
 }
 
+export function fetchLlmModels(payload?: LlmConfigUpdateRequest) {
+  return requestJson<LlmModelListResponse>('/api/llm/models', {
+    method: 'POST',
+    body: JSON.stringify(payload ?? {}),
+  });
+}
+
+export function refreshLlmPricingCatalog() {
+  return requestJson<LlmPricingCatalogStatus & { ok: boolean; error?: string }>(
+    '/api/llm/pricing/refresh',
+    { method: 'POST' }
+  );
+}
+
+export function lookupLlmModelPricing(presetId: LlmProviderPresetId, model: string) {
+  return requestJson<{
+    matched: boolean;
+    pricing: LlmPricingMatch | null;
+    catalogUpdatedAt: string;
+    catalogSource: 'online' | 'builtin';
+  }>('/api/llm/pricing/lookup', {
+    method: 'POST',
+    body: JSON.stringify({ presetId, model }),
+  });
+}
+
 export function testLlmConnection(payload?: LlmConfigUpdateRequest) {
   return requestJson<LlmTestResult>('/api/llm/test', {
     method: 'POST',
     body: JSON.stringify(payload ?? {}),
+  });
+}
+
+// =============================
+// 云存储 / CDN 视频源自动发布配置与外链绑定
+// =============================
+
+export function fetchMediaStorageConfig() {
+  return requestJson<{
+    config: MediaStorageAdminConfig;
+    presets: MediaStoragePreset[];
+  }>('/api/media/storage/config');
+}
+
+export function updateMediaStorageConfig(payload: MediaStorageConfigUpdateRequest) {
+  return requestJson<{ config: MediaStorageAdminConfig; status: SystemStatus }>(
+    '/api/media/storage/config',
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function testMediaStorageConnection(payload?: MediaStorageConfigUpdateRequest) {
+  return requestJson<MediaStorageTestResult>('/api/media/storage/test', {
+    method: 'POST',
+    body: JSON.stringify(payload ?? {}),
+  });
+}
+
+export function bindExternalGuideVideo(
+  guideId: string,
+  payload: {
+    url: string;
+    title?: string;
+    posterUrl?: string;
+    durationSec?: number;
+    caption?: string;
+  }
+) {
+  return requestJson<{
+    media: GuideMediaAsset;
+    guide: CampusProcessGuide;
+    status: SystemStatus;
+  }>(`/api/media/guides/${encodeURIComponent(guideId)}/external`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function publishGuideVideoToCdn(guideId: string) {
+  return requestJson<{
+    media: GuideMediaAsset;
+    guide: CampusProcessGuide;
+    status: SystemStatus;
+  }>(`/api/media/guides/${encodeURIComponent(guideId)}/publish-cdn`, {
+    method: 'POST',
+  });
+}
+
+export function publishAllGuideVideosToCdn() {
+  return requestJson<{
+    publishedCount: number;
+    skippedCount: number;
+    failed: Array<{ guideId: string; title: string; error: string }>;
+    guides: CampusProcessGuide[];
+    status: SystemStatus;
+  }>('/api/media/guides/publish-all-cdn', {
+    method: 'POST',
   });
 }
 
@@ -233,7 +380,12 @@ export function generateAiGuide(payload: {
 export async function uploadGuideMedia(
   file: File,
   meta?: { title?: string; guideId?: string }
-): Promise<{ media: GuideMediaAsset; guide?: CampusProcessGuide; status: SystemStatus }> {
+): Promise<{
+  media: GuideMediaAsset;
+  guide?: CampusProcessGuide;
+  warning?: string;
+  status: SystemStatus;
+}> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/octet-stream',
     'X-File-Name': encodeURIComponent(file.name),
@@ -250,15 +402,21 @@ export async function uploadGuideMedia(
 
   const res = await fetch('/api/media/upload', {
     method: 'POST',
+    credentials: 'same-origin',
     headers,
     body: file,
   });
 
-  const data = await res.json().catch(() => ({}));
+  const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
   if (!res.ok) {
-    throw new Error((data as { error?: string }).error || `媒体文件上传失败 (${res.status})`);
+    throw new ApiError(data.error || `媒体文件上传失败 (${res.status})`, res.status, data.code);
   }
-  return data as { media: GuideMediaAsset; guide?: CampusProcessGuide; status: SystemStatus };
+  return data as unknown as {
+    media: GuideMediaAsset;
+    guide?: CampusProcessGuide;
+    warning?: string;
+    status: SystemStatus;
+  };
 }
 
 // =============================

@@ -1,33 +1,65 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Eye,
   EyeOff,
   KeyRound,
+  RefreshCw,
   Save,
+  Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
   XCircle,
 } from 'lucide-react';
 import type {
   LlmAdminConfig,
   LlmConfigUpdateRequest,
+  LlmDiscoveredModel,
   LlmPresetModelOption,
+  LlmPricingCatalogStatus,
+  LlmPricingMatch,
+  LlmPricingSource,
   LlmProviderPreset,
   LlmProviderPresetId,
   LlmTestResult,
 } from '@shared/types';
-import { testLlmConnection, updateLlmConfig } from '../../api/client';
+import {
+  fetchLlmModels,
+  lookupLlmModelPricing,
+  refreshLlmPricingCatalog,
+  testLlmConnection,
+  updateLlmConfig,
+} from '../../api/client';
 import { formatFullDateTime } from '../../utils/theme';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface LlmConfigTabProps {
   config: LlmAdminConfig | null;
   presets: LlmProviderPreset[];
+  pricingCatalog?: LlmPricingCatalogStatus | null;
   onUpdated: (config: LlmAdminConfig) => Promise<void> | void;
+  onPricingCatalogChange?: (catalog: LlmPricingCatalogStatus) => void;
   onUsageRefresh?: () => Promise<void> | void;
   onToast: (message: string, tone?: 'info' | 'error') => void;
+}
+
+const PRICING_SOURCE_LABELS: Record<LlmPricingSource, string> = {
+  provider_api: 'API 实时返回',
+  online_catalog: '在线价目表',
+  builtin_catalog: '内置参考价',
+  manual: '手动设置',
+  unknown: '未匹配参考价',
+};
+
+function formatShortDate(iso?: string): string {
+  if (!iso) return '';
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts) || ts < 86_400_000) return '';
+  return iso.slice(0, 10);
 }
 
 interface SwitchRowProps {
@@ -75,7 +107,9 @@ function formatCostValue(cost: number, currency: 'CNY' | 'USD'): string {
 export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
   config,
   presets,
+  pricingCatalog,
   onUpdated,
+  onPricingCatalogChange,
   onUsageRefresh,
   onToast,
 }) => {
@@ -100,6 +134,21 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
   const [cacheHitInputPricePer1M, setCacheHitInputPricePer1M] = useState(0.5);
   const [monthlyBudgetLimit, setMonthlyBudgetLimit] = useState(0);
   const [fallbackOfflineOnBudgetExceeded, setFallbackOfflineOnBudgetExceeded] = useState(true);
+  const [pricingSource, setPricingSource] = useState<LlmPricingSource>('builtin_catalog');
+  const [pricingUpdatedAt, setPricingUpdatedAt] = useState<string | undefined>(undefined);
+
+  // Dynamic official model list state
+  const [discoveredModels, setDiscoveredModels] = useState<LlmDiscoveredModel[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [modelsError, setModelsError] = useState<string | null>(null);
+  const [modelsWarning, setModelsWarning] = useState<string | null>(null);
+  const [modelsFetchedAt, setModelsFetchedAt] = useState<string | null>(null);
+  const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
+  const [modelSearch, setModelSearch] = useState('');
+  const [showAllModelCategories, setShowAllModelCategories] = useState(false);
+  const [refreshingCatalog, setRefreshingCatalog] = useState(false);
+  const [matchingPricing, setMatchingPricing] = useState(false);
+  const modelPickerRef = useRef<HTMLDivElement | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -126,12 +175,43 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
     setCacheHitInputPricePer1M(config.pricing.cacheHitInputPricePer1M ?? 0);
     setMonthlyBudgetLimit(config.pricing.monthlyBudgetLimit ?? 0);
     setFallbackOfflineOnBudgetExceeded(Boolean(config.pricing.fallbackOfflineOnBudgetExceeded));
+    setPricingSource(config.pricing.pricingSource ?? 'builtin_catalog');
+    setPricingUpdatedAt(config.pricing.pricingUpdatedAt);
   }, [config]);
+
+  useEffect(() => {
+    if (!modelDropdownOpen) return;
+    const onDocMouseDown = (ev: MouseEvent) => {
+      if (modelPickerRef.current && !modelPickerRef.current.contains(ev.target as Node)) {
+        setModelDropdownOpen(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setModelDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', onDocMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [modelDropdownOpen]);
 
   const activePreset = useMemo(
     () => presets.find((p) => p.id === presetId) ?? null,
     [presets, presetId]
   );
+
+  const applyPricingMatch = useCallback((match: LlmPricingMatch) => {
+    setCurrency(match.currency);
+    setInputPricePer1M(match.inputPricePer1M);
+    setOutputPricePer1M(match.outputPricePer1M);
+    setCacheHitInputPricePer1M(
+      typeof match.cacheHitInputPricePer1M === 'number' ? match.cacheHitInputPricePer1M : 0
+    );
+    setPricingSource(match.source);
+    setPricingUpdatedAt(match.updatedAt);
+  }, []);
 
   const applyModelPricing = (opt: LlmPresetModelOption) => {
     setModel(opt.id);
@@ -141,6 +221,129 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
     setCacheHitInputPricePer1M(
       typeof opt.cacheHitInputPricePer1M === 'number' ? opt.cacheHitInputPricePer1M : 0
     );
+    setPricingSource('builtin_catalog');
+    setPricingUpdatedAt(pricingCatalog?.updatedAt);
+  };
+
+  const handleSelectDiscoveredModel = (opt: LlmDiscoveredModel) => {
+    setModel(opt.id);
+    setModelDropdownOpen(false);
+    setModelSearch('');
+    if (opt.pricing) {
+      applyPricingMatch(opt.pricing);
+    } else {
+      setPricingSource('unknown');
+      setPricingUpdatedAt(undefined);
+    }
+  };
+
+  const handleFetchModels = useCallback(
+    async (opts?: { silent?: boolean; openMenu?: boolean; targetBaseUrl?: string; targetPresetId?: LlmProviderPresetId }) => {
+      const effectiveBaseUrl = (opts?.targetBaseUrl ?? baseUrl).trim();
+      const effectivePreset = opts?.targetPresetId ?? presetId;
+      if (!effectiveBaseUrl) {
+        if (!opts?.silent) onToast('请先填写 API Base URL', 'error');
+        return;
+      }
+
+      setLoadingModels(true);
+      setModelsError(null);
+      setModelsWarning(null);
+      try {
+        const res = await fetchLlmModels({
+          presetId: effectivePreset,
+          providerName: providerName.trim() || undefined,
+          baseUrl: effectiveBaseUrl,
+          ...(apiKeyInput.trim() ? { apiKey: apiKeyInput.trim() } : {}),
+        });
+        if (!res.ok) {
+          setModelsError(res.error || '拉取模型清单失败');
+          if (!opts?.silent) onToast(res.error || '拉取模型清单失败', 'error');
+          return;
+        }
+        setDiscoveredModels(res.models);
+        setModelsFetchedAt(res.fetchedAt);
+        setModelsWarning(res.warning ?? null);
+        if (opts?.openMenu && res.models.length > 0) {
+          setModelDropdownOpen(true);
+        }
+        // Auto-refresh pricing for current model if found in newly fetched official list
+        const currentHit = res.models.find((m) => m.id === model.trim());
+        if (currentHit?.pricing && pricingSource !== 'manual') {
+          applyPricingMatch(currentHit.pricing);
+        }
+        if (!opts?.silent) {
+          const chatCount = res.models.filter((m) => m.category === 'chat').length;
+          onToast(
+            res.models.length > 0
+              ? `已获取 ${res.models.length} 个模型（对话模型 ${chatCount} 个）`
+              : '接口返回空列表，请手动输入模型 ID'
+          );
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '拉取模型清单失败';
+        setModelsError(msg);
+        if (!opts?.silent) onToast(msg, 'error');
+      } finally {
+        setLoadingModels(false);
+      }
+    },
+    [apiKeyInput, applyPricingMatch, baseUrl, model, onToast, presetId, pricingSource, providerName]
+  );
+
+  const handleRefreshCatalog = async () => {
+    setRefreshingCatalog(true);
+    try {
+      const res = await refreshLlmPricingCatalog();
+      onPricingCatalogChange?.({
+        source: res.source,
+        entryCount: res.entryCount,
+        updatedAt: res.updatedAt,
+        onlineSyncedAt: res.onlineSyncedAt,
+      });
+      // Immediately re-lookup current model pricing against refreshed catalog
+      if (model.trim()) {
+        const lookup = await lookupLlmModelPricing(presetId, model.trim());
+        if (lookup.matched && lookup.pricing) {
+          applyPricingMatch(lookup.pricing);
+        }
+      }
+      onToast(`在线价目表已更新（${res.entryCount} 条记录）`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : '在线价目表刷新失败', 'error');
+    } finally {
+      setRefreshingCatalog(false);
+    }
+  };
+
+  const handleAutoMatchPricing = async () => {
+    const trimmedModel = model.trim();
+    if (!trimmedModel) {
+      onToast('请先选择或输入模型 ID', 'error');
+      return;
+    }
+    const fromDiscovered = discoveredModels.find((m) => m.id === trimmedModel);
+    if (fromDiscovered?.pricing) {
+      applyPricingMatch(fromDiscovered.pricing);
+      onToast(`已自动匹配 ${PRICING_SOURCE_LABELS[fromDiscovered.pricing.source]}`);
+      return;
+    }
+    setMatchingPricing(true);
+    try {
+      const res = await lookupLlmModelPricing(presetId, trimmedModel);
+      if (res.matched && res.pricing) {
+        applyPricingMatch(res.pricing);
+        onToast(`已自动匹配 ${PRICING_SOURCE_LABELS[res.pricing.source]}`);
+      } else {
+        setPricingSource('unknown');
+        setPricingUpdatedAt(undefined);
+        onToast('价目表暂未收录该模型，请手动填入参考单价', 'error');
+      }
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : '自动匹配单价失败', 'error');
+    } finally {
+      setMatchingPricing(false);
+    }
   };
 
   const handleSelectPreset = (preset: LlmProviderPreset) => {
@@ -156,8 +359,31 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
     } else if (preset.defaultModel) {
       setModel(preset.defaultModel);
     }
+    setDiscoveredModels([]);
+    setModelsError(null);
+    setModelsWarning(null);
+    setModelsFetchedAt(null);
+    setModelDropdownOpen(false);
     setTestResult(null);
   };
+
+  const filteredDiscoveredModels = useMemo(() => {
+    const q = modelSearch.trim().toLowerCase();
+    return discoveredModels.filter((m) => {
+      if (!showAllModelCategories && m.category !== 'chat') return false;
+      if (!q) return true;
+      return (
+        m.id.toLowerCase().includes(q) ||
+        m.label.toLowerCase().includes(q) ||
+        (m.ownedBy || '').toLowerCase().includes(q)
+      );
+    });
+  }, [discoveredModels, modelSearch, showAllModelCategories]);
+
+  const chatModelCount = useMemo(
+    () => discoveredModels.filter((m) => m.category === 'chat').length,
+    [discoveredModels]
+  );
 
   const buildPayload = (): LlmConfigUpdateRequest => {
     const safeTemp = Math.min(1.5, Math.max(0, Number.isFinite(temperature) ? temperature : 0.2));
@@ -195,6 +421,8 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
           Number.isFinite(monthlyBudgetLimit) ? monthlyBudgetLimit : 0
         ),
         fallbackOfflineOnBudgetExceeded,
+        pricingSource,
+        pricingUpdatedAt,
       },
     };
 
@@ -353,7 +581,7 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
 
             <div className="space-y-5 p-5">
               {/* Presets Grid */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {presets.map((preset) => {
                   const selected = preset.id === presetId;
                   const hasReasoning = preset.models.some((m) => m.supportsReasoning);
@@ -416,13 +644,152 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
                 </div>
               </div>
 
-              {/* Model ID + Quick Picks */}
-              <div className="space-y-2">
-                <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                  模型 ID
-                </label>
-                {activePreset && activePreset.models.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
+              {/* Model ID + Official API Live Combobox + Manual Fallback */}
+              <div ref={modelPickerRef} className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-[var(--text-secondary)]">
+                    模型 ID
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {discoveredModels.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllModelCategories((v) => !v)}
+                        className="text-[11px] font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+                      >
+                        {showAllModelCategories
+                          ? `全部 (${discoveredModels.length})`
+                          : `对话模型 (${chatModelCount}/${discoveredModels.length})`}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={loadingModels}
+                      onClick={() => void handleFetchModels({ openMenu: true })}
+                      className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[11.5px] font-semibold text-[var(--accent)] transition hover:bg-[var(--accent-soft)] disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3 w-3 ${loadingModels ? 'animate-spin' : ''}`}
+                      />
+                      {loadingModels ? '拉取中...' : '拉取官方模型列表'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Unified Input + Searchable Dropdown Trigger */}
+                <div className="relative">
+                  <input
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    onFocus={() => {
+                      if (discoveredModels.length > 0) setModelDropdownOpen(true);
+                    }}
+                    placeholder="从官方列表选择，或手动输入模型 ID / 接入点（如 ep-xxx）"
+                    className={`pr-10 font-mono ${inputClass}`}
+                  />
+                  {discoveredModels.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setModelDropdownOpen((v) => !v)}
+                      aria-label="展开官方模型列表"
+                      className="absolute top-1/2 right-1.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                    >
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform ${
+                          modelDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  )}
+
+                  {modelDropdownOpen && discoveredModels.length > 0 && (
+                    <div className="absolute right-0 left-0 z-30 mt-1.5 overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] shadow-[var(--shadow-elevated)]">
+                      <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-2">
+                        <Search className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                        <input
+                          value={modelSearch}
+                          onChange={(e) => setModelSearch(e.target.value)}
+                          placeholder="搜索模型 ID 或厂商..."
+                          className="w-full bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowAllModelCategories((v) => !v)}
+                          className="shrink-0 rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        >
+                          {showAllModelCategories ? '仅对话' : '显示全部'}
+                        </button>
+                      </div>
+
+                      <div className="subtle-scroll max-h-60 divide-y divide-[var(--border-subtle)]/60 overflow-y-auto">
+                        {filteredDiscoveredModels.length === 0 ? (
+                          <div className="px-4 py-5 text-center text-xs text-[var(--text-muted)]">
+                            未匹配到模型，可直接在上方手动输入或切换「显示全部」
+                          </div>
+                        ) : (
+                          filteredDiscoveredModels.map((opt) => {
+                            const selected = model === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => handleSelectDiscoveredModel(opt)}
+                                className={`flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-xs transition ${
+                                  selected
+                                    ? 'bg-[var(--accent-soft)]'
+                                    : 'hover:bg-[var(--bg-subtle)]/70'
+                                }`}
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    {selected && (
+                                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                                    )}
+                                    <span
+                                      className={`truncate font-mono font-medium ${
+                                        selected
+                                          ? 'text-[var(--accent)]'
+                                          : 'text-[var(--text-primary)]'
+                                      }`}
+                                    >
+                                      {opt.id}
+                                    </span>
+                                    {opt.supportsReasoning && (
+                                      <span className="shrink-0 rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                                        推理
+                                      </span>
+                                    )}
+                                    {opt.category !== 'chat' && (
+                                      <span className="shrink-0 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+                                        {opt.category}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="tnum shrink-0 text-right text-[11px]">
+                                  {opt.pricing ? (
+                                    <span className="font-medium text-[var(--text-secondary)]">
+                                      {currencySymbol(opt.pricing.currency)}
+                                      {opt.pricing.inputPricePer1M}/{opt.pricing.outputPricePer1M}
+                                    </span>
+                                  ) : (
+                                    <span className="text-[var(--text-muted)]">未标价</span>
+                                  )}
+                                </div>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Fallback quick presets when official list hasn't been fetched yet */}
+                {discoveredModels.length === 0 && activePreset && activePreset.models.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-[var(--text-muted)]">常用参考：</span>
                     {activePreset.models.map((opt) => {
                       const active = model === opt.id;
                       return (
@@ -436,25 +803,33 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
                               : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                           }`}
                         >
-                          <span>{opt.label}</span>
+                          <span className="font-mono text-[11.5px]">{opt.id}</span>
                           {opt.supportsReasoning && (
                             <span className="text-[10px] opacity-75">· 推理</span>
                           )}
-                          <span className="tnum text-[10.5px] text-[var(--text-muted)]">
-                            {currencySymbol(opt.currency)}
-                            {opt.inputPricePer1M}/{opt.outputPricePer1M}
-                          </span>
                         </button>
                       );
                     })}
                   </div>
                 )}
-                <input
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  placeholder="输入任意 OpenAI 兼容模型 ID，如 deepseek-reasoner"
-                  className={`font-mono ${inputClass}`}
-                />
+
+                {modelsFetchedAt && discoveredModels.length > 0 && (
+                  <div className="tnum text-[11px] text-[var(--text-muted)]">
+                    已从官方接口同步 {discoveredModels.length} 个模型 · 点选模型自动回填单价
+                  </div>
+                )}
+
+                {modelsWarning && (
+                  <div className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-1.5 text-[11.5px] text-[var(--status-warning-text)]">
+                    {modelsWarning}
+                  </div>
+                )}
+
+                {modelsError && (
+                  <div className="rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-1.5 text-[11.5px] text-[var(--status-danger-text)]">
+                    {modelsError}
+                  </div>
+                )}
               </div>
 
               {/* Encrypted API Key Vault */}
@@ -604,7 +979,10 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
                   <button
                     key={cur}
                     type="button"
-                    onClick={() => setCurrency(cur)}
+                    onClick={() => {
+                      setCurrency(cur);
+                      setPricingSource('manual');
+                    }}
                     className={`rounded-[6px] px-2.5 py-0.5 text-[11px] font-semibold transition ${
                       currency === cur
                         ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]'
@@ -614,6 +992,48 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
                     {cur === 'CNY' ? 'CNY ¥' : 'USD $'}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            {/* Automatic Pricing Provenance & Sync Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/35 px-5 py-2.5 text-[11px]">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
+                    pricingSource === 'unknown'
+                      ? 'bg-[var(--status-warning-text)]'
+                      : 'bg-[var(--status-success-text)]'
+                  }`}
+                />
+                <span className="font-medium text-[var(--text-secondary)]">
+                  {PRICING_SOURCE_LABELS[pricingSource]}
+                </span>
+                {formatShortDate(pricingUpdatedAt || pricingCatalog?.updatedAt) && (
+                  <span className="tnum text-[var(--text-muted)]">
+                    · {formatShortDate(pricingUpdatedAt || pricingCatalog?.updatedAt)}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={matchingPricing}
+                  onClick={handleAutoMatchPricing}
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 font-medium text-[var(--text-secondary)] transition hover:text-[var(--accent)] disabled:opacity-50"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  自动匹配
+                </button>
+                <button
+                  type="button"
+                  disabled={refreshingCatalog}
+                  onClick={handleRefreshCatalog}
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 font-medium text-[var(--text-secondary)] transition hover:text-[var(--accent)] disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${refreshingCatalog ? 'animate-spin' : ''}`} />
+                  刷新价目表
+                </button>
               </div>
             </div>
 
@@ -627,7 +1047,10 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
                   min={0}
                   step="0.01"
                   value={inputPricePer1M}
-                  onChange={(e) => setInputPricePer1M(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => {
+                    setInputPricePer1M(parseFloat(e.target.value) || 0);
+                    setPricingSource('manual');
+                  }}
                   className={`tnum ${inputClass}`}
                 />
               </div>
@@ -640,7 +1063,10 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
                   min={0}
                   step="0.01"
                   value={outputPricePer1M}
-                  onChange={(e) => setOutputPricePer1M(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => {
+                    setOutputPricePer1M(parseFloat(e.target.value) || 0);
+                    setPricingSource('manual');
+                  }}
                   className={`tnum ${inputClass}`}
                 />
               </div>
@@ -653,7 +1079,10 @@ export const LlmConfigTab: React.FC<LlmConfigTabProps> = ({
                   min={0}
                   step="0.01"
                   value={cacheHitInputPricePer1M}
-                  onChange={(e) => setCacheHitInputPricePer1M(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => {
+                    setCacheHitInputPricePer1M(parseFloat(e.target.value) || 0);
+                    setPricingSource('manual');
+                  }}
                   className={`tnum ${inputClass}`}
                 />
               </div>

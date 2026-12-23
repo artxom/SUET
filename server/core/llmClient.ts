@@ -8,11 +8,21 @@ import {
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type {
   ChatUsageSummary,
+  LlmDiscoveredModel,
+  LlmModelListResponse,
   LlmPricingConfig,
   LlmProviderPreset,
   LlmProviderPresetId,
   LlmTestResult,
 } from '../../shared/types.js';
+import {
+  BUILTIN_CATALOG_UPDATED_AT,
+  classifyModelCategory,
+  extractPricingFromProviderModel,
+  inferReasoningModel,
+  resolveModelPricing,
+  type StoredPricingCatalogCache,
+} from './modelCatalog.js';
 
 export interface LLMConfig {
   isLive: boolean;
@@ -74,6 +84,11 @@ export interface LLMCompletionResult {
   rawProviderName: string;
 }
 
+export interface ListModelsOptions {
+  onlineCatalog?: StoredPricingCatalogCache | null;
+  timeoutMs?: number;
+}
+
 export interface LLMClient {
   getConfig(): RuntimeLlmConfig;
   complete(params: LLMCompleteParams): Promise<string | null>;
@@ -83,6 +98,10 @@ export interface LLMClient {
     callbacks?: LLMStreamCallbacks
   ): Promise<LLMCompletionResult | null>;
   testConnection(overrideConfig?: Partial<RuntimeLlmConfig>): Promise<LlmTestResult>;
+  listModels(
+    overrideConfig?: Partial<RuntimeLlmConfig>,
+    options?: ListModelsOptions
+  ): Promise<LlmModelListResponse>;
 }
 
 export type FetchLike = typeof fetch;
@@ -271,6 +290,30 @@ export const LLM_PROVIDER_PRESETS: LlmProviderPreset[] = [
     ],
   },
   {
+    id: 'openrouter',
+    name: 'OpenRouter 聚合',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    defaultModel: 'deepseek/deepseek-r1',
+    models: [
+      {
+        id: 'deepseek/deepseek-r1',
+        label: 'DeepSeek-R1 (OpenRouter)',
+        supportsReasoning: true,
+        inputPricePer1M: 0.55,
+        outputPricePer1M: 2.19,
+        currency: 'USD',
+      },
+      {
+        id: 'openai/gpt-4o-mini',
+        label: 'GPT-4o mini (OpenRouter)',
+        supportsReasoning: false,
+        inputPricePer1M: 0.15,
+        outputPricePer1M: 0.6,
+        currency: 'USD',
+      },
+    ],
+  },
+  {
     id: 'custom',
     name: '自定义 OpenAI 兼容接口',
     baseUrl: 'https://api.deepseek.com/v1',
@@ -301,13 +344,28 @@ export function inferPresetIdFromBaseUrl(baseUrl: string): LlmProviderPresetId {
   if (lower.includes('moonshot.cn')) return 'moonshot';
   if (lower.includes('api.openai.com')) return 'openai';
   if (lower.includes('generativelanguage.googleapis.com')) return 'gemini';
+  if (lower.includes('openrouter.ai')) return 'openrouter';
   return 'custom';
 }
 
 export function getDefaultPricingForModel(
   presetId: LlmProviderPresetId,
-  modelId: string
+  modelId: string,
+  onlineCatalog?: StoredPricingCatalogCache | null
 ): LlmPricingConfig {
+  const matched = resolveModelPricing({ presetId, modelId, onlineCatalog });
+  if (matched) {
+    return {
+      currency: matched.currency,
+      inputPricePer1M: matched.inputPricePer1M,
+      outputPricePer1M: matched.outputPricePer1M,
+      cacheHitInputPricePer1M: matched.cacheHitInputPricePer1M,
+      monthlyBudgetLimit: 0,
+      fallbackOfflineOnBudgetExceeded: false,
+      pricingSource: matched.source,
+      pricingUpdatedAt: matched.updatedAt,
+    };
+  }
   const preset = findProviderPreset(presetId);
   const exact = preset.models.find((m) => m.id === modelId);
   const fallbackModel = exact ?? preset.models[0];
@@ -318,6 +376,8 @@ export function getDefaultPricingForModel(
     cacheHitInputPricePer1M: fallbackModel?.cacheHitInputPricePer1M,
     monthlyBudgetLimit: 0,
     fallbackOfflineOnBudgetExceeded: false,
+    pricingSource: exact ? 'builtin_catalog' : 'unknown',
+    pricingUpdatedAt: BUILTIN_CATALOG_UPDATED_AT,
   };
 }
 
@@ -328,7 +388,7 @@ export function isReasoningModelId(modelId: string): boolean {
     const found = preset.models.find((m) => m.id.toLowerCase() === trimmed.toLowerCase());
     if (found) return Boolean(found.supportsReasoning);
   }
-  return /reasoner|deepseek-r1|qwq|^o[134](?:-|$)|thinking/i.test(trimmed);
+  return inferReasoningModel(trimmed);
 }
 
 function shouldOmitTemperature(modelId: string): boolean {
@@ -833,6 +893,203 @@ export function createLLMClient(options: CreateLLMClientOptions = {}): LLMClient
     }
   };
 
+  const listModels = async (
+    overrideConfig?: Partial<RuntimeLlmConfig>,
+    listOptions?: ListModelsOptions
+  ): Promise<LlmModelListResponse> => {
+    const baseCfg = resolveConfig();
+    const mergedBaseUrl = (overrideConfig?.baseUrl ?? baseCfg.baseUrl)
+      .trim()
+      .replace(/\/+$/, '');
+    const mergedPresetId =
+      overrideConfig?.presetId ?? inferPresetIdFromBaseUrl(mergedBaseUrl) ?? baseCfg.presetId;
+    const mergedRawProvider =
+      (overrideConfig?.rawProviderName ?? baseCfg.rawProviderName).trim() ||
+      findProviderPreset(mergedPresetId).name;
+    const mergedApiKey =
+      overrideConfig?.apiKey !== undefined ? overrideConfig.apiKey.trim() : baseCfg.apiKey;
+    const fetchedAt = new Date().toISOString();
+    const onlineCatalog = listOptions?.onlineCatalog ?? null;
+    const catalogSource: 'online' | 'builtin' = onlineCatalog ? 'online' : 'builtin';
+    const catalogUpdatedAt = onlineCatalog?.fetchedAt ?? BUILTIN_CATALOG_UPDATED_AT;
+
+    if (!isValidHttpUrl(mergedBaseUrl)) {
+      return {
+        ok: false,
+        providerName: mergedRawProvider,
+        baseUrl: mergedBaseUrl,
+        models: [],
+        fetchedAt,
+        catalogUpdatedAt,
+        catalogSource,
+        error: 'API Base URL 格式无效，必须以 https:// 或 http:// 开头',
+      };
+    }
+
+    // OpenRouter public /models works without key; most official providers require Bearer token
+    if (!mergedApiKey && mergedPresetId !== 'openrouter') {
+      return {
+        ok: false,
+        providerName: mergedRawProvider,
+        baseUrl: mergedBaseUrl,
+        models: [],
+        fetchedAt,
+        catalogUpdatedAt,
+        catalogSource,
+        error: '未配置 API Key，请先输入或保存有效密钥后再拉取模型清单',
+      };
+    }
+
+    const modelsUrl = `${mergedBaseUrl}/models`;
+    const timeoutMs = listOptions?.timeoutMs ?? 12_000;
+    const { signal, cleanup } = createCombinedAbortSignal(timeoutMs);
+
+    try {
+      const headers: Record<string, string> = {
+        Accept: 'application/json',
+      };
+      if (mergedApiKey) {
+        headers.Authorization = `Bearer ${mergedApiKey}`;
+      }
+
+      const res = await fetcher(modelsUrl, {
+        method: 'GET',
+        headers,
+        signal,
+      });
+
+      if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try {
+          const errJson = (await res.json()) as { error?: { message?: string } | string; message?: string };
+          const msg =
+            typeof errJson?.error === 'string'
+              ? errJson.error
+              : errJson?.error?.message || errJson?.message;
+          if (msg) detail = `${detail}: ${msg}`;
+        } catch {
+          // Ignore non-JSON error body
+        }
+        return {
+          ok: false,
+          providerName: mergedRawProvider,
+          baseUrl: mergedBaseUrl,
+          models: [],
+          fetchedAt,
+          catalogUpdatedAt,
+          catalogSource,
+          error: sanitizeConnectionError(
+            new Error(`模型列表拉取失败（${detail}），该接口可能不支持 /models，可直接手动输入模型 ID`),
+            mergedApiKey
+          ),
+        };
+      }
+
+      const payload = (await res.json()) as {
+        data?: unknown[];
+        models?: unknown[];
+      };
+      const rawList = Array.isArray(payload?.data)
+        ? payload.data
+        : Array.isArray(payload?.models)
+          ? payload.models
+          : [];
+
+      const seen = new Set<string>();
+      const models: LlmDiscoveredModel[] = [];
+      const defaultCurrency: 'CNY' | 'USD' =
+        mergedPresetId === 'openai' || mergedPresetId === 'gemini' || mergedPresetId === 'openrouter'
+          ? 'USD'
+          : 'CNY';
+
+      for (const item of rawList) {
+        if (!item || typeof item !== 'object') continue;
+        const rec = item as Record<string, unknown>;
+        const rawId =
+          typeof rec.id === 'string'
+            ? rec.id.trim()
+            : typeof rec.name === 'string'
+              ? rec.name.trim()
+              : '';
+        if (!rawId) continue;
+
+        // Google Gemini OpenAI-compat /models sometimes prefixes IDs with "models/"
+        const normalizedId =
+          mergedPresetId === 'gemini' && rawId.startsWith('models/')
+            ? rawId.slice('models/'.length)
+            : rawId;
+        if (!normalizedId || seen.has(normalizedId)) continue;
+        seen.add(normalizedId);
+
+        const displayName =
+          typeof rec.display_name === 'string' && rec.display_name.trim()
+            ? rec.display_name.trim()
+            : typeof rec.name === 'string' && rec.name.trim() && rec.name.trim() !== rawId
+              ? rec.name.trim()
+              : normalizedId;
+
+        const category = classifyModelCategory(normalizedId);
+        const supportsReasoning = isReasoningModelId(normalizedId);
+        const providerApiPricing = extractPricingFromProviderModel(rec, defaultCurrency);
+        const pricing = resolveModelPricing({
+          presetId: mergedPresetId,
+          modelId: normalizedId,
+          providerApiPricing,
+          onlineCatalog,
+        });
+        const ctxVal = Number(rec.context_length ?? rec.context_window ?? rec.max_context_length);
+
+        models.push({
+          id: normalizedId,
+          label: displayName,
+          ownedBy: typeof rec.owned_by === 'string' ? rec.owned_by : undefined,
+          category,
+          supportsReasoning,
+          contextWindow: Number.isFinite(ctxVal) && ctxVal > 0 ? ctxVal : undefined,
+          pricing,
+        });
+      }
+
+      // Sort: chat models first, reasoning & priced models near top, then alphabetical
+      models.sort((a, b) => {
+        const aChat = a.category === 'chat' ? 0 : 1;
+        const bChat = b.category === 'chat' ? 0 : 1;
+        if (aChat !== bChat) return aChat - bChat;
+        const aPriced = a.pricing ? 0 : 1;
+        const bPriced = b.pricing ? 0 : 1;
+        if (aPriced !== bPriced) return aPriced - bPriced;
+        return a.id.localeCompare(b.id);
+      });
+
+      return {
+        ok: true,
+        providerName: mergedRawProvider,
+        baseUrl: mergedBaseUrl,
+        models,
+        fetchedAt,
+        catalogUpdatedAt,
+        catalogSource,
+        warning:
+          models.length === 0
+            ? '服务商返回了空模型列表（例如火山方舟常使用自定义接入点 ep-xxx），请手动输入模型 ID'
+            : undefined,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        providerName: mergedRawProvider,
+        baseUrl: mergedBaseUrl,
+        models: [],
+        fetchedAt,
+        catalogUpdatedAt,
+        catalogSource,
+        error: sanitizeConnectionError(err, mergedApiKey),
+      };
+    } finally {
+      cleanup();
+    }
+  };
+
   return {
     getConfig: resolveConfig,
     async complete(params: LLMCompleteParams): Promise<string | null> {
@@ -842,5 +1099,6 @@ export function createLLMClient(options: CreateLLMClientOptions = {}): LLMClient
     completeWithMeta,
     streamComplete,
     testConnection,
+    listModels,
   };
 }

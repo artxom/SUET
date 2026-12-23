@@ -1,0 +1,8 @@
+{$DOMAIN:localhost} {
+  encode zstd gzip
+
+  reverse_proxy app:3001 {
+    # Disable buffering so SSE streaming (/api/chat/stream) flushes token deltas immediately
+    flush_interval -1
+  }
+}

@@ -16,6 +16,9 @@ import type {
   LlmUsageModelBreakdown,
   LlmUsageRecord,
   LlmUsageStats,
+  MediaStorageAdminConfig,
+  MediaStorageConfigUpdateRequest,
+  MediaStoragePresetId,
   PolicyDocument,
   VerifiedQA,
 } from '../../shared/types.js';
@@ -36,6 +39,15 @@ import {
   maskApiKey,
   type RuntimeLlmConfig,
 } from './llmClient.js';
+import {
+  findMediaStoragePreset,
+  isMediaStorageReady,
+  sanitizeKeyPrefix,
+  toMediaStorageAdminConfig,
+  VALID_MEDIA_STORAGE_PRESET_IDS,
+  type RuntimeMediaStorageConfig,
+} from './mediaStorage.js';
+import type { StoredPricingCatalogCache } from './modelCatalog.js';
 import { DATA_SCHEMA_VERSION } from './version.js';
 
 export interface EncryptedSubmissionEnvelope {
@@ -108,12 +120,31 @@ interface StoredLlmUsageLedger {
   updatedAt: string;
 }
 
+interface StoredMediaStorageVaultConfig {
+  enabled: boolean;
+  presetId: MediaStoragePresetId;
+  providerName: string;
+  endpoint: string;
+  region: string;
+  bucket: string;
+  publicBaseUrl: string;
+  keyPrefix: string;
+  forcePathStyle: boolean;
+  encryptedCredentials?: EncryptedPayload;
+  credentialsCleared?: boolean;
+  blockLocalVideoStreaming: boolean;
+  updatedAt: string;
+}
+
 const MAX_AUDIT_LOGS = 200;
 const MAX_USAGE_RECORDS = 1000;
 const ESTIMATED_SAVED_TOKENS_PER_QA_HIT = 450;
 const LLM_CONFIG_AAD_FORM_ID = 'llm-config';
 const LLM_CONFIG_AAD_RECEIPT_NO = 'primary';
 const LLM_CONFIG_EXPECTED_AAD = `${LLM_CONFIG_AAD_FORM_ID}:${LLM_CONFIG_AAD_RECEIPT_NO}`;
+const MEDIA_STORAGE_AAD_FORM_ID = 'media-storage';
+const MEDIA_STORAGE_AAD_RECEIPT_NO = 'primary';
+const MEDIA_STORAGE_EXPECTED_AAD = `${MEDIA_STORAGE_AAD_FORM_ID}:${MEDIA_STORAGE_AAD_RECEIPT_NO}`;
 
 function tryChmod(targetPath: string, mode: number): void {
   try {
@@ -413,6 +444,22 @@ function normalizePricing(
         ? raw.monthlyBudgetLimit
         : fallback.monthlyBudgetLimit;
 
+  const validPricingSources = new Set([
+    'provider_api',
+    'online_catalog',
+    'builtin_catalog',
+    'manual',
+    'unknown',
+  ]);
+  const pricingSource =
+    raw?.pricingSource && validPricingSources.has(raw.pricingSource)
+      ? raw.pricingSource
+      : fallback.pricingSource;
+  const pricingUpdatedAt =
+    typeof raw?.pricingUpdatedAt === 'string' && raw.pricingUpdatedAt.trim()
+      ? raw.pricingUpdatedAt.trim()
+      : fallback.pricingUpdatedAt;
+
   return {
     currency,
     inputPricePer1M,
@@ -423,6 +470,8 @@ function normalizePricing(
       raw?.fallbackOfflineOnBudgetExceeded !== undefined
         ? Boolean(raw.fallbackOfflineOnBudgetExceeded)
         : Boolean(fallback.fallbackOfflineOnBudgetExceeded),
+    pricingSource,
+    pricingUpdatedAt,
   };
 }
 
@@ -451,8 +500,19 @@ export class CampusStore {
   private readonly envLlmBaseUrl: string;
   private readonly envLlmModel: string;
   private readonly envLlmProviderName: string;
+  private readonly envMediaS3Endpoint: string;
+  private readonly envMediaS3Region: string;
+  private readonly envMediaS3Bucket: string;
+  private readonly envMediaS3AccessKeyId: string;
+  private readonly envMediaS3SecretAccessKey: string;
+  private readonly envMediaCdnBaseUrl: string;
+  private readonly envMediaS3KeyPrefix: string;
+  private readonly envMediaS3ForcePathStyle: boolean;
+  private readonly envMediaBlockLocalVideoStreaming: boolean;
   private cachedSecret: string | null = null;
   private vaultLlmConfig: StoredLlmVaultConfig | null = null;
+  private vaultMediaStorageConfig: StoredMediaStorageVaultConfig | null = null;
+  private pricingCatalogCache: StoredPricingCatalogCache | null = null;
   private llmUsageLedger: StoredLlmUsageLedger;
 
   constructor(options: StoreOptions = {}) {
@@ -477,6 +537,15 @@ export class CampusStore {
     this.envLlmBaseUrl = (env.LLM_BASE_URL || '').trim().replace(/\/+$/, '');
     this.envLlmModel = (env.LLM_MODEL || '').trim();
     this.envLlmProviderName = (env.LLM_PROVIDER_NAME || '').trim();
+    this.envMediaS3Endpoint = cfg.mediaS3Endpoint;
+    this.envMediaS3Region = cfg.mediaS3Region;
+    this.envMediaS3Bucket = cfg.mediaS3Bucket;
+    this.envMediaS3AccessKeyId = cfg.mediaS3AccessKeyId;
+    this.envMediaS3SecretAccessKey = cfg.mediaS3SecretAccessKey;
+    this.envMediaCdnBaseUrl = cfg.mediaCdnBaseUrl;
+    this.envMediaS3KeyPrefix = cfg.mediaS3KeyPrefix;
+    this.envMediaS3ForcePathStyle = cfg.mediaS3ForcePathStyle;
+    this.envMediaBlockLocalVideoStreaming = cfg.mediaBlockLocalVideoStreaming;
 
     // Layer 1 read-only seed baseline
     const seedCollege = readJsonFile<CollegeConfig>(path.join(this.dataDir, 'college.json'));
@@ -508,6 +577,8 @@ export class CampusStore {
     // Layer 2 private vault (read-only load; zero eager disk writes)
     this.submissions = this.loadSubmissionsWithLegacyFallback();
     this.vaultLlmConfig = this.loadVaultLlmConfigReadOnly();
+    this.vaultMediaStorageConfig = this.loadVaultMediaStorageConfigReadOnly();
+    this.pricingCatalogCache = this.loadPricingCatalogCacheReadOnly();
   }
 
   private readRuntimeOrSeed<T>(runtimeFile: string, seedValue?: T, seedFile?: string): T {
@@ -565,6 +636,54 @@ export class CampusStore {
         polishVerifiedQAWithLlm: Boolean(raw.polishVerifiedQAWithLlm),
         pricing: normalizePricing(raw.pricing, defaultPricing),
         updatedAt: raw.updatedAt || new Date().toISOString(),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private loadVaultMediaStorageConfigReadOnly(): StoredMediaStorageVaultConfig | null {
+    const filePath = path.join(this.vaultDir, 'media-storage-config.json');
+    if (!fs.existsSync(filePath)) return null;
+    try {
+      const raw = readJsonFile<Partial<StoredMediaStorageVaultConfig>>(filePath);
+      if (!raw || typeof raw !== 'object') return null;
+      const presetId: MediaStoragePresetId =
+        raw.presetId && VALID_MEDIA_STORAGE_PRESET_IDS.has(raw.presetId)
+          ? raw.presetId
+          : 'aliyun_oss';
+      const preset = findMediaStoragePreset(presetId);
+      return {
+        enabled: Boolean(raw.enabled),
+        presetId,
+        providerName: (raw.providerName || preset.name).trim() || preset.name,
+        endpoint: (raw.endpoint || '').trim().replace(/\/+$/, ''),
+        region: (raw.region || preset.defaultRegion).trim() || preset.defaultRegion,
+        bucket: (raw.bucket || '').trim(),
+        publicBaseUrl: (raw.publicBaseUrl || '').trim().replace(/\/+$/, ''),
+        keyPrefix: sanitizeKeyPrefix(raw.keyPrefix || 'campus-guides'),
+        forcePathStyle:
+          raw.forcePathStyle !== undefined ? Boolean(raw.forcePathStyle) : preset.forcePathStyle,
+        encryptedCredentials: raw.encryptedCredentials,
+        credentialsCleared: Boolean(raw.credentialsCleared),
+        blockLocalVideoStreaming: Boolean(raw.blockLocalVideoStreaming),
+        updatedAt: raw.updatedAt || new Date().toISOString(),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private loadPricingCatalogCacheReadOnly(): StoredPricingCatalogCache | null {
+    const filePath = path.join(this.runtimeDir, 'model-pricing-cache.json');
+    if (!fs.existsSync(filePath)) return null;
+    try {
+      const raw = readJsonFile<Partial<StoredPricingCatalogCache>>(filePath);
+      if (!raw || !Array.isArray(raw.entries) || raw.entries.length === 0) return null;
+      return {
+        sourceUrl: typeof raw.sourceUrl === 'string' ? raw.sourceUrl : '',
+        fetchedAt: typeof raw.fetchedAt === 'string' ? raw.fetchedAt : new Date().toISOString(),
+        entries: raw.entries,
       };
     } catch {
       return null;
@@ -986,6 +1105,203 @@ export class CampusStore {
       recentRecords: records.slice(0, 50),
       updatedAt,
     };
+  }
+
+  public getPricingCatalogCache(): StoredPricingCatalogCache | null {
+    return this.pricingCatalogCache ? structuredClone(this.pricingCatalogCache) : null;
+  }
+
+  public savePricingCatalogCache(cache: StoredPricingCatalogCache): StoredPricingCatalogCache {
+    const cloned = structuredClone(cache);
+    writeJsonAtomic(path.join(this.runtimeDir, 'model-pricing-cache.json'), cloned);
+    this.pricingCatalogCache = cloned;
+    return cloned;
+  }
+
+  private inferMediaPresetFromEndpoint(endpoint: string): MediaStoragePresetId {
+    const lower = (endpoint || '').toLowerCase();
+    if (lower.includes('aliyuncs.com')) return 'aliyun_oss';
+    if (lower.includes('myqcloud.com')) return 'tencent_cos';
+    if (lower.includes('qiniucs.com')) return 'qiniu_kodo';
+    if (lower.includes('volces.com')) return 'volc_tos';
+    if (lower.includes('r2.cloudflarestorage.com')) return 'cloudflare_r2';
+    return 'custom_s3';
+  }
+
+  private buildEnvDefaultMediaStorageBaseline(): StoredMediaStorageVaultConfig {
+    const hasEnv = Boolean(
+      this.envMediaS3Endpoint &&
+        this.envMediaS3Bucket &&
+        this.envMediaS3AccessKeyId &&
+        this.envMediaS3SecretAccessKey
+    );
+    const presetId = this.envMediaS3Endpoint
+      ? this.inferMediaPresetFromEndpoint(this.envMediaS3Endpoint)
+      : 'aliyun_oss';
+    const preset = findMediaStoragePreset(presetId);
+
+    return {
+      enabled: hasEnv,
+      presetId,
+      providerName: preset.name,
+      endpoint: this.envMediaS3Endpoint,
+      region: this.envMediaS3Region || preset.defaultRegion,
+      bucket: this.envMediaS3Bucket,
+      publicBaseUrl: this.envMediaCdnBaseUrl,
+      keyPrefix: sanitizeKeyPrefix(this.envMediaS3KeyPrefix || 'campus-guides'),
+      forcePathStyle: this.envMediaS3ForcePathStyle || preset.forcePathStyle,
+      blockLocalVideoStreaming: this.envMediaBlockLocalVideoStreaming,
+      updatedAt: new Date(0).toISOString(),
+    };
+  }
+
+  public getMediaStorageRuntimeConfig(): RuntimeMediaStorageConfig {
+    const stored = this.vaultMediaStorageConfig ?? this.buildEnvDefaultMediaStorageBaseline();
+    let accessKeyId = '';
+    let secretAccessKey = '';
+    let credentialsSource: 'vault' | 'env' | 'none' = 'none';
+
+    if (this.vaultMediaStorageConfig?.encryptedCredentials) {
+      try {
+        const decrypted = decryptPayload(this.vaultMediaStorageConfig.encryptedCredentials, {
+          secret: this.getEncryptionSecret(),
+          expectedAad: MEDIA_STORAGE_EXPECTED_AAD,
+        });
+        if (decrypted.accessKeyId?.trim() && decrypted.secretAccessKey?.trim()) {
+          accessKeyId = decrypted.accessKeyId.trim();
+          secretAccessKey = decrypted.secretAccessKey.trim();
+          credentialsSource = 'vault';
+        }
+      } catch {
+        accessKeyId = '';
+        secretAccessKey = '';
+        credentialsSource = 'none';
+      }
+    }
+
+    if (
+      !accessKeyId &&
+      !this.vaultMediaStorageConfig?.credentialsCleared &&
+      this.envMediaS3AccessKeyId &&
+      this.envMediaS3SecretAccessKey
+    ) {
+      accessKeyId = this.envMediaS3AccessKeyId;
+      secretAccessKey = this.envMediaS3SecretAccessKey;
+      credentialsSource = 'env';
+    }
+
+    const runtime: RuntimeMediaStorageConfig = {
+      enabled: stored.enabled,
+      isConfigured: false,
+      presetId: stored.presetId,
+      providerName: stored.providerName,
+      endpoint: stored.endpoint,
+      region: stored.region,
+      bucket: stored.bucket,
+      publicBaseUrl: stored.publicBaseUrl,
+      keyPrefix: stored.keyPrefix,
+      forcePathStyle: stored.forcePathStyle,
+      accessKeyId,
+      secretAccessKey,
+      credentialsSource,
+      blockLocalVideoStreaming: stored.blockLocalVideoStreaming,
+      updatedAt: stored.updatedAt,
+    };
+    runtime.isConfigured = isMediaStorageReady(runtime);
+    return runtime;
+  }
+
+  public getMediaStorageAdminConfig(): MediaStorageAdminConfig {
+    return toMediaStorageAdminConfig(this.getMediaStorageRuntimeConfig());
+  }
+
+  public saveMediaStorageConfig(
+    patch: MediaStorageConfigUpdateRequest
+  ): MediaStorageAdminConfig {
+    const current = this.vaultMediaStorageConfig ?? this.buildEnvDefaultMediaStorageBaseline();
+    const currentRuntime = this.getMediaStorageRuntimeConfig();
+    const nextPresetId: MediaStoragePresetId =
+      patch.presetId && VALID_MEDIA_STORAGE_PRESET_IDS.has(patch.presetId)
+        ? patch.presetId
+        : current.presetId;
+    const preset = findMediaStoragePreset(nextPresetId);
+
+    let encryptedCredentials = current.encryptedCredentials;
+    let credentialsCleared = current.credentialsCleared ?? false;
+
+    if (patch.clearCredentials === true) {
+      encryptedCredentials = undefined;
+      credentialsCleared = true;
+    } else if (
+      (typeof patch.accessKeyId === 'string' && patch.accessKeyId.trim()) ||
+      (typeof patch.secretAccessKey === 'string' && patch.secretAccessKey.trim())
+    ) {
+      const nextAk =
+        typeof patch.accessKeyId === 'string' && patch.accessKeyId.trim()
+          ? patch.accessKeyId.trim()
+          : currentRuntime.accessKeyId;
+      const nextSk =
+        typeof patch.secretAccessKey === 'string' && patch.secretAccessKey.trim()
+          ? patch.secretAccessKey.trim()
+          : currentRuntime.secretAccessKey;
+      if (nextAk && nextSk) {
+        const { envelope } = encryptPayload(
+          { accessKeyId: nextAk, secretAccessKey: nextSk },
+          {
+            secret: this.getEncryptionSecret(),
+            formId: MEDIA_STORAGE_AAD_FORM_ID,
+            receiptNo: MEDIA_STORAGE_AAD_RECEIPT_NO,
+          }
+        );
+        encryptedCredentials = envelope;
+        credentialsCleared = false;
+      }
+    }
+
+    const nextStored: StoredMediaStorageVaultConfig = {
+      enabled: patch.enabled !== undefined ? Boolean(patch.enabled) : current.enabled,
+      presetId: nextPresetId,
+      providerName:
+        patch.providerName !== undefined
+          ? patch.providerName.trim() || preset.name
+          : current.providerName,
+      endpoint:
+        patch.endpoint !== undefined
+          ? patch.endpoint.trim().replace(/\/+$/, '')
+          : current.endpoint,
+      region:
+        patch.region !== undefined
+          ? patch.region.trim() || preset.defaultRegion
+          : current.region,
+      bucket: patch.bucket !== undefined ? patch.bucket.trim() : current.bucket,
+      publicBaseUrl:
+        patch.publicBaseUrl !== undefined
+          ? patch.publicBaseUrl.trim().replace(/\/+$/, '')
+          : current.publicBaseUrl,
+      keyPrefix:
+        patch.keyPrefix !== undefined
+          ? sanitizeKeyPrefix(patch.keyPrefix)
+          : current.keyPrefix,
+      forcePathStyle:
+        patch.forcePathStyle !== undefined
+          ? Boolean(patch.forcePathStyle)
+          : current.forcePathStyle,
+      encryptedCredentials,
+      credentialsCleared,
+      blockLocalVideoStreaming:
+        patch.blockLocalVideoStreaming !== undefined
+          ? Boolean(patch.blockLocalVideoStreaming)
+          : current.blockLocalVideoStreaming,
+      updatedAt: new Date().toISOString(),
+    };
+
+    writeJsonAtomic(path.join(this.vaultDir, 'media-storage-config.json'), nextStored, {
+      mode: 0o600,
+      dirMode: 0o700,
+    });
+    this.vaultMediaStorageConfig = nextStored;
+
+    return this.getMediaStorageAdminConfig();
   }
 
   public resetLlmUsage(pricingOverride?: LlmPricingConfig): LlmUsageStats {
