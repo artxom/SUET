@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
+### Added
+
+- **核准 QA 绝对最高优先级与多轮上下文感知语义路由**：
+  - 将问答管线调整为「核心安全围栏 → 人工核准 QA 确定性匹配（优先于非校园闲聊拦截与规章检索）→ 现行年级条款检索 → 延迟闲聊判定与在线 LLM 语义路由 → 依据条文生成」；`matchVerifiedQA` 支持 NFKC 与标点规范化精确命中、语气词剥离、同义否定归一（如 `开不出/拿不到/无法提供/没找到` → `没有`）、双向字词二元组相似度与否定极性保护，避免误命中相近主题。
+  - 在线大模型开启时新增容错语义路由（`runSemanticRouter`），覆盖自定义核准 QA 语义命中、闲聊/问候识别、校园问题改写召回与明确 `no_evidence` 拒答；命中核准 QA 且未开启润色时逐字直出原答案，不产生思考内容或额外模型调用。
+  - `POST /api/chat` 与 `POST /api/chat/stream` 新增多轮 `history` 上下文解析（最多保留 8 轮、1200 字符上限并前置 PII 脱敏），结合上下文指代输出简洁自然的依据条款回复。
+- **三端独立默认主题与零闪屏启动**：
+  - 在 `src/utils/theme.ts` 与 `src/main.tsx` 中统一哈希路由解析并建立独立于操作系统 `prefers-color-scheme` 的默认主题规则：入口首页（`#/`）、学生端（`#/student`）与调试端（`#/debug`）默认浅色，辅导员管理后台（`#/admin`）默认深色；在 `createRoot` 渲染前同步应用主题，`index.html` 保持无内联脚本（CSP 合规）。
+  - 将手动外观切换按界面拆分为 `suet-theme-mode:portal` 与 `suet-theme-mode:admin` 两个隔离持久化键，前后台切换互不覆盖。
+- **离线自动化测试扩充至 103 项**：新增 `tests/theme-defaults.test.ts`（13 项），并扩充 `tests/guardrails.test.ts`、`tests/rag-engine.test.ts`、`tests/llm-and-billing.test.ts` 与 `tests/storage-and-api.test.ts`，全量覆盖 10 套 103 项测试。
+
+### Changed
+
+- **前置围栏拆分与干练单句拒答**：将 `server/modules/guardrails/index.ts` 拆分为 `evaluateCriticalGuardrails`（心理危机、PII、提示词注入、涉政违规、诱导评价校领导）与 `evaluateOffTopicGuardrail`（保持 `evaluateGuardrails` 向后兼容）；提示词注入、涉政、评价校领导、非校园闲聊及无依据拒答统一收敛为单句回复，保留 24 小时心理热线与加密表单引导；非危机闲聊/拒答去除冗余警告边框、空思考面板与无必要兜底卡（学工办兜底卡严格由 `counselorFallback.show` 控制）。
+- **浅/深视觉 Token 与校准 QA 后台体验微调**：优化 `src/index.css` 浅色画布（`#f7f8fa`/`#ffffff`）与深色管理后台工作台（`#0b0d10`/`#16181d`/`#1f2229`）对比层次；`StudentChatView` 在无思考轨迹时省略 `<ThinkingTrace>`（调试端为核准 QA 标注 `核准 QA 直出`）；`VerifiedQATab` 与 `POST /api/verified-qas` 自动裁剪并去重相似问法，新增条目自动重置筛选并立即选中。
+
 ## [1.3.0] - 2026-12-23
 
 ### Added
