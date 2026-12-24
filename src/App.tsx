@@ -13,6 +13,7 @@ import { StudentPortalView } from './components/student/StudentPortalView';
 import {
   applyTheme,
   getInitialThemeForView,
+  getStoredThemeForView,
   parseHashToView,
   viewToHash,
   type AppView,
@@ -38,20 +39,24 @@ export const App: React.FC = () => {
   useEffect(() => {
     const handleHashChange = () => {
       const nextView = parseHashToView(window.location.hash);
-      const nextTheme = getInitialThemeForView(nextView);
-      applyTheme(nextTheme, false);
+      const storedTheme = getStoredThemeForView(nextView);
+      if (storedTheme) {
+        applyTheme(storedTheme, false);
+        setTheme(storedTheme);
+      }
       setView(nextView);
-      setTheme(nextTheme);
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
   const navigateTo = useCallback((nextView: AppView) => {
-    const nextTheme = getInitialThemeForView(nextView);
-    applyTheme(nextTheme, false);
+    const storedTheme = getStoredThemeForView(nextView);
+    if (storedTheme) {
+      applyTheme(storedTheme, false);
+      setTheme(storedTheme);
+    }
     setView(nextView);
-    setTheme(nextTheme);
     const targetHash = viewToHash(nextView);
     if (window.location.hash !== targetHash) {
       window.location.hash = targetHash;
@@ -63,7 +68,7 @@ export const App: React.FC = () => {
   }, [theme]);
 
   const toggleTheme = useCallback(() => {
-    const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+    const next: ThemeMode = theme === 'blue' ? 'red' : 'blue';
     applyTheme(next, true, view);
     setTheme(next);
   }, [theme, view]);

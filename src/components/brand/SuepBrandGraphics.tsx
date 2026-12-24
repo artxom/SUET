@@ -1,8 +1,8 @@
 import React, { useId } from 'react';
 import suepCrestBlueSmUrl from '../../assets/brand/suep-crest-blue-sm.png';
 import suepCrestBlueUrl from '../../assets/brand/suep-crest-blue.png';
-import suepCrestSkySmUrl from '../../assets/brand/suep-crest-sky-sm.png';
-import suepCrestSkyUrl from '../../assets/brand/suep-crest-sky.png';
+import suepCrestRedSmUrl from '../../assets/brand/suep-crest-red-sm.png';
+import suepCrestRedUrl from '../../assets/brand/suep-crest-red.png';
 import suepCrestWhiteSmUrl from '../../assets/brand/suep-crest-white-sm.png';
 import suepCrestWhiteUrl from '../../assets/brand/suep-crest-white.png';
 
@@ -60,7 +60,7 @@ export interface SuepCrestProps {
 
 /**
  * 完整院校徽章：
- * - 上海电力大学默认配置：采用官方原版校徽精细抠图与双色主题适配透明 PNG（纯白反色 / 上电蓝浅色 / 天蓝深色）。
+ * - 上海电力大学默认配置：采用官方原版校徽精细抠图与红/蓝双品牌主题适配透明 PNG（纯白反色 / 上电红默认 / 上电蓝备选）。
  * - 其他院校自定义配置：端庄双环学术盾牌与书卷纯矢量几何徽标，无硬编码校名文本。
  */
 export const SuepCrest: React.FC<SuepCrestProps> = ({
@@ -72,10 +72,14 @@ export const SuepCrest: React.FC<SuepCrestProps> = ({
   const isRev = variant === 'reversed';
 
   if (!isSuepUniversity(universityName)) {
-    const primary = isRev ? '#FFFFFF' : 'var(--crest-primary, #004C97)';
-    const brass = isRev ? '#E4BE74' : 'var(--crest-brass, #B4843E)';
-    const subtleRing = isRev ? 'rgba(255,255,255,0.28)' : 'var(--crest-subtle, rgba(0,76,151,0.16))';
-    const coreFill = isRev ? 'rgba(255,255,255,0.06)' : 'var(--crest-core-bg, rgba(0,76,151,0.035))';
+    const primary = isRev ? '#FFFFFF' : 'var(--crest-primary, #B01C1E)';
+    const brass = isRev ? 'var(--canopy-brass, #EED08B)' : 'var(--crest-brass, #B4843E)';
+    const subtleRing = isRev
+      ? 'rgba(255,255,255,0.28)'
+      : 'var(--crest-subtle, rgba(176,28,30,0.16))';
+    const coreFill = isRev
+      ? 'rgba(255,255,255,0.06)'
+      : 'var(--crest-core-bg, rgba(176,28,30,0.035))';
     const cls = className ? `suep-crest-svg ${className}` : 'suep-crest-svg';
     const label = universityName?.trim() ? `${universityName.trim()}校徽` : '院校学术徽标';
 
@@ -169,23 +173,23 @@ export const SuepCrest: React.FC<SuepCrestProps> = ({
       className={wrapCls}
     >
       <img
-        src={suepCrestBlueUrl}
+        src={suepCrestRedUrl}
         width={size}
         height={size}
         alt="上海电力大学校徽"
         draggable={false}
         decoding="async"
-        className="suep-crest-img suep-crest-light-only h-full w-full shrink-0 select-none object-contain"
+        className="suep-crest-img suep-crest-red-only h-full w-full shrink-0 select-none object-contain"
       />
       <img
-        src={suepCrestSkyUrl}
+        src={suepCrestBlueUrl}
         width={size}
         height={size}
         alt=""
         aria-hidden="true"
         draggable={false}
         decoding="async"
-        className="suep-crest-img suep-crest-dark-only h-full w-full shrink-0 select-none object-contain"
+        className="suep-crest-img suep-crest-blue-only h-full w-full shrink-0 select-none object-contain"
       />
     </span>
   );
@@ -212,8 +216,8 @@ export const SuepMonogram: React.FC<SuepMonogramProps> = ({
   const isRev = variant === 'reversed';
 
   if (!isSuepUniversity(universityName)) {
-    const primary = isRev ? '#FFFFFF' : 'var(--crest-primary, #004C97)';
-    const brass = isRev ? '#E4BE74' : 'var(--crest-brass, #B4843E)';
+    const primary = isRev ? '#FFFFFF' : 'var(--crest-primary, #B01C1E)';
+    const brass = isRev ? 'var(--canopy-brass, #EED08B)' : 'var(--crest-brass, #B4843E)';
     const cls = className ? `suep-monogram-svg ${className}` : 'suep-monogram-svg';
     const label = universityName?.trim() ? `${universityName.trim()}徽标` : '院校徽标';
 
@@ -284,23 +288,23 @@ export const SuepMonogram: React.FC<SuepMonogramProps> = ({
       className={wrapCls}
     >
       <img
-        src={suepCrestBlueSmUrl}
+        src={suepCrestRedSmUrl}
         width={size}
         height={size}
         alt="上海电力大学徽标"
         draggable={false}
         decoding="async"
-        className="suep-monogram-img suep-crest-light-only h-full w-full shrink-0 select-none object-contain"
+        className="suep-monogram-img suep-crest-red-only h-full w-full shrink-0 select-none object-contain"
       />
       <img
-        src={suepCrestSkySmUrl}
+        src={suepCrestBlueSmUrl}
         width={size}
         height={size}
         alt=""
         aria-hidden="true"
         draggable={false}
         decoding="async"
-        className="suep-monogram-img suep-crest-dark-only h-full w-full shrink-0 select-none object-contain"
+        className="suep-monogram-img suep-crest-blue-only h-full w-full shrink-0 select-none object-contain"
       />
     </span>
   );
@@ -320,9 +324,9 @@ const WideCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }) 
   const beamSubId = useSafeSvgId('suep-beam-sub');
   const fillGradId = useSafeSvgId('suep-bldg-fill');
 
-  const strokeMain = 'rgba(186, 222, 255, 0.28)';
-  const strokeFine = 'rgba(186, 222, 255, 0.16)';
-  const brassGlow = 'rgba(228, 190, 116, 0.34)';
+  const strokeMain = 'var(--skyline-stroke)';
+  const strokeFine = 'var(--skyline-stroke-fine)';
+  const brassGlow = 'var(--skyline-brass)';
 
   return (
     <svg
@@ -333,16 +337,16 @@ const WideCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }) 
     >
       <defs>
         <linearGradient id={beamId} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#38BDF8" stopOpacity={0} />
-          <stop offset="24%" stopColor="#38BDF8" stopOpacity={0.42} />
-          <stop offset="50%" stopColor="#E4BE74" stopOpacity={0.46} />
-          <stop offset="76%" stopColor="#38BDF8" stopOpacity={0.42} />
-          <stop offset="100%" stopColor="#38BDF8" stopOpacity={0} />
+          <stop offset="0%" style={{ stopColor: 'var(--skyline-energy)' }} stopOpacity={0} />
+          <stop offset="24%" style={{ stopColor: 'var(--skyline-energy)' }} stopOpacity={0.42} />
+          <stop offset="50%" style={{ stopColor: 'var(--skyline-arc-mid)' }} stopOpacity={0.46} />
+          <stop offset="76%" style={{ stopColor: 'var(--skyline-energy)' }} stopOpacity={0.42} />
+          <stop offset="100%" style={{ stopColor: 'var(--skyline-energy)' }} stopOpacity={0} />
         </linearGradient>
         <linearGradient id={beamSubId} x1="0%" y1="0%" x2="100%" y2="0%">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0} />
-          <stop offset="35%" stopColor="#93C5FD" stopOpacity={0.26} />
-          <stop offset="65%" stopColor="#E4BE74" stopOpacity={0.22} />
+          <stop offset="35%" style={{ stopColor: 'var(--skyline-sub-arc)' }} stopOpacity={0.26} />
+          <stop offset="65%" style={{ stopColor: 'var(--skyline-arc-mid)' }} stopOpacity={0.22} />
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
         </linearGradient>
         <linearGradient id={fillGradId} x1="0%" y1="0%" x2="0%" y2="100%">
@@ -467,7 +471,7 @@ const WideCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }) 
         ))}
         <path
           d="M 754 148 L 764 139 H 788 L 778 148 M 794 148 L 804 139 H 828 L 818 148"
-          stroke="#38BDF8"
+          stroke="var(--skyline-energy)"
           strokeWidth={0.85}
           opacity={0.42}
           fill="none"
@@ -493,7 +497,7 @@ const WideCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }) 
         <path d="M 992 216 V 136 H 1096 V 154 H 1124 V 216 Z" />
         <path
           d="M 1002 136 L 1014 126 H 1084 L 1094 136"
-          stroke="#38BDF8"
+          stroke="var(--skyline-energy)"
           strokeWidth={0.85}
           opacity={0.36}
           fill="none"
@@ -512,13 +516,13 @@ const WideCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }) 
       </g>
 
       {/* Clean-energy microgrid tower silhouette on east horizon */}
-      <g stroke="rgba(147, 197, 253, 0.25)" strokeWidth={0.85} fill="none">
+      <g stroke="var(--skyline-sub-arc-stroke)" strokeWidth={0.85} fill="none">
         <path d="M 1146 216 L 1154 146 L 1162 216 M 1140 162 H 1168 M 1144 178 H 1164 M 1148 194 H 1160" />
       </g>
 
       {/* Luminous campus beacon dots */}
-      <circle cx={266} cy={70} r={2} fill="#E4BE74" opacity={0.65} />
-      <circle cx={918} cy={66} r={2} fill="#38BDF8" opacity={0.65} />
+      <circle cx={266} cy={70} r={2} fill="var(--skyline-beacon-yangpu)" opacity={0.68} />
+      <circle cx={918} cy={66} r={2} fill="var(--skyline-beacon-lingang)" opacity={0.68} />
 
       {/* Ground datum rule */}
       <line
@@ -526,7 +530,7 @@ const WideCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }) 
         y1={216.5}
         x2={1200}
         y2={216.5}
-        stroke="rgba(186, 222, 255, 0.24)"
+        stroke="var(--skyline-datum)"
         strokeWidth={1}
       />
     </svg>
@@ -541,9 +545,9 @@ const MobileCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }
   const beamId = useSafeSvgId('suep-mob-beam');
   const fillId = useSafeSvgId('suep-mob-fill');
 
-  const strokeMain = 'rgba(191, 224, 255, 0.34)';
-  const strokeFine = 'rgba(191, 224, 255, 0.19)';
-  const brassGlow = 'rgba(228, 190, 116, 0.44)';
+  const strokeMain = 'var(--skyline-stroke-mobile)';
+  const strokeFine = 'var(--skyline-stroke-fine-mobile)';
+  const brassGlow = 'var(--skyline-brass-mobile)';
 
   return (
     <svg
@@ -554,11 +558,11 @@ const MobileCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }
     >
       <defs>
         <linearGradient id={beamId} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#38BDF8" stopOpacity={0.08} />
-          <stop offset="26%" stopColor="#38BDF8" stopOpacity={0.52} />
-          <stop offset="50%" stopColor="#E4BE74" stopOpacity={0.56} />
-          <stop offset="74%" stopColor="#38BDF8" stopOpacity={0.52} />
-          <stop offset="100%" stopColor="#38BDF8" stopOpacity={0.08} />
+          <stop offset="0%" style={{ stopColor: 'var(--skyline-energy)' }} stopOpacity={0.08} />
+          <stop offset="26%" style={{ stopColor: 'var(--skyline-energy)' }} stopOpacity={0.52} />
+          <stop offset="50%" style={{ stopColor: 'var(--skyline-arc-mid)' }} stopOpacity={0.56} />
+          <stop offset="74%" style={{ stopColor: 'var(--skyline-energy)' }} stopOpacity={0.52} />
+          <stop offset="100%" style={{ stopColor: 'var(--skyline-energy)' }} stopOpacity={0.08} />
         </linearGradient>
         <linearGradient id={fillId} x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.13} />
@@ -576,7 +580,7 @@ const MobileCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }
       <path
         d="M 58 134 Q 210 44 362 126"
         fill="none"
-        stroke="rgba(147, 197, 253, 0.24)"
+        stroke="var(--skyline-sub-arc-stroke)"
         strokeWidth={0.85}
         strokeDasharray="3 4"
       />
@@ -647,7 +651,7 @@ const MobileCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }
         <path d="M 362 182 V 116 H 416 V 182 Z" />
         <path
           d="M 368 116 L 376 108 H 394 L 386 116 M 394 116 L 402 108 H 415 L 407 116"
-          stroke="#38BDF8"
+          stroke="var(--skyline-energy)"
           strokeWidth={0.85}
           opacity={0.55}
           fill="none"
@@ -666,8 +670,8 @@ const MobileCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }
       </g>
 
       {/* Landmark beacon dots */}
-      <circle cx={104} cy={55} r={2} fill="#E4BE74" opacity={0.78} />
-      <circle cx={308} cy={54} r={2} fill="#38BDF8" opacity={0.78} />
+      <circle cx={104} cy={55} r={2} fill="var(--skyline-beacon-yangpu)" opacity={0.78} />
+      <circle cx={308} cy={54} r={2} fill="var(--skyline-beacon-lingang)" opacity={0.78} />
 
       {/* Baseline horizon datum */}
       <line
@@ -675,7 +679,7 @@ const MobileCampusSkylineSvg: React.FC<InternalSkylineSvgProps> = ({ className }
         y1={182.5}
         x2={420}
         y2={182.5}
-        stroke="rgba(186, 222, 255, 0.25)"
+        stroke="var(--skyline-datum)"
         strokeWidth={1}
       />
     </svg>
@@ -691,7 +695,7 @@ export interface SuepCampusSkylineProps {
  * 上电双校区纯矢量建筑天际线（杨浦致远楼 + 临港图文信息中心 + BIPV 光伏阵列与光弧）：
  * - `desktop`：桌面宽屏学生端画卷天幕构图
  * - `mobile`：390px 手机端紧凑双地标构图
- * - `banner`：门户首页宽幅深蓝横幅（桌面/移动响应式双构图自动切换）
+ * - `banner`：门户首页宽幅品牌横幅（桌面/移动响应式双构图自动切换）
  */
 export const SuepCampusSkyline: React.FC<SuepCampusSkylineProps> = ({
   layout = 'desktop',

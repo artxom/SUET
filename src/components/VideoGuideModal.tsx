@@ -782,7 +782,7 @@ export const VideoGuideModal: React.FC<VideoGuideModalProps> = ({
                   {hasFocusStart && effectiveDuration > 0 && (
                     <span
                       aria-hidden="true"
-                      className="absolute top-1/2 h-2.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-300/90"
+                      className="absolute top-1/2 h-2.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#E4BE74]/90"
                       style={{
                         left: `${Math.min(100, Math.max(0, (resolvedFocusStart! / effectiveDuration) * 100))}%`,
                       }}
