@@ -10,6 +10,7 @@ import {
   Film,
   Filter,
   GitBranch,
+  HeartHandshake,
   Layers,
   Sparkles,
   Target,
@@ -21,7 +22,9 @@ import type {
   Citation,
   ExpiredDocNotice,
   FocusTopic,
+  GuardrailCategory,
   GuardrailDecision,
+  MentalHealthAlert,
   ScopingTrace,
   TraceStep,
 } from '@shared/types';
@@ -38,6 +41,7 @@ export interface DebugInspectorPanelProps {
   llmProvider?: string;
   usage?: ChatUsageSummary;
   guardrail?: GuardrailDecision;
+  mentalHealthAlert?: MentalHealthAlert;
   focusTopic?: FocusTopic;
   scopingTrace?: ScopingTrace;
   citations: Citation[];
@@ -49,6 +53,21 @@ export interface DebugInspectorPanelProps {
   onClose?: () => void;
 }
 
+const GUARDRAIL_CATEGORY_LABELS: Record<GuardrailCategory, string> = {
+  prompt_injection: '越狱注入',
+  sensitive_politics: '涉政违规',
+  illegal_crime: '违法犯罪',
+  campus_reputation: '涉校舆情',
+  mental_health_care: '心理关怀',
+  off_topic: '非校园事务',
+  pii_in_chat: '隐私拦截',
+};
+
+function formatGuardrailCategory(category?: GuardrailCategory): string {
+  if (!category) return '安全围栏';
+  return GUARDRAIL_CATEGORY_LABELS[category] ?? category;
+}
+
 function formatIntentType(intentType?: FocusTopic['intentType']): string {
   switch (intentType) {
     case 'single_matter':
@@ -57,6 +76,8 @@ function formatIntentType(intentType?: FocusTopic['intentType']): string {
       return '显式多事项';
     case 'policy_qa':
       return '制度条款问答';
+    case 'campus_guidance':
+      return '校园成长指引';
     case 'verified_qa':
       return '人工核准 QA';
     case 'greeting':
@@ -91,12 +112,18 @@ function formatModeLabel(mode?: ChatResponseMode, guardrail?: GuardrailDecision)
       return '在线模型检索';
     case 'rag_grounded':
       return '现行条款合成';
+    case 'campus_guidance':
+      return '校园指导';
     case 'refusal_no_evidence':
       return '未收录拒答';
     case 'pii_redirect':
       return '隐私脱敏拦截';
     case 'guardrail_blocked':
       if (guardrail?.category === 'mental_health_care') return '危机支持热线';
+      if (guardrail?.category === 'illegal_crime') return '违法犯罪拦截';
+      if (guardrail?.category === 'sensitive_politics') return '涉政合规拦截';
+      if (guardrail?.category === 'campus_reputation') return '涉校舆情拦截';
+      if (guardrail?.category === 'prompt_injection') return '越狱注入拦截';
       if (guardrail?.category === 'off_topic') return '范围外拒答';
       return '安全围栏拦截';
     default:
@@ -144,6 +171,7 @@ export const DebugInspectorPanel: React.FC<DebugInspectorPanelProps> = ({
   llmProvider,
   usage,
   guardrail,
+  mentalHealthAlert,
   focusTopic,
   scopingTrace,
   citations,
@@ -161,6 +189,7 @@ export const DebugInspectorPanel: React.FC<DebugInspectorPanelProps> = ({
   const prunedMatters = scopingTrace?.prunedSiblingMatters ?? [];
   const highlightStats = scopingTrace?.highlightFiltering;
   const costSummary = formatCostValue(usage, mode);
+  const activeMentalHealthAlert = mentalHealthAlert ?? guardrail?.mentalHealthAlert;
 
   useEffect(() => {
     setPrunedExpanded(false);
@@ -561,12 +590,58 @@ export const DebugInspectorPanel: React.FC<DebugInspectorPanelProps> = ({
             </section>
           )}
 
-          {/* 6. Guardrail Detail (if blocked) */}
+          {/* 6. Mental Health Alert Signal (Crisis or Latent Concern) */}
+          {activeMentalHealthAlert && (
+            <section
+              aria-label="心理关怀信号"
+              className={`rounded-2xl border p-3 text-xs ${
+                activeMentalHealthAlert.level === 'crisis'
+                  ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]'
+                  : 'border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-text)]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1.5 font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  <HeartHandshake className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {activeMentalHealthAlert.level === 'crisis'
+                      ? '心理危机阻断'
+                      : '潜在心理关注 · 未阻断'}
+                  </span>
+                </span>
+                {activeMentalHealthAlert.detectedBy && (
+                  <span className="rounded-full bg-[var(--bg-surface)]/80 px-2 py-0.5 text-[10px] font-medium">
+                    {activeMentalHealthAlert.detectedBy === 'semantic_llm'
+                      ? '语义分类器'
+                      : '规则引擎'}
+                  </span>
+                )}
+              </div>
+              {activeMentalHealthAlert.title && (
+                <div className="mt-1 font-medium text-[var(--text-primary)]">
+                  {activeMentalHealthAlert.title}
+                </div>
+              )}
+              {(activeMentalHealthAlert.reason || activeMentalHealthAlert.message) && (
+                <p className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
+                  {activeMentalHealthAlert.reason || activeMentalHealthAlert.message}
+                </p>
+              )}
+            </section>
+          )}
+
+          {/* 7. Guardrail Detail (if blocked) */}
           {guardrail?.blocked && (
-            <section className="rounded-2xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning-text)]">
+            <section
+              className={`rounded-2xl border p-3 text-xs ${
+                guardrail.severity === 'high'
+                  ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]'
+                  : 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
+              }`}
+            >
               <div className="flex items-center gap-1.5 font-semibold">
                 <Filter className="h-3.5 w-3.5 shrink-0" />
-                <span>围栏决策 · {guardrail.category}</span>
+                <span>围栏决策 · {formatGuardrailCategory(guardrail.category)}</span>
               </div>
               {guardrail.reason && (
                 <p className="mt-1 text-[11.5px] leading-relaxed opacity-90">{guardrail.reason}</p>

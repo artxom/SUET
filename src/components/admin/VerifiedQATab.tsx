@@ -1,13 +1,39 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Plus, Search, X } from 'lucide-react';
+import { CheckCircle2, Edit3, Plus, Search, Trash2, X } from 'lucide-react';
 import type { VerifiedQA } from '@shared/types';
-import { createVerifiedQA, updateVerifiedQAStatus } from '../../api/client';
+import {
+  createVerifiedQA,
+  deleteVerifiedQA,
+  updateVerifiedQA,
+  updateVerifiedQAStatus,
+} from '../../api/client';
 import { formatDateTime } from '../../utils/theme';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface VerifiedQATabProps {
   qas: VerifiedQA[];
   onRefresh: () => Promise<void>;
   onToast: (message: string, tone?: 'info' | 'error') => void;
+}
+
+const DEFAULT_COHORT_PRESETS = [
+  '全年级',
+  '2023级大四',
+  '2026级新生',
+  '2025级本科生',
+  '2024级及以上',
+];
+
+function parseCohortList(raw: string): string[] {
+  const list = Array.from(
+    new Set(
+      raw
+        .split(/[\n，,、；;/]/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
+  return list.length > 0 ? list : ['全年级'];
 }
 
 export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, onToast }) => {
@@ -17,14 +43,36 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingQA, setEditingQA] = useState<VerifiedQA | null>(null);
   const [question, setQuestion] = useState('');
   const [variants, setVariants] = useState('');
   const [answer, setAnswer] = useState('');
   const [docTitle, setDocTitle] = useState('');
+  const [docCode, setDocCode] = useState('');
+  const [clauseNumber, setClauseNumber] = useState('');
+  const [academicYear, setAcademicYear] = useState('2026-2027');
+  const [targetCohortsInput, setTargetCohortsInput] = useState('全年级');
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<VerifiedQA | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const activeCount = useMemo(() => qas.filter((q) => q.status === 'active').length, [qas]);
+
+  const cohortPresetOptions = useMemo(() => {
+    const set = new Set<string>(DEFAULT_COHORT_PRESETS);
+    for (const item of qas) {
+      for (const c of item.targetCohorts) {
+        if (c.trim()) set.add(c.trim());
+      }
+    }
+    return Array.from(set);
+  }, [qas]);
+
+  const activeCohortSelection = useMemo(
+    () => parseCohortList(targetCohortsInput),
+    [targetCohortsInput]
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -35,6 +83,8 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
         item.question.toLowerCase().includes(q) ||
         item.answer.toLowerCase().includes(q) ||
         item.docTitle.toLowerCase().includes(q) ||
+        item.docCode.toLowerCase().includes(q) ||
+        item.clauseNumber.toLowerCase().includes(q) ||
         item.variants.some((v) => v.toLowerCase().includes(q))
       );
     });
@@ -59,45 +109,99 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
     }
   }, [modalOpen]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const closeEditorModal = () => {
+    if (saving) return;
+    setModalOpen(false);
+    setEditingQA(null);
+  };
+
+  const openCreateModal = () => {
+    setEditingQA(null);
+    setQuestion('');
+    setVariants('');
+    setAnswer('');
+    setDocTitle('');
+    setDocCode('');
+    setClauseNumber('');
+    setAcademicYear('2026-2027');
+    setTargetCohortsInput('全年级');
+    setModalOpen(true);
+  };
+
+  const openEditModal = (qa: VerifiedQA) => {
+    setEditingQA(qa);
+    setQuestion(qa.question);
+    setVariants(qa.variants.join('，'));
+    setAnswer(qa.answer);
+    setDocTitle(qa.docTitle);
+    setDocCode(qa.docCode);
+    setClauseNumber(qa.clauseNumber);
+    setAcademicYear(qa.academicYear || '2026-2027');
+    setTargetCohortsInput((qa.targetCohorts.length > 0 ? qa.targetCohorts : ['全年级']).join('，'));
+    setModalOpen(true);
+  };
+
+  const handleToggleCohortTag = (cohort: string) => {
+    if (cohort === '全年级') {
+      setTargetCohortsInput('全年级');
+      return;
+    }
+    const current = parseCohortList(targetCohortsInput).filter((c) => c !== '全年级');
+    const exists = current.includes(cohort);
+    const next = exists ? current.filter((c) => c !== cohort) : [...current, cohort];
+    setTargetCohortsInput(next.length > 0 ? next.join('，') : '全年级');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedQuestion = question.trim();
     const trimmedAnswer = answer.trim();
     if (!trimmedQuestion || !trimmedAnswer) return;
+
+    const parsedVariants = Array.from(
+      new Set(
+        variants
+          .split(/[\n，,；;]/)
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0 && s !== trimmedQuestion)
+      )
+    );
+    const parsedCohorts = parseCohortList(targetCohortsInput);
+
+    const payload = {
+      question: trimmedQuestion,
+      variants: parsedVariants,
+      answer: trimmedAnswer,
+      docTitle: docTitle.trim() || '学院学工办人工核准细则',
+      docCode: docCode.trim() || '人工核准',
+      clauseNumber: clauseNumber.trim() || '高频核准条款',
+      academicYear: academicYear.trim() || '2026-2027',
+      targetCohorts: parsedCohorts,
+    };
+
     setSaving(true);
     try {
-      const parsedVariants = Array.from(
-        new Set(
-          variants
-            .split(/[\n，,；;]/)
-            .map((s) => s.trim())
-            .filter((s) => s.length > 0 && s !== trimmedQuestion),
-        ),
-      );
-      const res = await createVerifiedQA({
-        question: trimmedQuestion,
-        variants: parsedVariants,
-        answer: trimmedAnswer,
-        docTitle: docTitle.trim() || '学院学工办核准细则',
-        docCode: '人工校准',
-        clauseNumber: '核准条文',
-        academicYear: '2026-2027',
-        targetCohorts: ['全年级'],
-      });
-      setModalOpen(false);
-      setQuestion('');
-      setVariants('');
-      setAnswer('');
-      setDocTitle('');
-      if (filter === 'archived') {
-        setFilter('active');
+      if (editingQA) {
+        const res = await updateVerifiedQA(editingQA.id, payload);
+        setModalOpen(false);
+        setEditingQA(null);
+        setSelectedId(res.qa.id);
+        await onRefresh();
+        onToast('校准 QA 已更新并立即生效');
+      } else {
+        const res = await createVerifiedQA(payload);
+        setModalOpen(false);
+        setEditingQA(null);
+        if (filter === 'archived') {
+          setFilter('active');
+        }
+        if (query) {
+          setQuery('');
+        }
+        setSelectedId(res.qa.id);
+        await onRefresh();
+        onToast('校准 QA 已生效（最高优先级直出）');
       }
-      if (query) {
-        setQuery('');
-      }
-      setSelectedId(res.qa.id);
-      await onRefresh();
-      onToast('校准 QA 已生效（最高优先级直出）');
     } catch (err) {
       onToast(err instanceof Error ? err.message : '保存失败', 'error');
     } finally {
@@ -116,6 +220,30 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
       onToast(err instanceof Error ? err.message : '操作失败', 'error');
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    const targetId = deleteTarget.id;
+    const currentIndex = filtered.findIndex((item) => item.id === targetId);
+    const remaining = filtered.filter((item) => item.id !== targetId);
+    const fallbackId =
+      remaining.length === 0
+        ? null
+        : remaining[Math.min(currentIndex >= 0 ? currentIndex : 0, remaining.length - 1)].id;
+
+    setDeleting(true);
+    try {
+      await deleteVerifiedQA(targetId);
+      setDeleteTarget(null);
+      setSelectedId(fallbackId);
+      await onRefresh();
+      onToast('已删除该校准 QA');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : '删除失败', 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -164,7 +292,7 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
 
         <button
           type="button"
-          onClick={() => setModalOpen(true)}
+          onClick={openCreateModal}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)]"
         >
           <Plus className="h-3.5 w-3.5" />
@@ -179,7 +307,7 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
           暂无匹配的校准问答条目
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
           {/* Left QA Master List */}
           <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:col-span-5">
             {filtered.map((qa) => {
@@ -203,7 +331,7 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
                   />
                   <div className="min-w-0 flex-1">
                     <div
-                      className={`text-[13px] font-semibold leading-snug ${
+                      className={`text-[13px] leading-snug font-semibold ${
                         active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                       }`}
                     >
@@ -244,23 +372,43 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
                     <span>·</span>
                     <span>{selectedQA.targetCohorts.join(' / ')}</span>
                   </div>
-                  <h3 className="mt-1.5 text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
+                  <h3 className="mt-1.5 text-[15px] leading-snug font-semibold text-[var(--text-primary)]">
                     {selectedQA.question}
                   </h3>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={togglingId === selectedQA.id}
-                  onClick={() => handleToggle(selectedQA)}
-                  className={`h-8 shrink-0 rounded-lg border px-3 text-xs font-medium transition disabled:opacity-50 ${
-                    selectedQA.status === 'active'
-                      ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-                      : 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
-                  }`}
-                >
-                  {selectedQA.status === 'active' ? '停用条目' : '重新启用'}
-                </button>
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(selectedQA)}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    编辑
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={togglingId === selectedQA.id}
+                    onClick={() => handleToggle(selectedQA)}
+                    className={`h-8 shrink-0 rounded-lg border px-2.5 text-xs font-medium transition disabled:opacity-50 ${
+                      selectedQA.status === 'active'
+                        ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                        : 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
+                    }`}
+                  >
+                    {selectedQA.status === 'active' ? '停用条目' : '重新启用'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(selectedQA)}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--status-danger-text)] transition hover:border-[var(--status-danger-border)] hover:bg-[var(--status-danger-bg)]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    删除
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-4 p-5">
@@ -305,6 +453,12 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 px-4 py-2.5">
+                    <dt className="text-[var(--text-muted)]">适用年级</dt>
+                    <dd className="text-right text-[var(--text-secondary)]">
+                      {selectedQA.targetCohorts.join(' / ')}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4 px-4 py-2.5">
                     <dt className="text-[var(--text-muted)]">更新时间</dt>
                     <dd className="tnum text-right text-[var(--text-muted)]">
                       {formatDateTime(selectedQA.updatedAt)}
@@ -317,7 +471,7 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
         </div>
       )}
 
-      {/* Add QA Native Dialog */}
+      {/* Create / Edit QA Native Dialog */}
       {modalOpen && (
         <dialog
           ref={dialogRef}
@@ -325,29 +479,31 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
           className="hig-dialog"
           onCancel={(e) => {
             e.preventDefault();
-            if (!saving) setModalOpen(false);
+            closeEditorModal();
           }}
           onClick={(e) => {
-            if (e.target === dialogRef.current && !saving) setModalOpen(false);
+            if (e.target === dialogRef.current) closeEditorModal();
           }}
         >
           <form
-            onSubmit={handleCreate}
+            onSubmit={handleSubmit}
             className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-elevated)] md:rounded-2xl"
           >
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 py-4">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                  新增校准 QA
+                  {editingQA ? '编辑校准 QA' : '新增校准 QA'}
                 </h3>
-                <span className="inline-flex items-center rounded-full border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--status-success-text)]">
-                  最高优先级 · 零思考直出
-                </span>
+                {(!editingQA || editingQA.status === 'active') && (
+                  <span className="inline-flex items-center rounded-full border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--status-success-text)]">
+                    最高优先级 · 零思考直出
+                  </span>
+                )}
               </div>
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => setModalOpen(false)}
+                onClick={closeEditorModal}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
                 aria-label="关闭窗口"
               >
@@ -371,25 +527,14 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-                  依据文件
-                </label>
-                <input
-                  value={docTitle}
-                  onChange={(e) => setDocTitle(e.target.value)}
-                  placeholder="例如：2026级新生团组织关系转接通知"
-                  className={inputClass}
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                   相似问法（逗号或换行分隔）
                 </label>
-                <input
+                <textarea
+                  rows={2}
                   value={variants}
                   onChange={(e) => setVariants(e.target.value)}
-                  placeholder="智慧团建转接, 团员档案怎么交"
-                  className={inputClass}
+                  placeholder="智慧团建转接，团员档案怎么交"
+                  className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
@@ -406,13 +551,94 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
                   className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                    依据文件
+                  </label>
+                  <input
+                    value={docTitle}
+                    onChange={(e) => setDocTitle(e.target.value)}
+                    placeholder="学院学工办人工核准细则"
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                    发文字号
+                  </label>
+                  <input
+                    value={docCode}
+                    onChange={(e) => setDocCode(e.target.value)}
+                    placeholder="人工核准"
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                    条款号
+                  </label>
+                  <input
+                    value={clauseNumber}
+                    onChange={(e) => setClauseNumber(e.target.value)}
+                    placeholder="高频核准条款"
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                    适用学年
+                  </label>
+                  <input
+                    value={academicYear}
+                    onChange={(e) => setAcademicYear(e.target.value)}
+                    placeholder="2026-2027"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                  适用年级（逗号分隔或点选标签）
+                </label>
+                <input
+                  value={targetCohortsInput}
+                  onChange={(e) => setTargetCohortsInput(e.target.value)}
+                  placeholder="全年级"
+                  className={inputClass}
+                />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {cohortPresetOptions.map((cohort) => {
+                    const selected = activeCohortSelection.includes(cohort);
+                    return (
+                      <button
+                        key={cohort}
+                        type="button"
+                        onClick={() => handleToggleCohortTag(cohort)}
+                        className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                          selected
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {cohort}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             <div className="pb-safe flex justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3.5">
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => setModalOpen(false)}
+                onClick={closeEditorModal}
                 className="h-8 rounded-lg border border-[var(--border-subtle)] px-3.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               >
                 取消
@@ -422,12 +648,29 @@ export const VerifiedQATab: React.FC<VerifiedQATabProps> = ({ qas, onRefresh, on
                 disabled={saving || !question.trim() || !answer.trim()}
                 className="h-8 rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
               >
-                {saving ? '保存中...' : '保存生效'}
+                {saving ? '保存中...' : editingQA ? '保存修改' : '保存生效'}
               </button>
             </div>
           </form>
         </dialog>
       )}
+
+      {/* Delete QA Confirmation Dialog */}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="删除校准 QA"
+        description={
+          deleteTarget
+            ? `确定删除「${deleteTarget.question}」吗？删除后该核准答复将立即下线且不可恢复。`
+            : ''
+        }
+        confirmLabel="确认删除"
+        cancelLabel="取消"
+        destructive
+        busy={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

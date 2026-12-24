@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-24
+
+### Added
+
+- **校准 QA 完整增删改查（编辑与删除支持）**：
+  - `server/core/storage.ts` 新增 `updateVerifiedQA` 与 `deleteVerifiedQA`（字段裁剪、变体去重、适用年级规范化与原子写盘），`server/app.ts` 新增受 `ADMIN_PASSWORD` 保护的 `PATCH /api/verified-qas/:id` 与 `DELETE /api/verified-qas/:id` 接口（含参数校验与 400/404 响应）。
+  - `src/api/client.ts` 与 `src/components/admin/VerifiedQATab.tsx` 补齐编辑与删除操作：原生 `<dialog>` 复用于新增与编辑模式（支持问题、变体、答案、溯源元数据与适用年级标签编辑），删除接入非阻塞 `ConfirmDialog` 确认及选中项平滑回退。
+- **双层内容安全围栏与双层心理关怀机制**：
+  - 新增 `server/modules/guardrails/normalizer.ts`（Unicode NFKC、零宽字符清除、拆字干扰符归一与安全词繁简转换）与 `server/modules/guardrails/mentalHealth.ts`（一层急性危机高优阻断 + 二层潜在困扰单轮/多轮累积非阻断监测，区分常规校园行政词防误判）。
+  - 扩展 `shared/types.ts`（`GuardrailCategory` 新增 `'illegal_crime'`、新增 `MentalHealthAlert`、`ChatResponseMode` 新增 `'campus_guidance'`）与 `server/modules/guardrails/index.ts`：补齐 7 类规则围栏，新增专用违法犯罪分类、双向涉校舆情、扩展涉政/注入检测及校园良性词白名单；在线模式下在 `server/modules/rag/index.ts` 升级统一语义安全与意图分类器。
+  - 检出潜在心理困扰时后台静默记录去重 `medium` 级 `mental_health_care` 审计日志，并经 HTTP 与 SSE `meta`/`done` 透传 `mentalHealthAlert`；前端 `AnswerAuxiliaryBlocks` 展示低打扰校园心理支持卡片（含一键拨号），`AuditLogsTab` 区分「潜在心理关注（未阻断）」与「心理危机阻断」，`DebugInspectorPanel` 与 `DebugScenarioRail` 同步支持 7 类围栏标签与专项测试剧本。
+- **上电校园广义成长与通识指引（`campus_guidance`）**：
+  - 新增 `server/modules/rag/campusGuidance.ts` 并接入 `server/modules/rag/index.ts`，放行并响应求职简历指导、模拟面试（支持多轮连续追问）、面试技巧、新生入校适应、上海电力大学校情介绍、学业生活规划与情绪支持等 7 类校园良性话题，避免误按非校园闲聊拦截。
+  - 保持制度防幻觉边界：涉及未入库的具体政策数值、截止时间或具体审批细则时仍触发 `refusal_no_evidence` 单句拒答并转接人工咨询，不编造条文。
+- **自动化回归测试扩充至 16 套 176 项**：
+  - 新增 `tests/verified-qa-crud.test.ts`（5 项）与 `tests/campus-guidance-safety.test.ts`（9 项），扩充 `tests/guardrails.test.ts`（至 24 项）与 `tests/suep-brand-ui.test.ts`（至 18 项），覆盖 QA 增删改查、初始化页降噪、7 类内容安全与双层心理关怀、校园通识放行及前端契约渲染。
+
+### Changed
+
+- **门户首页与学生端初始化页降噪**：
+  - `PortalHomeView.tsx` 页脚移除常驻办公地点与工作时间，改为展示 `{collegeName} · {assistantName}`；`StudentPortalView.tsx` 移除 0 秒空屏欢迎胶囊中的办公地址锚点与底部输入区办公时段提示，仅在应急热线或无依据拒答等按需场景的回答辅助卡中呈现联系方式。
+- **默认学院种子配置对齐**：
+  - `data/college.json` 及对应测试与文档的默认院系名称统一更新为上海电力大学「电气工程学部」。
+
 ## [1.8.0] - 2026-12-24
 
 ### Added

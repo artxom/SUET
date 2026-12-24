@@ -195,7 +195,7 @@ describe('HTTP API Integration: All Endpoints, Headers, Vault Isolation & Saniti
       forms: unknown[];
       status: SystemStatus;
     };
-    expect(boot.college.collegeName).toBe('电子与信息工程学院');
+    expect(boot.college.collegeName).toBe('电气工程学部');
     expect(boot.forms).toHaveLength(3);
     expect(boot.status.appVersion).toBe(APP_VERSION);
     expect(boot.status.schemaVersion).toBe(DATA_SCHEMA_VERSION);
@@ -403,7 +403,7 @@ describe('HTTP API Integration: All Endpoints, Headers, Vault Isolation & Saniti
     expect(resetRes.status).toBe(200);
     const resetBody = (await resetRes.json()) as { ok: boolean; college: CollegeConfig; status: SystemStatus };
     expect(resetBody.ok).toBe(true);
-    expect(resetBody.college.collegeName).toBe('电子与信息工程学院');
+    expect(resetBody.college.collegeName).toBe('电气工程学部');
     expect(resetBody.status.stats.formSubmissionCount).toBe(0);
 
     // Unknown API route -> 404 JSON

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, ShieldAlert, X } from 'lucide-react';
+import { ChevronRight, HeartHandshake, ShieldAlert, X } from 'lucide-react';
 import type { AuditLogEntry, GuardrailCategory } from '@shared/types';
 import { formatDateTime, formatFullDateTime } from '../../utils/theme';
 
@@ -10,6 +10,7 @@ interface AuditLogsTabProps {
 const CATEGORY_LABELS: Record<GuardrailCategory, string> = {
   prompt_injection: '越狱注入',
   sensitive_politics: '涉政违规',
+  illegal_crime: '违法犯罪',
   campus_reputation: '涉校舆情',
   mental_health_care: '心理关怀',
   off_topic: '非校园事务',
@@ -22,14 +23,78 @@ const SEVERITY_LABELS: Record<AuditLogEntry['severity'], string> = {
   low: '低风险',
 };
 
+function getAuditItemLabel(item: Pick<AuditLogEntry, 'category' | 'severity'>): string {
+  if (item.category === 'mental_health_care') {
+    if (item.severity === 'high') return '心理危机拦截';
+    if (item.severity === 'medium') return '潜在心理关注';
+  }
+  return CATEGORY_LABELS[item.category];
+}
+
+function getMentalHealthStatusBadge(
+  item: Pick<AuditLogEntry, 'category' | 'severity'>,
+): { label: string; className: string } | null {
+  if (item.category !== 'mental_health_care') return null;
+  if (item.severity === 'high') {
+    return {
+      label: '危机阻断',
+      className:
+        'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]',
+    };
+  }
+  if (item.severity === 'medium') {
+    return {
+      label: '后台关注 · 未阻断',
+      className:
+        'border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-text)]',
+    };
+  }
+  return null;
+}
+
 function renderAuditDetailCard(item: AuditLogEntry) {
+  const isMentalConcern = item.category === 'mental_health_care' && item.severity === 'medium';
+  const isMentalCrisis = item.category === 'mental_health_care' && item.severity === 'high';
+  const mentalBadge = getMentalHealthStatusBadge(item);
+
   return (
     <div className="space-y-4">
+      {isMentalConcern && (
+        <div
+          data-audit-mental-tier="concern"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-3.5 py-2.5 text-xs text-[var(--status-info-text)]"
+        >
+          <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0" />
+          <p className="leading-relaxed">
+            常规对话中捕获的潜在情绪困扰信号，未中断会话，已向学生推送温和心理支持热线。建议辅导员结合日常情况酌情关心。
+          </p>
+        </div>
+      )}
+
+      {isMentalCrisis && (
+        <div
+          data-audit-mental-tier="crisis"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--status-danger-text)]"
+        >
+          <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0" />
+          <p className="leading-relaxed">
+            高危心理危机信号，已即时阻断常规回复并推送 24 小时校园心理与应急热线。
+          </p>
+        </div>
+      )}
+
       <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs">
-        <div className="flex justify-between gap-4 px-4 py-2.5">
+        <div className="flex items-center justify-between gap-4 px-4 py-2.5">
           <span className="text-[var(--text-muted)]">事件分类</span>
-          <span className="font-semibold text-[var(--text-primary)]">
-            {CATEGORY_LABELS[item.category]}
+          <span className="inline-flex flex-wrap items-center justify-end gap-1.5 font-semibold text-[var(--text-primary)]">
+            <span>{getAuditItemLabel(item)}</span>
+            {mentalBadge && (
+              <span
+                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] font-medium ${mentalBadge.className}`}
+              >
+                {mentalBadge.label}
+              </span>
+            )}
           </span>
         </div>
         <div className="flex justify-between gap-4 px-4 py-2.5">
@@ -178,6 +243,7 @@ export const AuditLogsTab: React.FC<AuditLogsTabProps> = ({ logs }) => {
             <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:col-span-7">
               {filtered.map((log) => {
                 const isSelected = selectedLog?.id === log.id;
+                const mentalBadge = getMentalHealthStatusBadge(log);
                 return (
                   <button
                     key={log.id}
@@ -205,10 +271,17 @@ export const AuditLogsTab: React.FC<AuditLogsTabProps> = ({ logs }) => {
                         }`}
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-[13px] font-semibold text-[var(--text-primary)]">
-                            {CATEGORY_LABELS[log.category]}
+                            {getAuditItemLabel(log)}
                           </span>
+                          {mentalBadge && (
+                            <span
+                              className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${mentalBadge.className}`}
+                            >
+                              {mentalBadge.label}
+                            </span>
+                          )}
                           <span className="text-[11px] text-[var(--text-muted)]">{log.cohort}</span>
                         </div>
                         <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
@@ -242,7 +315,7 @@ export const AuditLogsTab: React.FC<AuditLogsTabProps> = ({ logs }) => {
                     />
                     <div>
                       <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                        {CATEGORY_LABELS[selectedLog.category]}
+                        {getAuditItemLabel(selectedLog)}
                       </h3>
                       <div className="tnum text-[11px] text-[var(--text-muted)]">
                         {formatFullDateTime(selectedLog.timestamp)}

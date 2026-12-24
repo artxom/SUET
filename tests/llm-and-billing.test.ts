@@ -225,7 +225,7 @@ describe('Layer 2 Vault LLM Config Encryption & Isolation', () => {
     // resetRuntime() MUST NOT delete vault/llm-config.json or vault/.vault.key
     store.updateCollegeConfig({ collegeName: '临时演示学院' });
     store.resetRuntime();
-    expect(store.collegeConfig.collegeName).toBe('电子与信息工程学院');
+    expect(store.collegeConfig.collegeName).toBe('电气工程学部');
     expect(fs.existsSync(llmVaultPath)).toBe(true);
     expect(fs.existsSync(vaultKeyPath)).toBe(true);
     expect(store.getLlmRuntimeConfig().apiKey).toBe(rawApiKey);

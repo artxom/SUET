@@ -500,6 +500,39 @@ export function createVerifiedQA(payload: {
   });
 }
 
+export function updateVerifiedQA(
+  id: string,
+  payload: {
+    question?: string;
+    variants?: string[];
+    answer?: string;
+    docTitle?: string;
+    docCode?: string;
+    clauseNumber?: string;
+    academicYear?: string;
+    targetCohorts?: string[];
+    status?: DocumentStatus;
+    suggestedFormId?: string;
+  }
+) {
+  return requestJson<{ qa: VerifiedQA; status: SystemStatus }>(
+    `/api/verified-qas/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function deleteVerifiedQA(id: string) {
+  return requestJson<{ ok: boolean; status: SystemStatus }>(
+    `/api/verified-qas/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+    }
+  );
+}
+
 export function updateVerifiedQAStatus(id: string, status: DocumentStatus) {
   return requestJson<{ qa: VerifiedQA; status: SystemStatus }>(
     `/api/verified-qas/${encodeURIComponent(id)}/status`,

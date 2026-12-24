@@ -1,6 +1,6 @@
 {
   "universityName": "上海电力大学",
-  "collegeName": "电子与信息工程学院",
+  "collegeName": "电气工程学部",
   "assistantName": "上电校园事务智能体",
   "assistantTagline": "现行制度溯源 · 深度思考 · 地图与视频导览 · 隐私隔离",
   "isDemoPlaceholder": false,
@@ -15,5 +15,5 @@
   },
   "noticeBoardName": "上海电力大学本科生教务与学工通知栏",
   "noticeBoardUrl": "https://www.shiep.edu.cn",
-  "disclaimerText": "回答严格基于上海电力大学及学院现行入库制度生成，仅供参考；涉及学籍、奖助、毕业材料、处分等重大事项，请以学校/学院最新正式通知及辅导员核实为准。"
+  "disclaimerText": "回答严格基于上海电力大学及电气工程学部现行入库制度生成，仅供参考；涉及学籍、奖助、毕业材料、处分等重大事项，请以学校/学部最新正式通知及辅导员核实为准。"
 }

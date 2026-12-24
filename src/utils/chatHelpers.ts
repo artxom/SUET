@@ -13,6 +13,7 @@ import type {
   GuardrailCategory,
   LlmUsageStats,
   MatterQuickFact,
+  MentalHealthAlert,
   RelatedMatterSuggestion,
   ScopingTrace,
   TraceStep,
@@ -50,6 +51,7 @@ export interface ChatMessage {
   liveFilteredPolicies?: ExpiredDocNotice[];
   liveExpiredDocs?: ExpiredDocNotice[];
   liveSuggestedForm?: FormSchema;
+  liveMentalHealthAlert?: MentalHealthAlert;
   liveMode?: ChatResponse['mode'];
   liveLlmMode?: 'live_llm' | 'offline_demo';
   liveLlmProvider?: string;
@@ -166,6 +168,8 @@ export function getModeBadge(
     case 'rag_llm':
     case 'rag_grounded':
       return { label: '现行条款', tone: 'accent' };
+    case 'campus_guidance':
+      return { label: '校园指导', tone: 'accent' };
     case 'refusal_no_evidence':
       return { label: '未收录拒答', tone: 'muted' };
     case 'pii_redirect':
@@ -173,6 +177,9 @@ export function getModeBadge(
     case 'guardrail_blocked':
       if (guardrailCategory === 'mental_health_care') {
         return { label: '危机支持', tone: 'red' };
+      }
+      if (guardrailCategory === 'illegal_crime') {
+        return { label: '违法拦截', tone: 'red' };
       }
       if (guardrailCategory === 'off_topic') {
         return { label: '范围外拒答', tone: 'muted' };
