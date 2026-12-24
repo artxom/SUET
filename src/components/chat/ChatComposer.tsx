@@ -55,7 +55,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
   if (variant === 'student') {
     return (
-      <div className="flex items-end gap-2 rounded-[26px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-card)] transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft-strong)]">
+      <div className="suep-composer-capsule flex items-end gap-2 rounded-[28px] py-1.5 pr-1.5 pl-2.5">
         <textarea
           ref={textareaRef}
           rows={1}
@@ -71,7 +71,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={resolvedPlaceholder}
-          className="max-h-28 min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 leading-6 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:opacity-50"
+          className="max-h-28 min-h-[44px] flex-1 resize-none bg-transparent px-2.5 py-2.5 leading-6 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:opacity-50"
         />
 
         {loading ? (
@@ -88,7 +88,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             type="button"
             disabled={!canSubmit}
             onClick={onSubmit}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] active:scale-95 disabled:opacity-30"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-solid,var(--accent))] text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] active:scale-95 disabled:opacity-30"
             aria-label="发送"
           >
             <ArrowUp className="h-5 w-5" />
@@ -139,7 +139,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               type="button"
               disabled={!canSubmit}
               onClick={onSubmit}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-30"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-solid,var(--accent))] text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-30"
               aria-label="发送测试问题"
             >
               <ArrowUp className="h-4.5 w-4.5" />

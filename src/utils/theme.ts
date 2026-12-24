@@ -5,8 +5,8 @@ export type ThemeSurface = 'portal' | 'admin';
 export const PORTAL_THEME_STORAGE_KEY = 'suet-theme-mode:portal';
 export const ADMIN_THEME_STORAGE_KEY = 'suet-theme-mode:admin';
 
-export const THEME_COLOR_LIGHT = '#F7F8FA';
-export const THEME_COLOR_DARK = '#0B0D10';
+export const THEME_COLOR_LIGHT = '#F4F6FA';
+export const THEME_COLOR_DARK = '#080D16';
 
 export interface StorageLike {
   getItem(key: string): string | null;

@@ -4,7 +4,6 @@ import {
   Brain,
   ChevronLeft,
   Cpu,
-  GraduationCap,
   ListChecks,
   Monitor,
   Moon,
@@ -40,6 +39,7 @@ import { MapPreviewModal } from '../chat/MapPreviewModal';
 import { RelatedMattersBar } from '../chat/RelatedMattersBar';
 import { StructuredAnswerBody } from '../chat/StructuredAnswerBody';
 import { CitationPanel } from '../CitationPanel';
+import { SuepCrest, SuepMonogram } from '../brand/SuepBrandGraphics';
 import { SecureFormModal } from '../SecureFormModal';
 import { VideoGuideModal } from '../VideoGuideModal';
 import { DebugInspectorPanel } from './DebugInspectorPanel';
@@ -314,18 +314,18 @@ export const DebugWorkbenchView: React.FC<DebugWorkbenchViewProps> = ({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Self-Contained Single-Layer 52px Debug Toolbar */}
-      <header className="no-print pt-safe z-30 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-xl">
+      {/* Self-Contained Single-Layer SUEP Plan B Deep-Blue Debug Toolbar */}
+      <header className="no-print pt-safe suep-header-b z-30 shrink-0">
         <div className="flex h-13 items-center justify-between gap-2 px-3 sm:px-4">
-          {/* Left: Mobile Scenario Trigger + Home + Title + Live Engine Pill */}
+          {/* Left: Mobile Scenario Trigger + Home + SUEP Monogram + Title + Live Engine Pill */}
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setMobileScenarioOpen(true)}
               aria-label="打开场景剧本"
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)] lg:hidden"
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-white/22 bg-white/10 px-2 text-xs font-medium text-white transition hover:bg-white/18 lg:hidden"
             >
-              <ListChecks className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <ListChecks className="h-3.5 w-3.5 text-[#7dd3fc]" />
               <span>剧本</span>
             </button>
 
@@ -333,33 +333,45 @@ export const DebugWorkbenchView: React.FC<DebugWorkbenchViewProps> = ({
               type="button"
               onClick={() => onNavigate('home')}
               aria-label="返回入口首页"
-              className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-lg px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-lg px-2 text-xs font-medium text-white/85 transition hover:bg-white/12 hover:text-white"
             >
               <ChevronLeft className="h-4 w-4" />
               <span className="hidden sm:inline">首页</span>
             </button>
 
             <span
-              className="hidden h-4 w-px shrink-0 bg-[var(--border-subtle)] sm:inline-block"
+              className="hidden h-4 w-px shrink-0 bg-white/20 sm:inline-block"
               aria-hidden="true"
             />
 
             <div className="flex min-w-0 items-center gap-2">
-              <h1 className="truncate text-[13.5px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-sm">
-                演示与调试台
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#e4be74]/45 bg-white/10">
+                <SuepMonogram
+                  size={28}
+                  variant="reversed"
+                  universityName={college.universityName}
+                />
+              </span>
+
+              <h1 className="truncate text-[13.5px] font-semibold tracking-tight text-white sm:text-sm">
+                <span className="font-suep-serif hidden tracking-[0.04em] xl:inline">
+                  {college.universityName}
+                </span>
+                <span className="hidden opacity-45 xl:inline"> · </span>
+                <span>演示与调试台</span>
               </h1>
 
               <span
                 title={modelTooltip}
                 className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium md:inline-flex ${
                   isLiveLlm
-                    ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                    ? 'border-emerald-300/35 bg-emerald-400/15 text-emerald-100'
+                    : 'border-white/20 bg-white/10 text-white/85'
                 }`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    isLiveLlm ? 'bg-[var(--status-success-text)]' : 'bg-[var(--accent)]'
+                    isLiveLlm ? 'bg-emerald-300' : 'bg-[#7dd3fc]'
                   }`}
                 />
                 <span className="max-w-[140px] truncate">
@@ -375,10 +387,16 @@ export const DebugWorkbenchView: React.FC<DebugWorkbenchViewProps> = ({
               value={cohort}
               onChange={(e) => setCohort(e.target.value)}
               aria-label="适用年级"
-              className="h-8 max-w-[104px] truncate rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-xs font-medium text-[var(--text-primary)] transition focus:border-[var(--accent)] focus:outline-none sm:max-w-[132px]"
+              className="h-8 max-w-[104px] truncate rounded-lg border border-white/24 bg-white/12 px-2 text-xs font-medium text-white transition focus:border-[#e4be74] focus:ring-2 focus:ring-[#e4be74]/25 focus:outline-none sm:max-w-[132px]"
             >
               {college.cohorts.map((c) => (
-                <option key={c} value={c}>
+                <option
+                  key={c}
+                  value={c}
+                  className={
+                    theme === 'dark' ? 'bg-[#101b2d] text-[#f2f6fc]' : 'bg-white text-[#0d1b2e]'
+                  }
+                >
                   {c}
                 </option>
               ))}
@@ -389,10 +407,12 @@ export const DebugWorkbenchView: React.FC<DebugWorkbenchViewProps> = ({
               aria-pressed={deepThinking}
               onClick={() => setDeepThinking((v) => !v)}
               title="切换模型深度思考链"
-              className={`hidden h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition sm:inline-flex ${
+              className={`hidden h-8 items-center gap-1 rounded-lg border px-2.5 text-xs transition sm:inline-flex ${
                 deepThinking
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                  ? theme === 'dark'
+                    ? 'border-[#4da3ff]/75 bg-[#4da3ff]/25 font-semibold text-white'
+                    : 'border-white/90 bg-white font-semibold text-[#003a75] shadow-xs'
+                  : 'border-white/20 bg-white/10 font-medium text-white/88 hover:bg-white/18 hover:text-white'
               }`}
             >
               <Brain className="h-3.5 w-3.5" />
@@ -404,21 +424,23 @@ export const DebugWorkbenchView: React.FC<DebugWorkbenchViewProps> = ({
               aria-pressed={demoMode}
               onClick={() => setDemoMode((v) => !v)}
               title="开启后允许在隐私表单中一键填入示例数据"
-              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition sm:px-2.5 ${
+              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs transition sm:px-2.5 ${
                 demoMode
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                  ? theme === 'dark'
+                    ? 'border-[#4da3ff]/75 bg-[#4da3ff]/25 font-semibold text-white'
+                    : 'border-white/90 bg-white font-semibold text-[#003a75] shadow-xs'
+                  : 'border-white/20 bg-white/10 font-medium text-white/88 hover:bg-white/18 hover:text-white'
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">演示模式</span>
             </button>
 
-            <div className="hidden items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-0.5 2xl:flex">
+            <div className="hidden items-center rounded-lg border border-white/20 bg-white/10 p-0.5 2xl:flex">
               <button
                 type="button"
                 onClick={() => onNavigate('student')}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-white/85 transition hover:bg-white/18 hover:text-white"
               >
                 <Smartphone className="h-3.5 w-3.5" />
                 <span>学生端</span>
@@ -426,7 +448,7 @@ export const DebugWorkbenchView: React.FC<DebugWorkbenchViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('admin')}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-white/85 transition hover:bg-white/18 hover:text-white"
               >
                 <Monitor className="h-3.5 w-3.5" />
                 <span>后台</span>
@@ -445,10 +467,12 @@ export const DebugWorkbenchView: React.FC<DebugWorkbenchViewProps> = ({
                     ? '收起理解链路面板'
                     : '展开理解链路面板'
               }
-              className={`hidden h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition xl:inline-flex ${
+              className={`hidden h-8 items-center gap-1 rounded-lg border px-2.5 text-xs transition xl:inline-flex ${
                 inspectorOpen && !selectedCitation
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                  ? theme === 'dark'
+                    ? 'border-[#4da3ff]/75 bg-[#4da3ff]/25 font-semibold text-white'
+                    : 'border-white/90 bg-white font-semibold text-[#003a75] shadow-xs'
+                  : 'border-white/20 bg-white/10 font-medium text-white/88 hover:bg-white/18 hover:text-white'
               }`}
             >
               <PanelRight className="h-3.5 w-3.5" />
@@ -463,9 +487,9 @@ export const DebugWorkbenchView: React.FC<DebugWorkbenchViewProps> = ({
                 setMobileInspectorOpen(true);
               }}
               aria-label="打开理解链路面板"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] xl:hidden"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2 text-xs font-medium text-white/90 transition hover:bg-white/18 hover:text-white xl:hidden"
             >
-              <Cpu className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <Cpu className="h-3.5 w-3.5 text-[#7dd3fc]" />
               <span className="hidden sm:inline">链路</span>
             </button>
 
@@ -474,7 +498,7 @@ export const DebugWorkbenchView: React.FC<DebugWorkbenchViewProps> = ({
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
               title={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white/90 transition hover:bg-white/18 hover:text-white"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -509,12 +533,29 @@ export const DebugWorkbenchView: React.FC<DebugWorkbenchViewProps> = ({
           >
             <div className="mx-auto max-w-2xl space-y-5">
               {messages.length === 0 ? (
-                /* Calm Zero-Duplication Debug Empty State */
+                /* Calm Zero-Duplication SUEP-Branded Debug Empty State */
                 <div className="flex flex-col items-center justify-center pt-12 pb-8 text-center sm:pt-20">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--accent-text)] shadow-[var(--shadow-card)]">
-                    <GraduationCap className="h-6 w-6" />
+                  <div
+                    className={`flex h-[76px] w-[76px] items-center justify-center rounded-full ${
+                      theme === 'dark'
+                        ? 'suep-medallion-ring'
+                        : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]'
+                    }`}
+                  >
+                    <SuepCrest
+                      size={60}
+                      variant={theme === 'dark' ? 'reversed' : 'standard'}
+                      universityName={college.universityName}
+                    />
                   </div>
-                  <h2 className="mt-4 text-lg font-semibold tracking-tight text-[var(--text-primary)] sm:text-xl">
+                  <p className="font-suep-serif mt-4 text-[13px] font-semibold tracking-[0.12em] text-[var(--text-secondary)]">
+                    {college.universityName} · {college.collegeName}
+                  </p>
+                  <div
+                    className="mt-2.5 h-[1.5px] w-12 rounded-full bg-gradient-to-r from-transparent via-[#b4843e] to-transparent opacity-80"
+                    aria-hidden="true"
+                  />
+                  <h2 className="mt-3 text-lg font-semibold tracking-tight text-[var(--text-primary)] sm:text-xl">
                     {college.assistantName} · 场景验证与链路调试
                   </h2>
                   <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[var(--text-secondary)]">
