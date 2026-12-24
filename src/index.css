@@ -4,55 +4,75 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  /* Core surfaces (Crisp Apple macOS / iOS Light neutral hierarchy) */
-  --bg-canvas: #f7f8fa;
+  /* Core surfaces (SUEP Plan B warm porcelain neutral hierarchy) */
+  --bg-canvas: #f4f6fa;
   --bg-surface: #ffffff;
+  --bg-glass-card: rgba(255, 255, 255, 0.94);
   --bg-elevated: #ffffff;
-  --bg-subtle: #f0f2f5;
-  --bg-hover: #e6e9ef;
-  --bg-glass: rgba(255, 255, 255, 0.88);
-  --bg-code: #1d1d1f;
+  --bg-subtle: #e8eef6;
+  --bg-hover: #dde6f2;
+  --bg-glass: rgba(244, 246, 250, 0.88);
+  --bg-code: #0f172a;
 
   /* Typography */
-  --text-primary: #1d1d1f;
-  --text-secondary: #48484a;
-  --text-muted: #6e6e73;
+  --text-primary: #101828;
+  --text-secondary: #3a4d68;
+  --text-muted: #60738e;
   --text-code: #f5f5f7;
 
-  /* Borders & dividers (Apple hairline translucency) */
-  --border-subtle: rgba(15, 23, 42, 0.08);
-  --border-strong: rgba(15, 23, 42, 0.16);
+  /* Borders & dividers (Subtle SUEP navy hairline translucency) */
+  --border-subtle: rgba(0, 59, 126, 0.1);
+  --border-strong: rgba(0, 59, 126, 0.22);
 
-  /* Single restrained academic accent */
-  --accent: #1d4e89;
-  --accent-hover: #163d6d;
-  --accent-soft: rgba(29, 78, 137, 0.08);
-  --accent-soft-strong: rgba(29, 78, 137, 0.15);
+  /* Authentic SUEP Blue, Clean-Energy Cyan & Academic Brass palette */
+  --accent: #004c97;
+  --accent-solid: #004c97;
+  --accent-cta: #004c97;
+  --accent-hover: #003a75;
+  --accent-soft: rgba(0, 76, 151, 0.09);
+  --accent-soft-strong: rgba(0, 76, 151, 0.17);
   --accent-text: #ffffff;
 
-  /* Neutralized semantic accent tokens (backward-compatible names, zero neon soup) */
-  --ai-accent-start: #1d4e89;
-  --ai-accent-mid: #1d4e89;
-  --ai-accent-end: #2b62a3;
-  --ai-glow: rgba(29, 78, 137, 0.09);
-  --ai-glow-strong: rgba(29, 78, 137, 0.16);
-  --ai-border: rgba(15, 23, 42, 0.1);
-  --ai-surface-tint: none;
-  --ai-thinking-bg: #f5f5f7;
+  --suep-cyan: #0e7c9e;
+  --suep-brass: #b4843e;
+  --cyan: #0e7c9e;
+  --brass: #b4843e;
+  --brass-soft: rgba(180, 132, 62, 0.2);
 
-  /* Interactive Campus SVG Map tokens (Apple Maps Light palette) */
-  --map-bg-start: #f2f3f5;
-  --map-bg-end: #eceef2;
-  --map-grid: rgba(15, 23, 42, 0.04);
+  /* Plan B Deep-Blue Heritage Canopy & Crest Tokens */
+  --canopy-start: #002654;
+  --canopy-mid: #003b7e;
+  --canopy-end: #00529e;
+  --canopy-brass: #e4be74;
+  --canopy-cyan: #38bdf8;
+  --crest-primary: #004c97;
+  --crest-brass: #b4843e;
+  --crest-subtle: rgba(0, 76, 151, 0.16);
+  --crest-core-bg: rgba(0, 76, 151, 0.035);
+
+  /* Backward-compatible semantic accent tokens */
+  --ai-accent-start: #003b7e;
+  --ai-accent-mid: #004c97;
+  --ai-accent-end: #0e7c9e;
+  --ai-glow: rgba(0, 76, 151, 0.09);
+  --ai-glow-strong: rgba(0, 76, 151, 0.16);
+  --ai-border: rgba(0, 59, 126, 0.12);
+  --ai-surface-tint: none;
+  --ai-thinking-bg: #eef2f8;
+
+  /* Interactive Campus SVG Map tokens (Light palette) */
+  --map-bg-start: #f2f4f8;
+  --map-bg-end: #e9eef5;
+  --map-grid: rgba(0, 59, 126, 0.045);
   --map-road: #ffffff;
-  --map-road-stroke: rgba(15, 23, 42, 0.1);
+  --map-road-stroke: rgba(16, 24, 40, 0.1);
   --map-park: rgba(52, 199, 89, 0.12);
   --map-park-stroke: rgba(40, 167, 69, 0.22);
-  --map-building: #e2e5ea;
-  --map-building-stroke: rgba(15, 23, 42, 0.14);
-  --map-building-active: rgba(29, 78, 137, 0.14);
-  --map-label: #1d1d1f;
-  --map-label-muted: #6e6e73;
+  --map-building: #e2e7f0;
+  --map-building-stroke: rgba(16, 24, 40, 0.14);
+  --map-building-active: rgba(0, 76, 151, 0.15);
+  --map-label: #101828;
+  --map-label-muted: #60738e;
 
   /* Semantic status tokens (Apple HIG Light system colors) */
   --status-success-bg: rgba(52, 199, 89, 0.1);
@@ -67,72 +87,105 @@
   --status-danger-border: rgba(215, 0, 21, 0.22);
   --status-danger-text: #c41d15;
 
-  --status-info-bg: rgba(29, 78, 137, 0.08);
-  --status-info-border: rgba(29, 78, 137, 0.2);
-  --status-info-text: #1d4e89;
+  --status-info-bg: rgba(0, 76, 151, 0.08);
+  --status-info-border: rgba(0, 76, 151, 0.22);
+  --status-info-text: #004c97;
 
   --status-privacy-bg: rgba(88, 86, 214, 0.08);
   --status-privacy-border: rgba(88, 86, 214, 0.22);
   --status-privacy-text: #4644b5;
 
-  /* Quiet Apple elevation & overlays */
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 0.5px rgba(15, 23, 42, 0.04);
-  --shadow-elevated: 0 12px 32px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
-  --backdrop-scrim: rgba(15, 23, 42, 0.34);
+  /* Quiet elevation & overlays */
+  --shadow-card:
+    0 1px 3px rgba(0, 38, 84, 0.05),
+    0 8px 22px -10px rgba(0, 38, 84, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-elevated:
+    0 18px 42px -12px rgba(0, 38, 84, 0.2),
+    0 3px 8px rgba(0, 38, 84, 0.06);
+  --shadow-hero-card:
+    0 20px 46px -12px rgba(0, 38, 84, 0.22),
+    0 2px 6px rgba(0, 38, 84, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --shadow-composer:
+    0 3px 10px rgba(0, 38, 84, 0.08),
+    0 16px 34px -12px rgba(0, 59, 126, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --backdrop-scrim: rgba(10, 22, 42, 0.38);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Core surfaces (Refined Apple macOS Dark hierarchy for Admin Workbench) */
-  --bg-canvas: #0b0d10;
-  --bg-surface: #16181d;
-  --bg-elevated: #242830;
-  --bg-subtle: #1f2229;
-  --bg-hover: #2b303a;
-  --bg-glass: rgba(22, 24, 29, 0.86);
-  --bg-code: #111317;
+  /* Core surfaces (SUEP Plan B deep navy dark hierarchy) */
+  --bg-canvas: #080d16;
+  --bg-surface: #101726;
+  --bg-glass-card: rgba(16, 23, 38, 0.92);
+  --bg-elevated: #172338;
+  --bg-subtle: #152136;
+  --bg-hover: #1e2e49;
+  --bg-glass: rgba(8, 13, 22, 0.88);
+  --bg-code: #0b111d;
 
   /* Typography */
-  --text-primary: #f5f5f7;
-  --text-secondary: #cbd0d8;
-  --text-muted: #9198a5;
-  --text-code: #f5f5f7;
+  --text-primary: #f2f6fc;
+  --text-secondary: #c5d3e6;
+  --text-muted: #859ab6;
+  --text-code: #f2f6fc;
 
-  /* Borders & dividers (Subtle translucent hairlines) */
-  --border-subtle: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.17);
+  /* Borders & dividers (Subtle luminous navy hairlines) */
+  --border-subtle: rgba(148, 184, 232, 0.14);
+  --border-strong: rgba(148, 184, 232, 0.26);
 
-  /* Single restrained accent (Apple iOS Dark Blue) */
-  --accent: #0a84ff;
-  --accent-hover: #3399ff;
-  --accent-soft: rgba(10, 132, 255, 0.15);
-  --accent-soft-strong: rgba(10, 132, 255, 0.24);
+  /* SUEP Dark Accent, Solid CTA, Dark Brass & Electric Cyan */
+  --accent: #4da3ff;
+  --accent-solid: #0d5bb8;
+  --accent-cta: #0d5bb8;
+  --accent-hover: #1b72db;
+  --accent-soft: rgba(77, 163, 255, 0.15);
+  --accent-soft-strong: rgba(77, 163, 255, 0.26);
   --accent-text: #ffffff;
 
-  /* Neutralized semantic accent tokens */
-  --ai-accent-start: #0a84ff;
-  --ai-accent-mid: #0a84ff;
-  --ai-accent-end: #409cff;
-  --ai-glow: rgba(10, 132, 255, 0.14);
-  --ai-glow-strong: rgba(10, 132, 255, 0.22);
-  --ai-border: rgba(255, 255, 255, 0.12);
-  --ai-surface-tint: none;
-  --ai-thinking-bg: #1c1c1e;
+  --suep-cyan: #38bdf8;
+  --suep-brass: #d4a85f;
+  --cyan: #38bdf8;
+  --brass: #d4a85f;
+  --brass-soft: rgba(212, 168, 95, 0.24);
 
-  /* Interactive Campus SVG Map tokens (Apple Maps Dark palette) */
-  --map-bg-start: #141416;
-  --map-bg-end: #1c1c1e;
-  --map-grid: rgba(255, 255, 255, 0.04);
-  --map-road: #2c2c2e;
-  --map-road-stroke: rgba(255, 255, 255, 0.09);
+  /* Plan B Dark Deep-Navy Canopy & Crest Tokens */
+  --canopy-start: #040b16;
+  --canopy-mid: #081b38;
+  --canopy-end: #0b2a57;
+  --canopy-brass: #e2bc75;
+  --canopy-cyan: #38bdf8;
+  --crest-primary: #6cb3ff;
+  --crest-brass: #d4a85f;
+  --crest-subtle: rgba(148, 184, 232, 0.22);
+  --crest-core-bg: rgba(77, 163, 255, 0.06);
+
+  /* Backward-compatible semantic accent tokens */
+  --ai-accent-start: #0d5bb8;
+  --ai-accent-mid: #4da3ff;
+  --ai-accent-end: #38bdf8;
+  --ai-glow: rgba(77, 163, 255, 0.14);
+  --ai-glow-strong: rgba(77, 163, 255, 0.24);
+  --ai-border: rgba(148, 184, 232, 0.16);
+  --ai-surface-tint: none;
+  --ai-thinking-bg: #141f32;
+
+  /* Interactive Campus SVG Map tokens (Deep Navy Dark palette) */
+  --map-bg-start: #0e1523;
+  --map-bg-end: #151f33;
+  --map-grid: rgba(148, 184, 232, 0.05);
+  --map-road: #24324a;
+  --map-road-stroke: rgba(148, 184, 232, 0.11);
   --map-park: rgba(48, 209, 88, 0.12);
   --map-park-stroke: rgba(48, 209, 88, 0.24);
-  --map-building: #262629;
-  --map-building-stroke: rgba(255, 255, 255, 0.12);
-  --map-building-active: rgba(10, 132, 255, 0.22);
-  --map-label: #f5f5f7;
-  --map-label-muted: #8e8e93;
+  --map-building: #1d293f;
+  --map-building-stroke: rgba(148, 184, 232, 0.14);
+  --map-building-active: rgba(77, 163, 255, 0.22);
+  --map-label: #f2f6fc;
+  --map-label-muted: #859ab6;
 
   /* Semantic status tokens (Apple HIG Dark system colors) */
   --status-success-bg: rgba(48, 209, 88, 0.14);
@@ -147,8 +200,8 @@
   --status-danger-border: rgba(255, 69, 58, 0.28);
   --status-danger-text: #ff6961;
 
-  --status-info-bg: rgba(10, 132, 255, 0.14);
-  --status-info-border: rgba(10, 132, 255, 0.28);
+  --status-info-bg: rgba(77, 163, 255, 0.14);
+  --status-info-border: rgba(77, 163, 255, 0.28);
   --status-info-text: #64b5ff;
 
   --status-privacy-bg: rgba(94, 92, 230, 0.16);
@@ -156,9 +209,19 @@
   --status-privacy-text: #9c9aff;
 
   /* Quiet dark elevation & overlays */
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.36);
-  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.62);
-  --backdrop-scrim: rgba(0, 0, 0, 0.68);
+  --shadow-card:
+    0 4px 16px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-elevated:
+    0 20px 46px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-hero-card:
+    0 24px 54px -12px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --shadow-composer:
+    0 6px 20px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --backdrop-scrim: rgba(0, 0, 0, 0.7);
 }
 
 @layer base {
@@ -203,9 +266,277 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Calm Apple HIG materials (neutralizing legacy AI tech-feel class names) */
+/* ==========================================================================
+   SUEP Plan B「致远电光 · 校园画卷版」Shared Brand Utilities
+   ========================================================================== */
+@layer components {
+  .font-suep-serif {
+    font-family:
+      "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  }
+
+  /* Unified Authoritative Deep-Blue Header */
+  .suep-header-b {
+    background: linear-gradient(125deg, var(--canopy-start) 0%, var(--canopy-mid) 100%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+  }
+
+  .suep-header-b select option {
+    background-color: #ffffff;
+    color: #101828;
+  }
+
+  [data-theme="dark"] .suep-header-b select option {
+    background-color: #101726;
+    color: #f2f6fc;
+  }
+
+  /* Student 0s Welcome Atmospheric Deep-Blue Canopy */
+  .suep-canopy-b {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 41%;
+    min-height: 268px;
+    max-height: 325px;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 65% 60% at 50% 10%, rgba(56, 189, 248, 0.16), transparent 70%),
+      radial-gradient(ellipse 40% 50% at 22% 80%, rgba(223, 182, 108, 0.11), transparent 70%),
+      linear-gradient(175deg, var(--canopy-start) 0%, var(--canopy-mid) 52%, var(--canopy-end) 100%);
+    transition: height 260ms ease, opacity 260ms ease;
+  }
+
+  @media (min-width: 640px) {
+    .suep-canopy-b {
+      height: 45%;
+      min-height: 240px;
+      max-height: 370px;
+    }
+  }
+
+  .suep-canopy-b::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 60px;
+    pointer-events: none;
+    z-index: 2;
+    background: linear-gradient(to bottom, transparent 0%, var(--bg-canvas) 100%);
+  }
+
+  /* Retracted subtle ambient top wash for 15s opener & active chat */
+  .suep-canopy-b-retracted,
+  .suep-canopy-b.suep-canopy-b-retracted {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 84px;
+    min-height: 84px;
+    max-height: 84px;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+    opacity: 0.92;
+    background:
+      radial-gradient(ellipse 65% 60% at 50% 10%, rgba(56, 189, 248, 0.14), transparent 70%),
+      linear-gradient(175deg, var(--canopy-start) 0%, var(--canopy-mid) 52%, var(--canopy-end) 100%);
+  }
+
+  .suep-canopy-b-retracted::after,
+  .suep-canopy-b.suep-canopy-b-retracted::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 84px;
+    pointer-events: none;
+    z-index: 2;
+    background: linear-gradient(to bottom, rgba(0, 59, 126, 0.14) 0%, var(--bg-canvas) 100%);
+  }
+
+  [data-theme="dark"] .suep-canopy-b-retracted::after,
+  [data-theme="dark"] .suep-canopy-b.suep-canopy-b-retracted::after {
+    background: linear-gradient(to bottom, rgba(4, 11, 22, 0.18) 0%, var(--bg-canvas) 100%);
+  }
+
+  .suep-canopy-b-retracted svg,
+  .suep-canopy-b.suep-canopy-b-retracted svg {
+    opacity: 0.2;
+  }
+
+  /* Twin-campus skyline SVG default framing inside canopy & masthead */
+  .suep-skyline-desktop {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 24px;
+    z-index: 1;
+    width: 100%;
+    height: 196px;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .suep-skyline-mobile {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 34px;
+    z-index: 1;
+    width: 100%;
+    height: 184px;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .suep-skyline-banner {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    width: 100%;
+    height: 136px;
+    opacity: 0.7;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  @media (min-width: 640px) {
+    .suep-skyline-banner {
+      height: 192px;
+      opacity: 0.92;
+    }
+  }
+
+  /* Portal Home Full-Bleed Deep-Blue Executive Masthead */
+  .suep-home-masthead-b {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 65% 60% at 50% 8%, rgba(56, 189, 248, 0.15), transparent 70%),
+      radial-gradient(ellipse 42% 52% at 20% 84%, rgba(223, 182, 108, 0.11), transparent 70%),
+      linear-gradient(150deg, var(--canopy-start) 0%, var(--canopy-mid) 52%, var(--canopy-end) 100%);
+    color: #ffffff;
+  }
+
+  .suep-home-masthead-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      rgba(0, 26, 62, 0.74) 0%,
+      rgba(0, 38, 84, 0.48) 48%,
+      rgba(0, 38, 84, 0.14) 100%
+    );
+  }
+
+  [data-theme="dark"] .suep-home-masthead-scrim {
+    background: linear-gradient(
+      90deg,
+      rgba(4, 11, 22, 0.8) 0%,
+      rgba(8, 22, 44, 0.52) 50%,
+      rgba(8, 22, 44, 0.16) 100%
+    );
+  }
+
+  /* Featured Portal Entry Card with 4px clipped top SUEP gradient bar */
+  .suep-featured-card-cap {
+    position: relative;
+    overflow: hidden;
+    border-color: rgba(0, 76, 151, 0.36);
+    box-shadow: var(--shadow-hero-card);
+  }
+
+  .suep-featured-card-cap::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    pointer-events: none;
+    background: linear-gradient(90deg, #003b7e 0%, #004c97 55%, #38bdf8 100%);
+  }
+
+  [data-theme="dark"] .suep-featured-card-cap {
+    border-color: rgba(77, 163, 255, 0.42);
+  }
+
+  [data-theme="dark"] .suep-featured-card-cap::before {
+    background: linear-gradient(90deg, #0d5bb8 0%, #4da3ff 60%, #38bdf8 100%);
+  }
+
+  /* Deep-blue circular crest medallion housing (with luminous dark-mode outer rim) */
+  .suep-medallion-ring {
+    background: linear-gradient(145deg, #004799 0%, #002859 100%);
+    border: 3.5px solid var(--bg-surface);
+    padding: 3px;
+    overflow: hidden;
+    box-shadow:
+      0 12px 26px -6px rgba(0, 32, 74, 0.38),
+      0 0 0 1px rgba(228, 190, 116, 0.38);
+  }
+
+  [data-theme="dark"] .suep-medallion-ring {
+    border-color: var(--bg-surface);
+    box-shadow:
+      0 0 0 1px rgba(148, 184, 232, 0.34),
+      0 14px 32px -6px rgba(0, 0, 0, 0.76),
+      inset 0 0 0 1px rgba(226, 188, 117, 0.45);
+  }
+
+  /* Official SUEP crest PNG theme-aware framing */
+  .suep-crest-img,
+  .suep-monogram-img {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  .suep-crest-light-only {
+    display: block;
+  }
+
+  .suep-crest-dark-only {
+    display: none;
+  }
+
+  [data-theme="dark"] .suep-crest-light-only {
+    display: none;
+  }
+
+  [data-theme="dark"] .suep-crest-dark-only {
+    display: block;
+  }
+
+  /* Tactile elevated Student Chat Composer capsule */
+  .suep-composer-capsule {
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-composer);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .suep-composer-capsule:focus-within {
+    border-color: var(--accent);
+    box-shadow: var(--shadow-composer), 0 0 0 3px var(--accent-soft-strong);
+  }
+}
+
+/* Calm Apple HIG materials (backward-compatible legacy class names) */
 .ai-brand-mark {
-  background: var(--accent);
+  background: var(--accent-solid);
   box-shadow: none;
 }
 
@@ -324,6 +655,10 @@
   .counselor-opener-fade {
     animation: none;
   }
+
+  .suep-canopy-b {
+    transition: none;
+  }
 }
 
 /* 移动端横屏全屏视频影院辅助样式 */
@@ -438,20 +773,21 @@ dialog.hig-dialog::backdrop {
     --bg-canvas: #ffffff !important;
     --bg-surface: #ffffff !important;
     --bg-elevated: #ffffff !important;
-    --bg-subtle: #f5f5f7 !important;
-    --text-primary: #1d1d1f !important;
-    --text-secondary: #48484a !important;
-    --text-muted: #6e6e73 !important;
+    --bg-subtle: #f4f6fa !important;
+    --text-primary: #101828 !important;
+    --text-secondary: #3a4d68 !important;
+    --text-muted: #60738e !important;
     --border-subtle: #d1d5db !important;
     --border-strong: #9ca3af !important;
-    --accent: #1d4e89 !important;
+    --accent: #004c97 !important;
+    --accent-solid: #004c97 !important;
     --accent-soft: #eff6ff !important;
     --status-success-bg: #ecfdf5 !important;
     --status-success-border: #a7f3d0 !important;
     --status-success-text: #1c7c35 !important;
     --status-info-bg: #f0f9ff !important;
     --status-info-border: #bae6fd !important;
-    --status-info-text: #1d4e89 !important;
+    --status-info-text: #004c97 !important;
   }
 
   html,
@@ -460,10 +796,18 @@ dialog.hig-dialog::backdrop {
     height: auto !important;
     overflow: visible !important;
     background: #ffffff !important;
-    color: #1d1d1f !important;
+    color: #101828 !important;
   }
 
   .no-print {
+    display: none !important;
+  }
+
+  .suep-crest-light-only {
+    display: block !important;
+  }
+
+  .suep-crest-dark-only {
     display: none !important;
   }
 
@@ -496,7 +840,7 @@ dialog.hig-dialog::backdrop {
     box-shadow: none !important;
     border: 1px solid #d1d5db !important;
     background: #ffffff !important;
-    color: #1d1d1f !important;
+    color: #101828 !important;
     max-height: none !important;
     overflow: visible !important;
   }

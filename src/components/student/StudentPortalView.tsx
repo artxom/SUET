@@ -4,7 +4,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  GraduationCap,
+  MapPin,
   Moon,
   RotateCcw,
   Sun,
@@ -27,6 +27,12 @@ import {
   type CounselorOpenerContent,
 } from '../../utils/studentIdleNudge';
 import type { AppView, ThemeMode } from '../../utils/theme';
+import {
+  isSuepUniversity,
+  SuepCampusSkyline,
+  SuepCrest,
+  SuepMonogram,
+} from '../brand/SuepBrandGraphics';
 import { AnswerAuxiliaryBlocks } from '../chat/AnswerAuxiliaryBlocks';
 import { AnswerHighlightStrip } from '../chat/AnswerHighlightStrip';
 import { ChatComposer } from '../chat/ChatComposer';
@@ -57,6 +63,30 @@ interface ActiveVideoState {
 }
 
 type OpenerStage = 'idle' | 'typing' | 'streaming' | 'ready';
+
+function formatConciseOfficeAnchor(office?: string): string {
+  const cleaned = (office ?? '').replace(/[（(][^）)]*[）)]/g, '').trim();
+  if (!cleaned) return '';
+  const campusMatch = cleaned.match(/^([\u4e00-\u9fa5]{2,4})校区\s*(.+)$/);
+  if (campusMatch) {
+    return `${campusMatch[1]} · ${campusMatch[2].trim()}`;
+  }
+  return cleaned;
+}
+
+function formatComposerOfficeCaption(contact?: CollegeConfig['counselorContact']): string {
+  const office = (contact?.office ?? '').replace(/[（(][^）)]*[）)]/g, '').trim();
+  const hoursRaw = (contact?.workingHours ?? '').replace(/[（(][^）)]*[）)]/g, '').trim();
+  const hoursClean = hoursRaw
+    .replace(/^固定/, '')
+    .replace(/每周/, '周')
+    .replace(/、/, '/')
+    .trim();
+  if (office && hoursClean) {
+    return `${office} · ${hoursClean}`;
+  }
+  return office || hoursClean;
+}
 
 export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   college,
@@ -114,11 +144,22 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   collegeRef.current = college;
   cohortPromptsRef.current = cohortSuggestedPrompts;
 
+  const isSuep = isSuepUniversity(college.universityName);
   const hasMessages = messages.length > 0;
   const hasInput = input.length > 0;
   const openerTriggered = openerStage !== 'idle';
+  const isEmptyWelcome = !hasMessages && !openerTriggered;
 
-  // 15s silent foreground idle timer (pauses in background tabs, cancels on input, fires at most once per empty session)
+  const officeAnchor = useMemo(
+    () => formatConciseOfficeAnchor(college.counselorContact?.office),
+    [college.counselorContact?.office],
+  );
+  const composerCaption = useMemo(
+    () => formatComposerOfficeCaption(college.counselorContact),
+    [college.counselorContact],
+  );
+
+  // 15s foreground idle timer (pauses in background tabs, cancels on input, fires at most once per empty session)
   useEffect(() => {
     if (hasMessages || loading || openerTriggered || hasInput) {
       return;
@@ -193,7 +234,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     };
   }, [hasMessages, loading, openerTriggered, hasInput, cohort, sessionNonce]);
 
-  // Restrained 380ms 3-dot typing -> smooth greeting stream -> fade-in clickable quote rows
+  // Restrained 380ms 3-dot typing -> smooth greeting stream -> fade-in inset prompt rows
   useEffect(() => {
     if (!openerSnapshot) return;
 
@@ -347,49 +388,78 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     attachFormReceipt(record, activeForm?.messageId, approvalHint);
   };
 
+  const optionToneClass =
+    theme === 'dark' ? 'bg-[#101726] text-[#F1F5FA]' : 'bg-white text-[#101828]';
+
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Single-Layer Frosted 52px Apple Header (zero secondary utility strip) */}
-      <header className="no-print pt-safe z-30 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-xl">
-        <div className="mx-auto flex h-13 max-w-3xl items-center justify-between gap-2 px-3 sm:px-5">
-          {/* Left: Home back + concise title */}
-          <div className="flex min-w-0 items-center gap-1.5">
+      {/* Unified Plan B Deep-Blue University Header */}
+      <header className="no-print suep-header-b pt-safe z-30 shrink-0 text-white">
+        <div className="mx-auto flex h-[52px] max-w-[780px] items-center justify-between gap-1.5 px-2.5 sm:h-14 sm:gap-2.5 sm:px-5">
+          {/* Left: Home back + monogram + university lockup (zero mobile truncation) */}
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => onNavigate('home')}
               aria-label="返回入口首页"
-              className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-lg px-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-9 w-7 shrink-0 items-center justify-center gap-0.5 rounded-[10px] text-xs font-medium text-white/86 transition hover:bg-white/12 hover:text-white sm:w-auto sm:px-2"
             >
               <ChevronLeft className="h-4 w-4" />
               <span className="hidden sm:inline">首页</span>
             </button>
 
-            <span className="h-4 w-px shrink-0 bg-[var(--border-subtle)]" aria-hidden="true" />
+            <span className="hidden h-4 w-px shrink-0 bg-white/20 sm:block" aria-hidden="true" />
 
-            <h1 className="truncate pl-1 text-[14.5px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-[15px]">
-              <span className="md:hidden">{college.assistantName}</span>
-              <span className="hidden md:inline">
-                {college.universityName} · {college.assistantName}
-              </span>
-            </h1>
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#E4BE74]/42 bg-white/10 sm:h-8 sm:w-8">
+                <SuepMonogram
+                  size={20}
+                  variant="reversed"
+                  universityName={college.universityName}
+                  className="sm:hidden"
+                />
+                <SuepMonogram
+                  size={22}
+                  variant="reversed"
+                  universityName={college.universityName}
+                  className="hidden sm:block"
+                />
+              </div>
+
+              <h1 className="min-w-0 whitespace-nowrap text-[13.5px] font-semibold text-white sm:truncate sm:text-[14.5px]">
+                <span className="font-suep-serif font-bold tracking-[0.02em] sm:tracking-[0.06em]">
+                  {college.universityName}
+                </span>
+                <span className="mx-1.5 hidden text-white/45 md:inline" aria-hidden="true">
+                  ·
+                </span>
+                <span className="hidden text-[13.5px] font-medium text-white/86 md:inline">
+                  {college.assistantName}
+                </span>
+              </h1>
+            </div>
           </div>
 
-          {/* Right: Compact cohort picker + New Chat + Theme toggle */}
-          <div className="flex shrink-0 items-center gap-1.5">
+          {/* Right: Compact cohort pill + New Chat + Theme toggle */}
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <label className="relative inline-flex items-center">
               <span className="sr-only">选择适用年级</span>
               <select
                 value={cohort}
                 onChange={(e) => setCohort(e.target.value)}
                 aria-label="选择年级"
-                className="h-9 max-w-[116px] truncate rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-xs font-medium text-[var(--text-primary)] transition focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none sm:max-w-[140px]"
+                className="h-8 max-w-[108px] cursor-pointer appearance-none truncate rounded-full border border-white/24 bg-white/13 pr-6 pl-2.5 text-[12px] font-medium text-white transition focus:border-[#DFB66C] focus:ring-2 focus:ring-[#DFB66C]/25 focus:outline-none sm:h-[34px] sm:max-w-[144px] sm:pr-7 sm:pl-3 sm:text-[12.5px]"
               >
                 {college.cohorts.map((c) => (
-                  <option key={c} value={c}>
+                  <option key={c} value={c} className={optionToneClass}>
                     {c}
                   </option>
                 ))}
               </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-white/78 sm:right-2.5"
+                aria-hidden="true"
+              />
             </label>
 
             {(messages.length > 0 || openerStage !== 'idle') && (
@@ -398,7 +468,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 onClick={handleReset}
                 aria-label="开启新对话"
                 title="开启新对话"
-                className="inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1 rounded-full text-xs font-medium text-white/86 transition hover:bg-white/12 hover:text-white sm:h-[34px] sm:w-auto sm:px-2.5"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">新对话</span>
@@ -410,7 +480,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
               title={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-white/86 transition hover:bg-white/12 hover:text-white sm:h-9 sm:w-9"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -420,117 +490,204 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
       {/* Main Content Workspace */}
       <main className="relative flex min-h-0 flex-1 overflow-hidden">
-        <section className="flex min-w-0 flex-1 flex-col">
+        <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Plan B Deep-Blue Heritage Canopy + Twin-Campus Skyline Backdrop */}
+          <div
+            className={isEmptyWelcome ? 'suep-canopy-b' : 'suep-canopy-b suep-canopy-b-retracted'}
+            aria-hidden="true"
+          >
+            <SuepCampusSkyline layout="desktop" className="hidden sm:block" />
+            <SuepCampusSkyline layout="mobile" className="block sm:hidden" />
+          </div>
+
           {/* Scrollable Welcome / Chat Stream */}
           <div
             ref={scrollContainerRef}
             onWheel={stopTurnAnchoring}
             onTouchStart={stopTurnAnchoring}
-            className="subtle-scroll flex-1 overflow-y-auto px-4 py-5 sm:px-6"
+            className="subtle-scroll relative z-[2] flex-1 overflow-y-auto px-3.5 py-4 sm:px-6 sm:py-5"
           >
             <div
-              className={`mx-auto w-full max-w-2xl ${
-                messages.length === 0 && openerStage === 'idle'
+              className={`mx-auto w-full max-w-[680px] ${
+                isEmptyWelcome
                   ? 'flex min-h-full flex-col items-center justify-center'
-                  : 'space-y-5'
+                  : 'space-y-4.5 pb-3 sm:space-y-5'
               }`}
             >
-              {messages.length === 0 && openerStage === 'idle' ? (
-                /* Pure Calm 0s Welcome Canvas (Zero Preset Cards, Zero Static Video List) */
-                <div className="flex flex-col items-center pb-10 text-center sm:pb-14">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--accent-text)] shadow-[var(--shadow-card)]">
-                    <GraduationCap className="h-6 w-6" />
+              {isEmptyWelcome ? (
+                /* 0s Pure Floating Crest Welcome Card (Zero Preset Cards, Zero Telemetry) */
+                <div className="flex w-full max-w-[460px] flex-col items-center pt-24 pb-3 sm:pt-[58px] sm:pb-4">
+                  <div className="relative w-full rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg-glass-card)] px-4.5 pt-12 pb-5.5 text-center shadow-[var(--shadow-hero-card)] backdrop-blur-xl sm:rounded-[28px] sm:px-9 sm:pt-[54px] sm:pb-7">
+                    {/* Straddling circular deep-blue crest medallion */}
+                    <div className="suep-medallion-ring absolute -top-10 left-1/2 flex h-20 w-20 -translate-x-1/2 items-center justify-center rounded-full sm:-top-11 sm:h-[88px] sm:w-[88px]">
+                      <SuepCrest
+                        size={70}
+                        variant="reversed"
+                        universityName={college.universityName}
+                        className="sm:hidden"
+                      />
+                      <SuepCrest
+                        size={76}
+                        variant="reversed"
+                        universityName={college.universityName}
+                        className="hidden sm:block"
+                      />
+                    </div>
+
+                    <div className="font-suep-serif pl-[0.18em] text-[18px] font-bold tracking-[0.18em] text-[var(--text-primary)] sm:pl-[0.22em] sm:text-[20px] sm:tracking-[0.22em]">
+                      {college.universityName}
+                    </div>
+
+                    {isSuep && (
+                      <div className="tnum mt-1 text-[8.8px] font-semibold tracking-[0.08em] text-[var(--text-muted)] uppercase sm:text-[9.8px] sm:tracking-[0.14em]">
+                        SHANGHAI UNIVERSITY OF ELECTRIC POWER · 1951
+                      </div>
+                    )}
+
+                    {/* Subtle brass hairline divider */}
+                    <div
+                      className="mx-auto my-4 h-[1.5px] w-14 rounded-full bg-gradient-to-r from-transparent via-[var(--brass,#A87D3B)] to-transparent"
+                      aria-hidden="true"
+                    />
+
+                    <h2 className="text-[21px] leading-snug font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[25px]">
+                      你好，有什么可以帮你？
+                    </h2>
+
+                    {/* Calm inset orientation capsule */}
+                    <div className="mt-4.5 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/80 px-3 py-2.5 text-[11.5px] text-[var(--text-secondary)] sm:flex-row sm:flex-wrap sm:gap-2.5 sm:px-3.5 sm:text-xs">
+                      <span className="inline-flex items-center justify-center gap-2">
+                        <span>{college.collegeName}</span>
+                        <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--accent)]">
+                          {cohort}
+                        </span>
+                      </span>
+
+                      {officeAnchor && (
+                        <>
+                          <span
+                            className="hidden h-[3px] w-[3px] rounded-full bg-[var(--text-muted)]/45 sm:inline-block"
+                            aria-hidden="true"
+                          />
+                          <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                            <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span>{officeAnchor}</span>
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <h2 className="mt-4 text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
-                    你好，有什么可以帮你？
-                  </h2>
-                  <p className="mt-1.5 text-[13px] text-[var(--text-muted)]">
-                    {college.universityName} · {college.collegeName}
-                  </p>
+
+                  {isSuep && (
+                    <p className="font-suep-serif mt-4 pl-[0.28em] text-[11.8px] tracking-[0.28em] text-[var(--text-muted)] opacity-82">
+                      爱国 · 勤学 · 务实 · 奋进
+                    </p>
+                  )}
                 </div>
               ) : (
                 <>
-                  {/* 15s Silent Electronic Counselor Conversational Opener (never mixed into /api/chat history) */}
+                  {/* Top frosted institutional context pill */}
+                  <div className="flex justify-center pt-1">
+                    <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-glass-card)] px-3.5 py-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] shadow-[var(--shadow-card)] backdrop-blur-md">
+                      <SuepMonogram
+                        size={18}
+                        variant="standard"
+                        universityName={college.universityName}
+                        className="shrink-0"
+                      />
+                      <span className="truncate">
+                        {college.universityName} · {college.collegeName} · {cohort}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 15s Electronic Counselor Conversational Opener (never mixed into /api/chat history) */}
                   {openerSnapshot && openerStage !== 'idle' && (
-                    <div className="space-y-4">
-                      <div className="pt-1 text-center text-xs text-[var(--text-muted)]">
-                        {college.universityName} · {college.collegeName}
+                    <article
+                      data-counselor-opener="true"
+                      className="counselor-opener-fade rounded-[20px] rounded-tl-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-4 shadow-[var(--shadow-card)] sm:rounded-[22px] sm:rounded-tl-[6px] sm:px-5 sm:py-4.5"
+                    >
+                      <div className="mb-3 flex items-center gap-2.5">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E4BE74]/45 bg-gradient-to-br from-[#004799] to-[#002859] shadow-[0_3px_8px_rgba(0,38,84,0.22)]">
+                          <SuepMonogram
+                            size={22}
+                            variant="reversed"
+                            universityName={college.universityName}
+                          />
+                        </div>
+                        <div className="flex min-w-0 flex-col leading-snug">
+                          <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                            {openerSnapshot.roleLabel}
+                          </span>
+                          <span className="truncate text-[11.5px] text-[var(--text-muted)]">
+                            {isSuep
+                              ? `杨浦 / 临港校园事务 · ${college.collegeName}`
+                              : college.collegeName}
+                          </span>
+                        </div>
                       </div>
 
-                      <article
-                        data-counselor-opener="true"
-                        className="counselor-opener-fade rounded-[20px] rounded-bl-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-card)] sm:px-5 sm:py-4"
-                      >
-                        <div className="mb-2 flex items-center gap-2 text-xs font-medium text-[var(--text-muted)]">
+                      {openerStage === 'typing' ? (
+                        <div
+                          role="status"
+                          aria-label="电子辅导员正在输入"
+                          className="flex items-center gap-1.5 py-2.5 pl-0.5"
+                        >
                           <span
-                            className="h-2 w-2 rounded-full bg-[var(--accent)]"
-                            aria-hidden="true"
+                            className="counselor-typing-dot h-[7px] w-[7px] rounded-full bg-[var(--accent)]"
+                            style={{ animationDelay: '0ms' }}
                           />
-                          <span>{openerSnapshot.roleLabel}</span>
+                          <span
+                            className="counselor-typing-dot h-[7px] w-[7px] rounded-full bg-[var(--accent)]"
+                            style={{ animationDelay: '150ms' }}
+                          />
+                          <span
+                            className="counselor-typing-dot h-[7px] w-[7px] rounded-full bg-[var(--accent)]"
+                            style={{ animationDelay: '300ms' }}
+                          />
                         </div>
-
-                        {openerStage === 'typing' ? (
-                          <div
-                            role="status"
-                            aria-label="电子辅导员正在输入"
-                            className="flex items-center gap-1.5 py-2"
-                          >
-                            <span
-                              className="counselor-typing-dot h-2 w-2 rounded-full bg-[var(--text-muted)]"
-                              style={{ animationDelay: '0ms' }}
-                            />
-                            <span
-                              className="counselor-typing-dot h-2 w-2 rounded-full bg-[var(--text-muted)]"
-                              style={{ animationDelay: '150ms' }}
-                            />
-                            <span
-                              className="counselor-typing-dot h-2 w-2 rounded-full bg-[var(--text-muted)]"
-                              style={{ animationDelay: '300ms' }}
-                            />
-                          </div>
-                        ) : (
-                          <div key={openerRefreshKey} className="counselor-opener-fade">
-                            <p className="text-[15px] leading-relaxed text-[var(--text-primary)]">
-                              {displayedOpenerGreeting}
-                              {openerStage === 'streaming' && (
-                                <span className="streaming-cursor" aria-hidden="true" />
-                              )}
-                            </p>
-
-                            {openerStage === 'ready' && (
-                              <>
-                                <div className="counselor-opener-fade mt-3 space-y-1">
-                                  {openerSnapshot.prompts.map((prompt) => (
-                                    <button
-                                      key={prompt}
-                                      type="button"
-                                      disabled={loading}
-                                      onClick={() => handleSend(prompt)}
-                                      className="group flex min-h-[42px] w-full items-center justify-between gap-3 rounded-r-xl rounded-l-[4px] py-2 pr-2.5 pl-3 text-left transition hover:bg-[var(--accent-soft)] active:scale-[0.995] disabled:pointer-events-none disabled:opacity-50"
-                                    >
-                                      <span className="flex min-w-0 items-stretch gap-2.5">
-                                        <span
-                                          className="my-0.5 w-[2.5px] shrink-0 rounded-full bg-[var(--accent)]/40 transition-colors group-hover:bg-[var(--accent)]"
-                                          aria-hidden="true"
-                                        />
-                                        <span className="text-[14.5px] leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
-                                          “{prompt}”
-                                        </span>
-                                      </span>
-                                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)] opacity-50 transition group-hover:translate-x-0.5 group-hover:text-[var(--accent)] group-hover:opacity-100" />
-                                    </button>
-                                  ))}
-                                </div>
-
-                                <p className="counselor-opener-fade mt-3 text-[13px] leading-relaxed text-[var(--text-muted)]">
-                                  {openerSnapshot.closingLine}
-                                </p>
-                              </>
+                      ) : (
+                        <div key={openerRefreshKey} className="counselor-opener-fade">
+                          <p className="text-[15px] leading-relaxed text-[var(--text-primary)]">
+                            {displayedOpenerGreeting}
+                            {openerStage === 'streaming' && (
+                              <span className="streaming-cursor" aria-hidden="true" />
                             )}
-                          </div>
-                        )}
-                      </article>
-                    </div>
+                          </p>
+
+                          {openerStage === 'ready' && (
+                            <>
+                              {/* 3 Inset Grouped Clickable Prompt Rows */}
+                              <div className="counselor-opener-fade mt-3.5 divide-y divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/75">
+                                {openerSnapshot.prompts.map((prompt, index) => (
+                                  <button
+                                    key={prompt}
+                                    type="button"
+                                    disabled={loading}
+                                    onClick={() => handleSend(prompt)}
+                                    className="group flex min-h-[46px] w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition hover:bg-[var(--accent-soft)] active:scale-[0.995] disabled:pointer-events-none disabled:opacity-50"
+                                  >
+                                    <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                                      <span className="tnum inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[11px] font-bold text-[var(--accent)]">
+                                        {String(index + 1).padStart(2, '0')}
+                                      </span>
+                                      <span className="text-[14.5px] leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+                                        {prompt}
+                                      </span>
+                                    </span>
+                                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)] opacity-55 transition group-hover:translate-x-0.5 group-hover:text-[var(--accent)] group-hover:opacity-100" />
+                                  </button>
+                                ))}
+                              </div>
+
+                              <p className="counselor-opener-fade mt-3 text-[13px] leading-relaxed text-[var(--text-muted)]">
+                                {openerSnapshot.closingLine}
+                              </p>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </article>
                   )}
 
                   {/* Clean Student Messages Stream: Highlights First -> Structured Text -> Related Matters */}
@@ -543,7 +700,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                           ref={isLatestUserTurn ? latestTurnRef : undefined}
                           className="flex justify-end"
                         >
-                          <div className="max-w-[85%] rounded-[20px] rounded-br-[6px] bg-[var(--accent)] px-4 py-2.5 text-[15px] leading-relaxed text-[var(--accent-text)] shadow-[var(--shadow-card)] sm:max-w-[78%]">
+                          <div className="max-w-[85%] rounded-[20px] rounded-br-[6px] bg-[var(--accent-solid,var(--accent))] px-4 py-2.5 text-[15px] leading-relaxed text-[var(--accent-text)] shadow-[var(--shadow-card)] sm:max-w-[78%]">
                             {msg.content}
                           </div>
                         </div>
@@ -693,9 +850,9 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
             </div>
           </div>
 
-          {/* Bottom Clean Composer */}
-          <div className="pb-safe shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-glass)] px-3.5 pt-2.5 backdrop-blur-xl sm:px-6">
-            <div className="mx-auto max-w-2xl space-y-2">
+          {/* Bottom Floating Capsule Composer + Quiet Office Caption */}
+          <div className="pb-safe relative z-10 shrink-0 bg-gradient-to-t from-[var(--bg-canvas)] via-[var(--bg-canvas)]/95 to-transparent px-3.5 pt-3 sm:px-6 sm:pt-3.5">
+            <div className="mx-auto max-w-[680px] space-y-2">
               {errorBanner && (
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-text)]">
                   <span className="min-w-0 flex-1 truncate">{errorBanner}</span>
@@ -717,6 +874,12 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 loading={loading}
                 variant="student"
               />
+
+              {composerCaption && (
+                <p className="truncate px-2 text-center text-[11px] text-[var(--text-muted)] sm:text-[11.5px]">
+                  {composerCaption}
+                </p>
+              )}
             </div>
           </div>
         </section>

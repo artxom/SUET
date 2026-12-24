@@ -1,13 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
-  Building2,
   CheckCircle2,
   Clapperboard,
   Cpu,
   FileText,
   Home,
-  KeyRound,
   Lock,
   LogOut,
   Monitor,
@@ -58,6 +56,7 @@ import { VerifiedQATab } from './admin/VerifiedQATab';
 import { AuditLogsTab } from './admin/AuditLogsTab';
 import { FormLedgerTab } from './admin/FormLedgerTab';
 import { CollegeSettingsTab } from './admin/CollegeSettingsTab';
+import { isSuepUniversity, SuepCrest, SuepMonogram } from './brand/SuepBrandGraphics';
 
 export interface AdminWorkbenchProps {
   college: CollegeConfig;
@@ -521,17 +520,31 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
   const renderSidebarContent = (showCloseButton: boolean) => (
     <div className="flex h-full flex-col">
       {/* Sidebar Top Brand Block */}
-      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4">
+      <div className="flex min-h-[60px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-gradient-to-r from-[#003a75]/[0.08] via-transparent to-transparent px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-text)]">
-            <Building2 className="h-4 w-4" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e4be74]/45 bg-gradient-to-br from-[#004799] to-[#002859] shadow-xs">
+            <SuepMonogram
+              size={32}
+              variant="reversed"
+              universityName={college.universityName}
+            />
           </div>
           <div className="min-w-0">
-            <div className="truncate text-[13px] font-semibold leading-tight text-[var(--text-primary)]">
-              {college.collegeName || college.universityName}
+            <div
+              title={college.universityName}
+              className="font-suep-serif truncate text-[13.5px] font-semibold leading-tight tracking-[0.04em] text-[var(--text-primary)]"
+            >
+              {college.universityName}
             </div>
-            <div className="mt-0.5 truncate text-[11px] leading-tight text-[var(--text-muted)]">
-              辅导员管理后台
+            <div
+              title={
+                college.collegeName
+                  ? `${college.collegeName} · 辅导员工作台`
+                  : '辅导员工作台'
+              }
+              className="mt-0.5 truncate text-[10.5px] leading-tight text-[var(--text-muted)]"
+            >
+              {college.collegeName ? `${college.collegeName} · 辅导员工作台` : '辅导员工作台'}
             </div>
           </div>
         </div>
@@ -707,68 +720,89 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
       <div className="flex h-full w-full items-center justify-center bg-[var(--bg-canvas)] px-4">
         <form
           onSubmit={handleUnlockSubmit}
-          className="w-full max-w-sm space-y-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-elevated)]"
+          className="w-full max-w-sm overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-elevated)]"
         >
-          <div className="flex flex-col items-center text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
-              <KeyRound className="h-5 w-5" />
+          {/* SUEP Deep-Blue Top Accent Bar */}
+          <div
+            className="h-1.5 w-full bg-gradient-to-r from-[#002857] via-[#004c97] to-[#0e7c9e]"
+            aria-hidden="true"
+          />
+
+          <div className="space-y-5 p-6">
+            <div className="flex flex-col items-center text-center">
+              <div className="suep-medallion-ring flex h-[80px] w-[80px] items-center justify-center rounded-full">
+                <SuepCrest
+                  size={64}
+                  variant="reversed"
+                  universityName={college.universityName}
+                />
+              </div>
+              <div className="font-suep-serif mt-4 text-[17px] font-bold tracking-[0.12em] text-[var(--text-primary)]">
+                {college.universityName}
+              </div>
+              {isSuepUniversity(college.universityName) && (
+                <div
+                  className="mt-2 h-[1.5px] w-11 rounded-full bg-gradient-to-r from-transparent via-[#b4843e] to-transparent opacity-80"
+                  aria-hidden="true"
+                />
+              )}
+              <h1 className="mt-2 text-sm font-semibold text-[var(--text-primary)]">
+                {college.collegeName ? `${college.collegeName} · 辅导员工作台` : '辅导员管理后台'}
+              </h1>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                请输入访问口令解锁管理工作台
+              </p>
             </div>
-            <h1 className="mt-3.5 text-base font-semibold text-[var(--text-primary)]">
-              辅导员管理后台
-            </h1>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
-              请输入访问口令解锁管理工作台
-            </p>
+
+            {authError && (
+              <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2 text-xs text-[var(--status-danger-text)]">
+                {authError}
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="admin-password-input" className="sr-only">
+                后台访问口令
+              </label>
+              <input
+                id="admin-password-input"
+                type="password"
+                autoFocus
+                autoComplete="current-password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="输入管理员口令"
+                className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={unlocking}
+              className="flex h-10 w-full items-center justify-center rounded-xl bg-[var(--accent-solid,var(--accent))] text-sm font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            >
+              {unlocking ? '验证中...' : '解锁后台'}
+            </button>
+
+            {onNavigate && (
+              <div className="flex items-center justify-center gap-4 pt-1 text-xs text-[var(--text-muted)]">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('home')}
+                  className="transition hover:text-[var(--text-primary)]"
+                >
+                  返回入口首页
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('student')}
+                  className="transition hover:text-[var(--text-primary)]"
+                >
+                  前往学生端
+                </button>
+              </div>
+            )}
           </div>
-
-          {authError && (
-            <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2 text-xs text-[var(--status-danger-text)]">
-              {authError}
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="admin-password-input" className="sr-only">
-              后台访问口令
-            </label>
-            <input
-              id="admin-password-input"
-              type="password"
-              autoFocus
-              autoComplete="current-password"
-              value={passwordInput}
-              onChange={(e) => setPasswordInput(e.target.value)}
-              placeholder="输入管理员口令"
-              className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={unlocking}
-            className="flex h-10 w-full items-center justify-center rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
-          >
-            {unlocking ? '验证中...' : '解锁后台'}
-          </button>
-
-          {onNavigate && (
-            <div className="flex items-center justify-center gap-4 pt-1 text-xs text-[var(--text-muted)]">
-              <button
-                type="button"
-                onClick={() => onNavigate('home')}
-                className="transition hover:text-[var(--text-primary)]"
-              >
-                返回入口首页
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('student')}
-                className="transition hover:text-[var(--text-primary)]"
-              >
-                前往学生端
-              </button>
-            </div>
-          )}
         </form>
       </div>
     );
