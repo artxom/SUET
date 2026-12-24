@@ -609,6 +609,9 @@ describe('Live LLM Semantic Scoping, SSE Ordering & Verified QA Protection', () 
     const finalResp: ChatResponse = doneEv.response;
     expect(finalResp.structuredAnswer?.summary).toContain('一网通办');
     expect(finalResp.structuredAnswer?.steps?.length).toBe(2);
+    for (const step of finalResp.structuredAnswer?.steps ?? []) {
+      expect(step.title).not.toMatch(/^(?:步骤|要点)\s*\d+/);
+    }
     expect(finalResp.focusTopic?.matterId).toBe('senior-enrollment-cert');
   });
 

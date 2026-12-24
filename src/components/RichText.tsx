@@ -161,6 +161,7 @@ export const RichText: React.FC<RichTextProps> = ({
     >
       {lines.map((rawLine, idx) => {
         const line = rawLine.trim();
+        const leadingSpaces = rawLine.length - rawLine.trimStart().length;
         const isLast = idx === lastNonEmptyIdx;
 
         if (!line) {
@@ -171,7 +172,7 @@ export const RichText: React.FC<RichTextProps> = ({
           return <hr key={idx} className="my-2.5 border-[var(--border-subtle)]" />;
         }
 
-        const headingMatch = line.match(/^(#{1,3})\s+(.*)$/);
+        const headingMatch = line.match(/^(#{1,4})\s+(.*)$/);
         if (headingMatch) {
           const level = headingMatch[1].length;
           const headingSize =
@@ -179,7 +180,9 @@ export const RichText: React.FC<RichTextProps> = ({
               ? 'text-[16.5px] font-semibold'
               : level === 2
                 ? 'text-[15.5px] font-semibold'
-                : 'text-[15px] font-semibold';
+                : level === 3
+                  ? 'text-[15px] font-semibold'
+                  : 'text-[14.5px] font-semibold';
           return (
             <div
               key={idx}
@@ -211,9 +214,16 @@ export const RichText: React.FC<RichTextProps> = ({
 
         if (/^[-*•▪]\s+/.test(line)) {
           const body = line.replace(/^[-*•▪]\s+/, '');
+          const isNested = leadingSpaces >= 2;
           return (
-            <div key={idx} className="flex items-start gap-2.5 pl-0.5">
-              <span className="mt-[10px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--text-muted)]" />
+            <div key={idx} className={`flex items-start gap-2.5 ${isNested ? 'pl-5' : 'pl-0.5'}`}>
+              <span
+                className={
+                  isNested
+                    ? 'mt-[10px] h-1.5 w-1.5 shrink-0 rounded-full border border-[var(--text-muted)]'
+                    : 'mt-[10px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--text-muted)]'
+                }
+              />
               <span className="min-w-0 flex-1">
                 {renderInlineTokens(body, onCitationClick)}
                 {isLast && cursor}
@@ -237,12 +247,12 @@ export const RichText: React.FC<RichTextProps> = ({
           );
         }
 
-        const numMatch = line.match(/^(\d+[.)、])\s*(.*)$/);
+        const numMatch = line.match(/^(\d+[.)）、])\s*(.*)$/);
         if (numMatch) {
           return (
             <div key={idx} className="flex items-start gap-2.5 pl-0.5">
               <span className="tnum mt-0.5 inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] px-1 text-[11.5px] font-semibold text-[var(--accent)]">
-                {numMatch[1].replace(/[.)、]$/, '')}
+                {numMatch[1].replace(/[.)）、]$/, '')}
               </span>
               <span className="min-w-0 flex-1">
                 {renderInlineTokens(numMatch[2], onCitationClick)}

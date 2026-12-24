@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-24
+
+### Fixed
+
+- **消除结构化回答中“步骤 5 / 步骤 6 / 要点 1”等机械占位标题与内容截断**：
+  - `server/modules/rag/answerOrganizer.ts` 重构列表条目解析（`parseListItemToStep`、`parseStepsFromClauseText` 与 `extractStructuredAnswerFromLiveLlm`）：当列表项不含独立小标题时置 `title: ""` 并保留完整正文，不再合成“步骤 N”“要点 N”或 18 字截断重复标题；自动剥离模型自带的“步骤 N / 第一步”冗余前缀；冒号切分保护时刻（如 `23:30`）、URL（`https://`）、未闭合括号与行首连续加粗日期，避免误拆句子；缩进子条目与续行说明归并至父条目，列表后的收尾段落保留至 `extraMarkdown`，遇到多章节小标题、代码块、表格或穿插段落时完整保留原生 Markdown 结构不拍平重排。
+  - `server/modules/rag/index.ts` 在线 `campus_guidance`（求职指导、模拟面试、情绪支持与校情介绍等）回复直接保留自然 Markdown 排版，不再强行套用“办理步骤”卡片，消除流式结束时的排版跳变与段落丢失；离线 `campusGuidance.ts` 7 类指引与非流程规章条目通过 `StructuredAnswer.stepsLabel` / `stepsUnit`（`shared/types.ts`）呈现贴合场景的区块标题（如「当下建议 · 3 条」「简历优化要点 · 3 条」「核心要点 · 3 条」）。
+  - `src/components/chat/StructuredAnswerBody.tsx` 增加前端防占位渲染兜底，自动隐藏空标题及纯占位标题（如 `步骤 5`、`要点 1`），让无独立小标题的条目直接与圆形序号对齐呈现；`src/components/RichText.tsx` 补齐四级标题（`####`）、缩进二级列表与全角括号编号支持；`server/modules/mediaGuides/index.ts` 离线导览草稿移除冗余 `步骤 N：` 标题前缀。
+- **回归测试扩充至 17 套 183 项**：
+  - 新增 `tests/answer-formatting.test.ts`（7 项）并增强 `tests/matter-scoping.test.ts` 断言，覆盖在线 `campus_guidance` 情绪/求职回复、无标题列表项、嵌套子条目、时刻/URL 冒号保护、多章节原生保留、全量活跃种子条款扫描、前端 SSR 防占位渲染与离线导览草稿生成。
+
 ## [1.9.0] - 2026-12-24
 
 ### Added

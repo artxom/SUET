@@ -327,7 +327,13 @@ export function synthesizeOfflineCampusGuidance(params: {
 
       return {
         markdownAnswer,
-        structuredAnswer: { summary, steps, notes },
+        structuredAnswer: {
+          summary,
+          steps,
+          stepsLabel: '简历优化要点',
+          stepsUnit: '条',
+          notes,
+        },
         relatedMatters: [
           {
             id: 'rel-guidance-mock-interview',
@@ -385,7 +391,12 @@ export function synthesizeOfflineCampusGuidance(params: {
 
         return {
           markdownAnswer,
-          structuredAnswer: { summary, steps },
+          structuredAnswer: {
+            summary,
+            steps,
+            stepsLabel: '面试环节',
+            stepsUnit: '项',
+          },
           relatedMatters: [
             {
               id: 'rel-guidance-interview-tips',
@@ -439,7 +450,13 @@ export function synthesizeOfflineCampusGuidance(params: {
 
       return {
         markdownAnswer,
-        structuredAnswer: { summary, steps, notes },
+        structuredAnswer: {
+          summary,
+          steps,
+          stepsLabel: '面试环节',
+          stepsUnit: '项',
+          notes,
+        },
         relatedMatters: [
           {
             id: 'rel-guidance-tips',
@@ -486,7 +503,12 @@ export function synthesizeOfflineCampusGuidance(params: {
 
       return {
         markdownAnswer,
-        structuredAnswer: { summary, steps },
+        structuredAnswer: {
+          summary,
+          steps,
+          stepsLabel: '备考与面试要点',
+          stepsUnit: '条',
+        },
         relatedMatters: [
           {
             id: 'rel-guidance-mock',
@@ -538,7 +560,13 @@ export function synthesizeOfflineCampusGuidance(params: {
 
       return {
         markdownAnswer,
-        structuredAnswer: { summary, steps, notes },
+        structuredAnswer: {
+          summary,
+          steps,
+          stepsLabel: '入学准备要点',
+          stepsUnit: '条',
+          notes,
+        },
         relatedMatters: [
           {
             id: 'rel-guidance-dorm-curfew',
@@ -597,7 +625,13 @@ export function synthesizeOfflineCampusGuidance(params: {
 
       return {
         markdownAnswer,
-        structuredAnswer: { summary, steps, notes },
+        structuredAnswer: {
+          summary,
+          steps,
+          stepsLabel: '学校与学部概况',
+          stepsUnit: '项',
+          notes,
+        },
         relatedMatters: [
           {
             id: 'rel-guidance-freshman',
@@ -644,7 +678,12 @@ export function synthesizeOfflineCampusGuidance(params: {
 
       return {
         markdownAnswer,
-        structuredAnswer: { summary, steps },
+        structuredAnswer: {
+          summary,
+          steps,
+          stepsLabel: '成长规划建议',
+          stepsUnit: '条',
+        },
         relatedMatters: [
           {
             id: 'rel-guidance-resume-from-study',
@@ -693,7 +732,12 @@ export function synthesizeOfflineCampusGuidance(params: {
 
       return {
         markdownAnswer,
-        structuredAnswer: { summary, steps },
+        structuredAnswer: {
+          summary,
+          steps,
+          stepsLabel: '当下建议',
+          stepsUnit: '条',
+        },
         relatedMatters: [
           {
             id: 'rel-guidance-resume-support',

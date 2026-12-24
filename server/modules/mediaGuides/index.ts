@@ -639,9 +639,13 @@ function buildOfflineGuideDraft(
   } else {
     candidateLines.slice(0, 5).forEach((line, i) => {
       const cleanLine = line.replace(/^[0-9一二三四五六七八九十①②③④⑤]+[、.．)\s]+/, '').trim();
-      const splitIdx = cleanLine.search(/[：:。]/);
+      const splitIdx = cleanLine.search(/[：:。，,；;]/);
       const stepTitle =
-        splitIdx > 2 && splitIdx <= 24 ? cleanLine.slice(0, splitIdx) : `步骤 ${i + 1}：${cleanLine.slice(0, 18)}`;
+        splitIdx > 2 && splitIdx <= 24
+          ? cleanLine.slice(0, splitIdx).trim()
+          : cleanLine.length <= 22
+            ? cleanLine
+            : `${cleanLine.slice(0, 20).trim()}…`;
       steps.push({
         stepNo: i + 1,
         title: stepTitle,

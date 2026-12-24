@@ -41,7 +41,7 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
    - **Layer 2（本机私有保险箱）**：默认 `data/vault/`（`CAMPUS_VAULT_DIR`），保存加密表单归档 `submissions.json`、加密大模型配置 `llm-config.json`、加密云存储配置 `media-storage-config.json` 与本地密钥 `.vault.key`（均 `0o600`），`resetRuntime()` 不清除保险箱，严禁入库、严禁导出、严禁打包。
    - **Layer 3（运行期业务数据）**：默认 `data/runtime/`（`CAMPUS_RUNTIME_DIR`），保存 `college.json`、`policies.json`、`guides.json`、`verifiedQAs.json`、`audit-logs.json`、`llm-usage.json`、`model-pricing-cache.json` 及留档媒体 `media/`；全部 JSON 落盘使用同目录临时文件 + 原子 `renameSync`（含 `EPERM`/`EBUSY` 重试）及 UTF-8 编码。
 2. **数据协议版本锁定**：
-   - `APP_VERSION = "1.9.0"` 与 `DATA_SCHEMA_VERSION = "1.0.0"` 在 `server/core/version.ts` 中独立维护。
+   - `APP_VERSION = "1.9.1"` 与 `DATA_SCHEMA_VERSION = "1.0.0"` 在 `server/core/version.ts` 中独立维护。
    - 常规功能或修复发版**严禁改动 `DATA_SCHEMA_VERSION`**；仅在存储结构发生不兼容变更时单独升级并提供幂等迁移。
 3. **密钥、网络、媒体与前端安全底线**：
    - `NODE_ENV=production` 下（非 `--smoke-test`），若 `PRIVACY_ENCRYPTION_SECRET` 缺失、短于 32 字符或仍为示例占位值，服务启动立即失败退出。
@@ -73,10 +73,10 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
 
 ## 6. 当前代码基线快照
 
-- **当前主干最新正式版本**：`v1.9.0`（`APP_VERSION = 1.9.0` / `DATA_SCHEMA_VERSION = 1.0.0`）
+- **当前主干最新正式版本**：`v1.9.1`（`APP_VERSION = 1.9.1` / `DATA_SCHEMA_VERSION = 1.0.0`）
 - **核心模块清单**：
   - 服务端底座：`server/core/{version,config,crypto,storage,llmClient,modelCatalog,mediaStorage,adminAuth,security}.ts`
   - 服务端业务：`server/modules/guardrails/{index,normalizer,mentalHealth}.ts`、`server/modules/{ingestion,privacyForms}/index.ts`、`server/modules/rag/{index,matterScoper,answerOrganizer,campusGuidance}.ts`、`server/modules/mediaGuides/{index,scoper}.ts`、`server/app.ts`、`server/index.ts`
   - 前端视图：`src/App.tsx`、`src/vite-env.d.ts`、`src/assets/brand/suep-crest-{white,red,blue}{,-sm}.png`、`src/hooks/useChatSession.ts`、`src/utils/{theme,chatHelpers,studentIdleNudge}.ts`、`src/components/brand/SuepBrandGraphics.tsx`、`PortalHomeView`、`src/components/student/StudentPortalView.tsx`、`src/components/debug/{DebugWorkbenchView,DebugScenarioRail,DebugInspectorPanel}.tsx`、`src/components/chat/{AnswerHighlightStrip,StructuredAnswerBody,RelatedMattersBar,AnswerAuxiliaryBlocks,MapPreviewModal,ChatComposer}.tsx`、`ThinkingTrace`、`CampusMapVisualizer`、`VideoGuideModal`、`CitationPanel`、`RichText`、`SecureFormModal`、`AdminWorkbench` + `src/components/admin/{PolicyGovernanceTab,PolicyImportDialog,MediaGuidesTab,MediaStorageDialog,LlmConfigTab,TokenBillingTab,VerifiedQATab,AuditLogsTab,FormLedgerTab,CollegeSettingsTab,ConfirmDialog}`
   - 工程与交付：`vitest.config.ts`、`deploy.sh`、`Dockerfile`、`docker-compose.yml`、`docker/{docker-entrypoint.sh,Caddyfile}`、`tools/package-release.mjs`、`.github/workflows/release.yml`
-- **自动化测试套件 (`tests/`，共 176 项全绿)**：`tests/guardrails.test.ts`（24）、`tests/suep-brand-ui.test.ts`（18）、`tests/theme-defaults.test.ts`（15）、`tests/matter-scoping.test.ts`（13）、`tests/rag-engine.test.ts`（12）、`tests/privacy-forms.test.ts`（11）、`tests/llm-and-billing.test.ts`（11）、`tests/architecture-guardrails.test.ts`（10）、`tests/deploy-script.test.ts`（10）、`tests/storage-and-api.test.ts`（9）、`tests/campus-guidance-safety.test.ts`（9）、`tests/media-guides.test.ts`（8）、`tests/dynamic-models-cdn-auth.test.ts`（7）、`tests/doc-ingestion.test.ts`（7）、`tests/student-idle-nudge.test.ts`（7）、`tests/verified-qa-crud.test.ts`（5）。
+- **自动化测试套件 (`tests/`，共 183 项全绿)**：`tests/guardrails.test.ts`（24）、`tests/suep-brand-ui.test.ts`（18）、`tests/theme-defaults.test.ts`（15）、`tests/matter-scoping.test.ts`（13）、`tests/rag-engine.test.ts`（12）、`tests/privacy-forms.test.ts`（11）、`tests/llm-and-billing.test.ts`（11）、`tests/architecture-guardrails.test.ts`（10）、`tests/deploy-script.test.ts`（10）、`tests/storage-and-api.test.ts`（9）、`tests/campus-guidance-safety.test.ts`（9）、`tests/media-guides.test.ts`（8）、`tests/answer-formatting.test.ts`（7）、`tests/dynamic-models-cdn-auth.test.ts`（7）、`tests/doc-ingestion.test.ts`（7）、`tests/student-idle-nudge.test.ts`（7）、`tests/verified-qa-crud.test.ts`（5）。
