@@ -11,9 +11,9 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
 - **项目名称与形态**：`campus-counselor-agent-h5`（上海电力大学**电气工程学部**新生/校园事务智能助手，默认目标部门名称固定为**「电气工程学部」**；PC 工作台 / 手机浏览器 / 微信 H5 自适应 Web 应用；TypeScript + React 19 + Vite 6 + Tailwind CSS 4 + Express 5 + Vercel AI SDK v7 + Node.js ESM）。
 - **发布产物**：干净的 Node.js 运行时压缩包 `release/campus-counselor-agent-h5-v<ver>.tar.gz` 与校验文件 `release/SHA256SUMS.txt`（不含 Dockerfile）。
 - **核心工程防线与能力**：
-  1. **防幻觉、单事项聚焦与强制溯源**：人工核准 QA 库具备最高匹配优先级（先于非校园闲聊拦截与规章检索，默认零 Token 逐字直出，可选开启模型润色）；未命中时执行现行条款检索与单事项聚焦（`matterScoper` / `answerOrganizer` / `mediaGuides/scoper` 自动锁定单事项、剥离同文档无关兄弟事项并将兄弟事项收纳为底部轻胶囊，显式多事项提问保留并集），在线模式下启用容错 LLM 语义路由并接收脱敏多轮上下文（最多 8 轮 / 1200 字）；置信度低于 `0.34` 或语义路由确认无依据时单句拒答并按需转接学工办联系方式；回答按「亮点在上、结构化文字在下」组织并附带可点击核验的条款原文与合规免责声明。
+  1. **防幻觉、单事项聚焦、校园通识放行与强制溯源**：人工核准 QA 库具备最高匹配优先级（先于非校园闲聊拦截与规章检索，默认零 Token 逐字直出，可选开启模型润色，后台支持完整增删改查）；未命中时执行现行条款检索与单事项聚焦（`matterScoper` / `answerOrganizer` / `mediaGuides/scoper` 自动锁定单事项、剥离无关兄弟事项并收纳为底部轻胶囊，显式多事项保留并集），对求职简历、模拟面试、校情介绍、新生适应等 7 类上电校园良性通识话题由 `campusGuidance` 放行作答，在线模式启用统一 LLM 语义安全与意图路由并接收脱敏多轮上下文（最多 8 轮 / 1200 字）；未入库具体政策细则或置信度低于 `0.34` 时单句拒答并按需转接学工办联系方式；回答按「亮点在上、结构化文字在下」组织并附带可点击核验的条款原文。
   2. **文档清洗与防过期治理**：制度文档强绑定适用年级、生效学年、归属部门与生效状态四维元数据；检索阶段硬过滤已归档及跨年级政策并回传被屏蔽旧规清单；内置红头文件清洗与条款切片流程，发布新版可关联归档旧版。
-  3. **前置与输出双层内容安全围栏**：前置围栏拆分为高危安全规则（`evaluateCriticalGuardrails`：心理危机 24 小时热线最高优先级、PII 泄露、提示词注入、涉政违规、诱导评价校领导）与延迟闲聊拦截（`evaluateOffTopicGuardrail`，让位于核准 QA）；非危机拒答采用干练单句回复；Live LLM 返回前再次经过 `evaluateOutputGuardrails` 复检，放行学院配置及制度原文中公示的官方办公/经办联系电话白名单，拦截事件脱敏落入安全审计日志。
+  3. **前置与输出双层内容安全围栏与双层心理关怀**：前置围栏经 `normalizer` 反混淆后分高危规则（`evaluateCriticalGuardrails`：7 类覆盖急性心理危机 24 小时热线最高优阻断、PII 泄露、提示词注入、涉政违规、违法犯罪 `illegal_crime`、双向涉校舆情）与延迟闲聊拦截（`evaluateOffTopicGuardrail`，让位于核准 QA 与校园通识）；`mentalHealth` 额外提供二层潜在困扰单轮/跨轮非阻断监测，前端展示温和支持卡片并后台静默写去重 `medium` 审计；Live LLM 返回前经 `evaluateOutputGuardrails` 复检，放行官方公开办公电话白名单，事件脱敏落入安全审计日志。
   4. **敏感隐私硬隔离表单与密钥保险箱**：对话中检出身份证号、银行卡号或敏感语境个人手机号时立即脱敏拦截，禁止送入模型，引导至独立原生 `<dialog>` 结构化表单；表单明文、后台配置的大模型 API Key 与对象存储 AK/SK 均采用 `AES-256-GCM`（`scrypt` 派生密钥 + 随机盐 + 随机 IV + AAD 绑定）加密落盘于 Layer 2 私有保险箱，后台仅展示脱敏字段与密钥掩码。
   5. **动态模型清单、多级自动计费与 CDN/外链视频导览**：基于 Vercel AI SDK v7（`ai` + `@ai-sdk/openai-compatible`）支持 `POST /api/chat/stream` SSE 思维链流式输出、官方 `/models` 实时拉取与过滤、多级自动计费单价匹配（API 原生 → 公开价目表缓存 + 内置国内 CNY/海外 USD 表 → 手动覆盖）与月度预算降级；内置上电《大四学年材料办理须知》导览与 2 条 720P 配音字幕视频，支持通用 S3 SigV4（OSS/COS/七牛/TOS/R2/MinIO）自动发布 + 本机留档（SHA-256）、生产禁止本机直传开关，以及外部 HTTPS 直链与 B 站安全内嵌（`player.bilibili.com`）。
 - **界面交互、公网部署与三端分流约定**：
@@ -41,7 +41,7 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
    - **Layer 2（本机私有保险箱）**：默认 `data/vault/`（`CAMPUS_VAULT_DIR`），保存加密表单归档 `submissions.json`、加密大模型配置 `llm-config.json`、加密云存储配置 `media-storage-config.json` 与本地密钥 `.vault.key`（均 `0o600`），`resetRuntime()` 不清除保险箱，严禁入库、严禁导出、严禁打包。
    - **Layer 3（运行期业务数据）**：默认 `data/runtime/`（`CAMPUS_RUNTIME_DIR`），保存 `college.json`、`policies.json`、`guides.json`、`verifiedQAs.json`、`audit-logs.json`、`llm-usage.json`、`model-pricing-cache.json` 及留档媒体 `media/`；全部 JSON 落盘使用同目录临时文件 + 原子 `renameSync`（含 `EPERM`/`EBUSY` 重试）及 UTF-8 编码。
 2. **数据协议版本锁定**：
-   - `APP_VERSION = "1.8.0"` 与 `DATA_SCHEMA_VERSION = "1.0.0"` 在 `server/core/version.ts` 中独立维护。
+   - `APP_VERSION = "1.9.0"` 与 `DATA_SCHEMA_VERSION = "1.0.0"` 在 `server/core/version.ts` 中独立维护。
    - 常规功能或修复发版**严禁改动 `DATA_SCHEMA_VERSION`**；仅在存储结构发生不兼容变更时单独升级并提供幂等迁移。
 3. **密钥、网络、媒体与前端安全底线**：
    - `NODE_ENV=production` 下（非 `--smoke-test`），若 `PRIVACY_ENCRYPTION_SECRET` 缺失、短于 32 字符或仍为示例占位值，服务启动立即失败退出。
@@ -73,10 +73,10 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
 
 ## 6. 当前代码基线快照
 
-- **当前主干最新正式版本**：`v1.8.0`（`APP_VERSION = 1.8.0` / `DATA_SCHEMA_VERSION = 1.0.0`）
+- **当前主干最新正式版本**：`v1.9.0`（`APP_VERSION = 1.9.0` / `DATA_SCHEMA_VERSION = 1.0.0`）
 - **核心模块清单**：
   - 服务端底座：`server/core/{version,config,crypto,storage,llmClient,modelCatalog,mediaStorage,adminAuth,security}.ts`
-  - 服务端业务：`server/modules/{guardrails,ingestion,privacyForms}/index.ts`、`server/modules/rag/{index,matterScoper,answerOrganizer}.ts`、`server/modules/mediaGuides/{index,scoper}.ts`、`server/app.ts`、`server/index.ts`
+  - 服务端业务：`server/modules/guardrails/{index,normalizer,mentalHealth}.ts`、`server/modules/{ingestion,privacyForms}/index.ts`、`server/modules/rag/{index,matterScoper,answerOrganizer,campusGuidance}.ts`、`server/modules/mediaGuides/{index,scoper}.ts`、`server/app.ts`、`server/index.ts`
   - 前端视图：`src/App.tsx`、`src/vite-env.d.ts`、`src/assets/brand/suep-crest-{white,red,blue}{,-sm}.png`、`src/hooks/useChatSession.ts`、`src/utils/{theme,chatHelpers,studentIdleNudge}.ts`、`src/components/brand/SuepBrandGraphics.tsx`、`PortalHomeView`、`src/components/student/StudentPortalView.tsx`、`src/components/debug/{DebugWorkbenchView,DebugScenarioRail,DebugInspectorPanel}.tsx`、`src/components/chat/{AnswerHighlightStrip,StructuredAnswerBody,RelatedMattersBar,AnswerAuxiliaryBlocks,MapPreviewModal,ChatComposer}.tsx`、`ThinkingTrace`、`CampusMapVisualizer`、`VideoGuideModal`、`CitationPanel`、`RichText`、`SecureFormModal`、`AdminWorkbench` + `src/components/admin/{PolicyGovernanceTab,PolicyImportDialog,MediaGuidesTab,MediaStorageDialog,LlmConfigTab,TokenBillingTab,VerifiedQATab,AuditLogsTab,FormLedgerTab,CollegeSettingsTab,ConfirmDialog}`
   - 工程与交付：`vitest.config.ts`、`deploy.sh`、`Dockerfile`、`docker-compose.yml`、`docker/{docker-entrypoint.sh,Caddyfile}`、`tools/package-release.mjs`、`.github/workflows/release.yml`
-- **自动化测试套件 (`tests/`，共 150 项全绿)**：`tests/guardrails.test.ts`（19）、`tests/theme-defaults.test.ts`（15）、`tests/matter-scoping.test.ts`（13）、`tests/rag-engine.test.ts`（12）、`tests/privacy-forms.test.ts`（11）、`tests/llm-and-billing.test.ts`（11）、`tests/suep-brand-ui.test.ts`（11）、`tests/architecture-guardrails.test.ts`（10）、`tests/deploy-script.test.ts`（10）、`tests/storage-and-api.test.ts`（9）、`tests/media-guides.test.ts`（8）、`tests/dynamic-models-cdn-auth.test.ts`（7）、`tests/doc-ingestion.test.ts`（7）、`tests/student-idle-nudge.test.ts`（7）。
+- **自动化测试套件 (`tests/`，共 176 项全绿)**：`tests/guardrails.test.ts`（24）、`tests/suep-brand-ui.test.ts`（18）、`tests/theme-defaults.test.ts`（15）、`tests/matter-scoping.test.ts`（13）、`tests/rag-engine.test.ts`（12）、`tests/privacy-forms.test.ts`（11）、`tests/llm-and-billing.test.ts`（11）、`tests/architecture-guardrails.test.ts`（10）、`tests/deploy-script.test.ts`（10）、`tests/storage-and-api.test.ts`（9）、`tests/campus-guidance-safety.test.ts`（9）、`tests/media-guides.test.ts`（8）、`tests/dynamic-models-cdn-auth.test.ts`（7）、`tests/doc-ingestion.test.ts`（7）、`tests/student-idle-nudge.test.ts`（7）、`tests/verified-qa-crud.test.ts`（5）。
