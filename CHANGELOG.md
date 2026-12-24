@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-24
+
+### Added
+
+- **上海电力大学官方校徽提取与品牌视觉组件层**：
+  - 从官方校徽原图无损抠图并生成 6 份透明索引 RGBA PNG 资产（`src/assets/brand/suep-crest-{white,blue,sky}{,-sm}.png`，含小尺寸光学加粗优化），同步新增 `src/vite-env.d.ts` 与 `index.html` 内联官方校徽 PNG 图标。
+  - 新增 `src/components/brand/SuepBrandGraphics.tsx`，导出 `isSuepUniversity`、`SuepCrest`、`SuepMonogram` 与 `SuepCampusSkyline`（内置桌面/移动端/横幅三套纯矢量杨浦致远楼 + 临港图文信息中心 + BIPV 天际线，全部 `<defs>` ID 由 React `useId()` 生成防冲突）；当配置为其他院校时自动回退至通用矢量学术盾徽，不泄露 SUEP 校名或校徽资产。
+- **品牌视觉与安全回归测试套件（`tests/suep-brand-ui.test.ts`，10 项）**：
+  - 覆盖院校判定与非 SUEP 兜底渲染、6 份校徽 PNG 魔数头与 SSR 输出、多实例 SVG `useId()` 唯一性、零外链/零危险 DOM 接口、四端统一接入、官方 PNG Favicon 与缩放可访问性、浅/深 SUEP 蓝 Token 以及学生端 0 秒纯净空屏守卫；全量测试扩充至 14 套 147 项。
+
+### Changed
+
+- **四端界面统一升级为上电深蓝视觉体系（方案 B「致远电光 · 校园画卷版」）**：
+  - 升级 `src/index.css` 与 `src/utils/theme.ts` 语义色板：浅色主色升级为上电蓝 `#004C97`（画布 `#F4F6FA`、点缀青 `#0E7C9E` / 黄铜 `#B4843E`），深色主色升级为 `#4DA3FF` / 实体按钮 `#0D5BB8`（深海蓝画布 `#080D16`、卡片 `#101726`），同步提供 `.suep-header-b`、`.suep-canopy-b`、`.suep-home-masthead-b`、`.suep-medallion-ring`、`.suep-composer-capsule`、`.suep-crest-{light,dark}-only` 与 `.font-suep-serif` 工具类。
+  - **入口首页（`PortalHomeView.tsx`）**：升级为深蓝全幅校园画卷横幅（官方校徽 + 双校区天际线 + 校训与双校区标识）衔接三角色悬浮入口卡，主推学生端卡片强化顶部渐变边条与高对比主按钮。
+  - **正式学生端（`StudentPortalView.tsx` & `ChatComposer.tsx`）**：升级深蓝顶栏并压缩移动端间距（390px 窄屏在展示「新对话」按钮时完整显示「上海电力大学」不截断）；0 秒纯净空屏新增双校区天际线天幕与跨界官方校徽欢迎卡（继续严格隐藏预设题卡、思考轨迹与模型遥测）；15 秒电子辅导员破冰气泡与提问输入框同步接入官方校徽头像、编序提示行与胶囊浮层样式。
+  - **演示与调试台（`DebugWorkbenchView.tsx`）与辅导员后台（`AdminWorkbench.tsx`）**：统一接入深蓝顶栏、官方校徽徽章、衬线院校抬头及后台口令解锁页校徽卡片，保留全部 8 个管理页签、AI 理解链路检视器与默认主题策略。
+
 ## [1.6.1] - 2026-12-23
 
 ### Changed

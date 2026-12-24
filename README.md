@@ -1,4 +1,4 @@
-# 学院新生事务智能助手（`campus-counselor-agent-h5` v1.6.1）
+# 学院新生事务智能助手（`campus-counselor-agent-h5` v1.7.0）
 
 面向高校辅导员与学院微信公众号挂载场景的校园事务问答、流程导览与表单办理 Web 应用，适配 **PC 端工作台**、**主流手机浏览器**与**微信内置 H5**。服务端默认零配置运行离线现行条款检索，也可通过环境变量或辅导员后台热配置接入多厂商 OpenAI 兼容大模型（支持流式深度思考与 Token 计费统计）。
 
@@ -41,9 +41,9 @@
 
 ---
 
-## 三端分流门户、亮点置顶与 Apple HIG 界面设计（v1.2.0 – v1.6.1）
+## 三端分流门户、亮点置顶与 Apple HIG 界面设计（v1.2.0 – v1.7.0）
 
-应用默认打开 **入口首页（`#/`）**，按角色与终端物理解耦为三个独立视图，整体采用 Apple HIG 浅/深双色语义 Token，默认外观独立于操作系统深浅色偏好且零闪屏加载（首页、学生端、调试台默认浅色，辅导员管理后台默认深色，前后台手动切换分别持久化互不覆盖）：
+应用默认打开 **入口首页（`#/`）**，按角色与终端物理解耦为三个独立视图，整体采用面向上海电力大学定制的 Apple HIG 上电蓝浅/深双色语义 Token（浅色 `#004C97` / `#F4F6FA`、深色 `#4DA3FF` / `#080D16`），在首页、学生端、调试台与管理后台统一接入提取自官方原图的校徽 PNG 资产与杨浦/临港双校区纯矢量天际线（切换为其他院校名称时自动回退至通用矢量学术徽标）；默认外观独立于操作系统深浅色偏好且零闪屏加载（首页、学生端、调试台默认浅色，辅导员管理后台默认深色，前后台手动切换分别持久化互不覆盖）：
 
 1. **学生端（`#/student` · 最终上线正式版）**：由独立的 `StudentPortalView` 实现，优先适配手机浏览器与微信 H5；首次进入呈现 0 秒纯净空屏，前景静默停留 15 秒后基于 `/api/bootstrap` 现行政策零 Token 动态生成「电子辅导员」会话破冰气泡与 3 条年级高频问法（打字即取消、切页暂停计时）；回答正文采用「亮点在上（精剪章节视频、路线地图预览与关键事实速览条）、结构化文字在下（核心结论、办理步骤、可勾选材料清单与折叠注意事项）」与底部「相关事项」轻胶囊，支持视频打开自动跳转章节区间并过滤无覆盖视频，不暴露思考轨迹、模型状态、Token、费用、置信度或演示控件。
 2. **演示与调试台（`#/debug`）**：由独立的桌面三栏工作台 `DebugWorkbenchView` 实现，面向辅导员校对知识库与开发者联调；左侧内置单事项聚焦、多事项联动、版本治理与安全防线场景剧本，右侧「AI 理解链路检视器」实时呈现意图判定、主事项锁定与兄弟事项剥离、亮点裁剪统计、被过滤旧规、思考轨迹、置信度与 Token/费用遥测。
@@ -65,7 +65,9 @@
 ├── shared/
 │   └── types.ts              # 前后端共享 TypeScript 数据契约（含单事项聚焦与结构化回答契约）
 ├── src/
+│   ├── assets/brand/         # 提取自官方原图的 6 份无损透明校徽 PNG 资产（白/上电蓝/暗色亮蓝及小尺寸光学加粗版）
 │   ├── components/           # PortalHomeView、CampusMapVisualizer、VideoGuideModal、CitationPanel、RichText、SecureFormModal、ThinkingTrace、AdminWorkbench
+│   │   ├── brand/            # SuepBrandGraphics（官方校徽、通用院校矢量兜底与双校区矢量天际线）
 │   │   ├── student/          # 正式学生端视图（StudentPortalView）
 │   │   ├── debug/            # 桌面三栏演示与调试台（DebugWorkbenchView、DebugScenarioRail、DebugInspectorPanel）
 │   │   ├── chat/             # 共享回答组件（AnswerHighlightStrip、StructuredAnswerBody、RelatedMattersBar、AnswerAuxiliaryBlocks、MapPreviewModal、ChatComposer）
@@ -82,7 +84,7 @@
 ├── docker/                   # Docker 启动脚本与可选 Caddy 自动 HTTPS 反向代理配置
 ├── deploy.sh                 # Linux 一键交互式部署与运维脚本（补齐依赖、域名/HTTPS、升级与体检）
 ├── Dockerfile & docker-compose.yml # 容器编排文件（支持镜像加速参数与自动 HTTPS）
-├── tests/                    # Vitest 核心单测、API 集成测试与静态架构/安全守卫测试（13 套 137 项）
+├── tests/                    # Vitest 核心单测、API 集成测试与静态架构/安全守卫测试（14 套 147 项）
 ├── tools/
 │   └── package-release.mjs   # 干净运行时打包脚本与归档自检
 ├── .github/workflows/
@@ -206,6 +208,7 @@ npm run package
 
 | 版本 | 发布日期 | 数据协议版本 | 自动化测试 | 关键变更 |
 | :--- | :--- | :--- | :--- | :--- |
+| `v1.7.0` | 2026-12-24 | `1.0.0` | 147 项（14 套）全绿 | 统一四端（首页、学生端、调试台、管理后台）为上电深蓝视觉体系（方案 B）：提取官方校徽 PNG 资产（含小尺寸光学加粗与内联 PNG Favicon）并构建 `SuepBrandGraphics`（含杨浦/临港双校区纯矢量天际线及非 SUEP 通用矢量徽标兜底）；升级浅/深 SUEP 蓝语义 Token 与移动端 390px 防截断顶栏，保留 0 秒纯净空屏与 15 秒电子辅导员破冰；新增 `tests/suep-brand-ui.test.ts`（10 项），全量测试扩充至 14 套 147 项。 |
 | `v1.6.1` | 2026-12-23 | `1.0.0` | 137 项（13 套）全绿 | 学生端改版为 0 秒纯净空屏（移除首屏 2×2 预设题卡与静态视频列表）；新增 15 秒前景感知「电子辅导员」静默会话破冰（基于 `/api/bootstrap` 现行政策零 Token 按年级动态提取 3 条高频问法，打字即取消、切页暂停计时）；新增 `src/utils/studentIdleNudge.ts` 与 `tests/student-idle-nudge.test.ts`（7 项），全量测试扩充至 13 套 137 项。 |
 | `v1.6.0` | 2026-12-23 | `1.0.0` | 130 项（12 套）全绿 | 新增原子事项切分与单事项聚焦防发散引擎（`matterScoper`、`answerOrganizer`、`mediaGuides/scoper`）与导入自动提取原子元数据；物理解耦正式学生端（`StudentPortalView`）与三栏桌面调试台（`DebugWorkbenchView` + AI 理解链路检视器）；重构回答为「亮点在上、结构化文字在下」呈现并支持视频章节精准跳转与无覆盖剥离；新增 `tests/matter-scoping.test.ts`，测试扩充至 12 套 130 项。 |
 | `v1.5.0` | 2026-12-23 | `1.0.0` | 113 项（11 套）全绿 | 新增 Linux 一键交互式部署与运维脚本 `deploy.sh`（自动补齐 Docker / Node.js 22 / Caddy / Swap / 防火墙、支持国内镜像加速、域名绑定与自动 HTTPS、已有 Nginx SSE 零缓冲反代适配、DNS/端口冲突检测及 `./deploy.sh update` 无损更新）；增强 `Dockerfile` 与 `docker-compose.yml` 镜像源参数、反代回环绑定前缀与 `Asia/Shanghai` 时区默认配置。 |
