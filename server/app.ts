@@ -1900,6 +1900,115 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     }
   });
 
+  app.patch('/api/verified-qas/:id', adminAuth.requireAdmin, (req, res, next) => {
+    try {
+      const body = (
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+      ) as Record<string, unknown>;
+      const patch: Partial<Omit<VerifiedQA, 'id'>> = {};
+
+      if (body.question !== undefined) {
+        if (body.question === null) {
+          throw new AppError('标准问题不能为空', 400);
+        }
+        const question = assertOptionalString(body.question, '标准问题', MAX_QA_QUESTION_LENGTH);
+        if (!question) {
+          throw new AppError('标准问题不能为空', 400);
+        }
+        patch.question = question;
+      }
+
+      if (body.answer !== undefined) {
+        if (body.answer === null) {
+          throw new AppError('核准答案不能为空', 400);
+        }
+        const answer = assertOptionalString(body.answer, '核准答案', MAX_QA_ANSWER_LENGTH);
+        if (!answer) {
+          throw new AppError('核准答案不能为空', 400);
+        }
+        patch.answer = answer;
+      }
+
+      if (body.variants !== undefined) {
+        patch.variants = assertOptionalStringArray(body.variants, '相似问法', 20, 300) ?? [];
+      }
+
+      if (body.docTitle !== undefined) {
+        const docTitle = assertOptionalString(body.docTitle, '依据文档标题', MAX_SHORT_TEXT_LENGTH);
+        if (docTitle !== undefined) {
+          patch.docTitle = docTitle || '学院学工办人工核准细则';
+        }
+      }
+
+      if (body.docCode !== undefined) {
+        const docCode = assertOptionalString(body.docCode, '发文字号', 100);
+        if (docCode !== undefined) {
+          patch.docCode = docCode || '人工核准';
+        }
+      }
+
+      if (body.clauseNumber !== undefined) {
+        const clauseNumber = assertOptionalString(body.clauseNumber, '条款号', 100);
+        if (clauseNumber !== undefined) {
+          patch.clauseNumber = clauseNumber || '高频核准条款';
+        }
+      }
+
+      if (body.academicYear !== undefined) {
+        const academicYear = assertOptionalString(body.academicYear, '适用学年', 40);
+        if (academicYear !== undefined) {
+          patch.academicYear = academicYear || '2026-2027';
+        }
+      }
+
+      if (body.targetCohorts !== undefined) {
+        const parsedCohorts = assertOptionalStringArray(body.targetCohorts, '适用年级', 20, 64);
+        if (parsedCohorts !== undefined) {
+          patch.targetCohorts = parsedCohorts.length > 0 ? parsedCohorts : ['全年级'];
+        }
+      }
+
+      if (body.status !== undefined) {
+        if (body.status !== 'active' && body.status !== 'archived') {
+          throw new AppError('状态必须为 active 或 archived', 400);
+        }
+        patch.status = body.status;
+      }
+
+      if (body.suggestedFormId !== undefined) {
+        if (body.suggestedFormId === null) {
+          patch.suggestedFormId = '';
+        } else {
+          const suggestedFormId = assertOptionalString(body.suggestedFormId, '关联表单标识', 64);
+          if (suggestedFormId !== undefined) {
+            patch.suggestedFormId = suggestedFormId;
+          }
+        }
+      }
+
+      const qa = store.updateVerifiedQA(paramString(req.params.id), patch);
+      if (!qa) {
+        throw new AppError('未找到该校准 QA', 404);
+      }
+
+      res.json({ qa, status: buildSystemStatus() });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.delete('/api/verified-qas/:id', adminAuth.requireAdmin, (req, res, next) => {
+    try {
+      const removed = store.deleteVerifiedQA(paramString(req.params.id));
+      if (!removed) {
+        throw new AppError('未找到该校准 QA', 404);
+      }
+      res.json({ ok: true, status: buildSystemStatus() });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Security guardrail audit logs
   app.get('/api/audit-logs', adminAuth.requireAdmin, (_req, res) => {
     res.json({ logs: store.auditLogs });

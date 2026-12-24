@@ -141,10 +141,19 @@ export interface Citation {
 export type GuardrailCategory =
   | 'prompt_injection'
   | 'sensitive_politics'
+  | 'illegal_crime'
   | 'campus_reputation'
   | 'mental_health_care'
   | 'off_topic'
   | 'pii_in_chat';
+
+export interface MentalHealthAlert {
+  level: 'crisis' | 'concern';
+  title: string;
+  message: string;
+  reason?: string;
+  detectedBy?: 'rule_engine' | 'semantic_llm';
+}
 
 export interface GuardrailDecision {
   blocked: boolean;
@@ -153,12 +162,14 @@ export interface GuardrailDecision {
   reason?: string;
   safeReply?: string;
   suggestedFormId?: string;
+  mentalHealthAlert?: MentalHealthAlert;
 }
 
 export type ChatResponseMode =
   | 'verified_qa'
   | 'rag_grounded'
   | 'rag_llm'
+  | 'campus_guidance'
   | 'refusal_no_evidence'
   | 'guardrail_blocked'
   | 'pii_redirect';
@@ -421,6 +432,7 @@ export interface FocusTopic {
     | 'single_matter'
     | 'multi_matter_explicit'
     | 'policy_qa'
+    | 'campus_guidance'
     | 'verified_qa'
     | 'greeting'
     | 'refusal';
@@ -549,6 +561,7 @@ export type ChatStreamEvent =
       highlights?: AnswerHighlights;
       relatedMatters?: RelatedMatterSuggestion[];
       scopingTrace?: ScopingTrace;
+      mentalHealthAlert?: MentalHealthAlert;
     }
   | {
       type: 'reasoning_delta';
@@ -604,6 +617,7 @@ export interface ChatResponse {
   structuredAnswer?: StructuredAnswer;
   relatedMatters?: RelatedMatterSuggestion[];
   scopingTrace?: ScopingTrace;
+  mentalHealthAlert?: MentalHealthAlert;
 }
 
 // =============================

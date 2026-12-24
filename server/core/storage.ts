@@ -1443,6 +1443,110 @@ export class CampusStore {
     return updated;
   }
 
+  public updateVerifiedQA(
+    id: string,
+    patch: Partial<Omit<VerifiedQA, 'id'>>
+  ): VerifiedQA | undefined {
+    const idx = this.verifiedQAs.findIndex((q) => q.id === id);
+    if (idx === -1) return undefined;
+
+    const existing = this.verifiedQAs[idx];
+
+    const nextQuestion =
+      patch.question !== undefined
+        ? patch.question.trim() || existing.question
+        : existing.question;
+    const nextAnswer =
+      patch.answer !== undefined ? patch.answer.trim() || existing.answer : existing.answer;
+
+    const rawVariants = patch.variants !== undefined ? patch.variants : existing.variants;
+    const nextVariants = Array.from(
+      new Set(
+        rawVariants
+          .filter((v): v is string => typeof v === 'string')
+          .map((v) => v.trim())
+          .filter((v) => v.length > 0 && v !== nextQuestion)
+      )
+    );
+
+    const nextDocTitle =
+      patch.docTitle !== undefined
+        ? patch.docTitle.trim() || existing.docTitle
+        : existing.docTitle;
+    const nextDocCode =
+      patch.docCode !== undefined ? patch.docCode.trim() || existing.docCode : existing.docCode;
+    const nextClauseNumber =
+      patch.clauseNumber !== undefined
+        ? patch.clauseNumber.trim() || existing.clauseNumber
+        : existing.clauseNumber;
+    const nextAcademicYear =
+      patch.academicYear !== undefined
+        ? patch.academicYear.trim() || existing.academicYear
+        : existing.academicYear;
+
+    let nextTargetCohorts = [...existing.targetCohorts];
+    if (Array.isArray(patch.targetCohorts)) {
+      const cleanedCohorts = Array.from(
+        new Set(
+          patch.targetCohorts
+            .filter((c): c is string => typeof c === 'string')
+            .map((c) => c.trim())
+            .filter(Boolean)
+        )
+      );
+      nextTargetCohorts = cleanedCohorts.length > 0 ? cleanedCohorts : ['全年级'];
+    }
+
+    const nextStatus: DocumentStatus =
+      patch.status === 'active' || patch.status === 'archived' ? patch.status : existing.status;
+
+    let nextSuggestedFormId = existing.suggestedFormId;
+    if (patch.suggestedFormId !== undefined) {
+      const trimmedFormId = patch.suggestedFormId.trim();
+      nextSuggestedFormId = trimmedFormId || undefined;
+    }
+
+    const updated: VerifiedQA = {
+      ...existing,
+      id: existing.id,
+      docId: existing.docId,
+      question: nextQuestion,
+      variants: nextVariants,
+      answer: nextAnswer,
+      docTitle: nextDocTitle,
+      docCode: nextDocCode,
+      clauseNumber: nextClauseNumber,
+      academicYear: nextAcademicYear,
+      targetCohorts: nextTargetCohorts,
+      status: nextStatus,
+      updatedAt: new Date().toISOString(),
+    };
+    if (nextSuggestedFormId !== undefined) {
+      updated.suggestedFormId = nextSuggestedFormId;
+    } else {
+      delete updated.suggestedFormId;
+    }
+
+    const nextQAs = [...this.verifiedQAs];
+    nextQAs[idx] = updated;
+
+    writeJsonAtomic(path.join(this.runtimeDir, 'verifiedQAs.json'), nextQAs);
+    this.verifiedQAs = nextQAs;
+
+    return structuredClone(updated);
+  }
+
+  public deleteVerifiedQA(id: string): boolean {
+    const idx = this.verifiedQAs.findIndex((q) => q.id === id);
+    if (idx === -1) return false;
+
+    const nextQAs = this.verifiedQAs.filter((q) => q.id !== id);
+    writeJsonAtomic(path.join(this.runtimeDir, 'verifiedQAs.json'), nextQAs);
+    this.verifiedQAs = nextQAs;
+
+    return true;
+  }
+
   public updateCollegeConfig(patch: CollegeConfigPatch): CollegeConfig {
     const nextConfig: CollegeConfig = {
       ...this.collegeConfig,

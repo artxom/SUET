@@ -279,10 +279,10 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
             })}
           </section>
 
-          {/* Quiet 1-line office + university version footer */}
+          {/* Quiet 1-line institutional + university version footer */}
           <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-4 text-xs text-[var(--text-muted)]">
             <span>
-              {college.counselorContact.office} · {college.counselorContact.workingHours}
+              {college.collegeName} · {college.assistantName}
             </span>
             <span className="tnum">
               {college.universityName}

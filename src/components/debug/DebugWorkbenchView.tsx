@@ -297,6 +297,8 @@ export const DebugWorkbenchView: React.FC<DebugWorkbenchViewProps> = ({
       inspectedResponse?.llmProvider ?? inspectedMessage?.liveLlmProvider ?? status.llmProvider,
     usage: inspectedResponse?.usage,
     guardrail: inspectedResponse?.guardrail,
+    mentalHealthAlert:
+      inspectedResponse?.mentalHealthAlert ?? inspectedMessage?.liveMentalHealthAlert,
     focusTopic: inspectedResponse?.focusTopic ?? inspectedMessage?.liveFocusTopic,
     scopingTrace: inspectedResponse?.scopingTrace ?? inspectedMessage?.liveScopingTrace,
     citations: inspectedCitations,

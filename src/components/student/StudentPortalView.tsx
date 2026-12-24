@@ -4,7 +4,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  MapPin,
   RotateCcw,
 } from 'lucide-react';
 import type {
@@ -61,30 +60,6 @@ interface ActiveVideoState {
 }
 
 type OpenerStage = 'idle' | 'typing' | 'streaming' | 'ready';
-
-function formatConciseOfficeAnchor(office?: string): string {
-  const cleaned = (office ?? '').replace(/[（(][^）)]*[）)]/g, '').trim();
-  if (!cleaned) return '';
-  const campusMatch = cleaned.match(/^([\u4e00-\u9fa5]{2,4})校区\s*(.+)$/);
-  if (campusMatch) {
-    return `${campusMatch[1]} · ${campusMatch[2].trim()}`;
-  }
-  return cleaned;
-}
-
-function formatComposerOfficeCaption(contact?: CollegeConfig['counselorContact']): string {
-  const office = (contact?.office ?? '').replace(/[（(][^）)]*[）)]/g, '').trim();
-  const hoursRaw = (contact?.workingHours ?? '').replace(/[（(][^）)]*[）)]/g, '').trim();
-  const hoursClean = hoursRaw
-    .replace(/^固定/, '')
-    .replace(/每周/, '周')
-    .replace(/、/, '/')
-    .trim();
-  if (office && hoursClean) {
-    return `${office} · ${hoursClean}`;
-  }
-  return office || hoursClean;
-}
 
 export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   college,
@@ -147,15 +122,6 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   const hasInput = input.length > 0;
   const openerTriggered = openerStage !== 'idle';
   const isEmptyWelcome = !hasMessages && !openerTriggered;
-
-  const officeAnchor = useMemo(
-    () => formatConciseOfficeAnchor(college.counselorContact?.office),
-    [college.counselorContact?.office],
-  );
-  const composerCaption = useMemo(
-    () => formatComposerOfficeCaption(college.counselorContact),
-    [college.counselorContact],
-  );
 
   // 15s foreground idle timer (pauses in background tabs, cancels on input, fires at most once per empty session)
   useEffect(() => {
@@ -556,26 +522,11 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     </h2>
 
                     {/* Calm inset orientation capsule */}
-                    <div className="mt-4.5 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/80 px-3 py-2.5 text-[11.5px] text-[var(--text-secondary)] sm:flex-row sm:flex-wrap sm:gap-2.5 sm:px-3.5 sm:text-xs">
-                      <span className="inline-flex items-center justify-center gap-2">
-                        <span>{college.collegeName}</span>
-                        <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--accent)]">
-                          {cohort}
-                        </span>
+                    <div className="mt-4.5 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/80 px-3.5 py-2 text-[11.5px] text-[var(--text-secondary)] sm:px-4 sm:text-xs">
+                      <span>{college.collegeName}</span>
+                      <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--accent)]">
+                        {cohort}
                       </span>
-
-                      {officeAnchor && (
-                        <>
-                          <span
-                            className="hidden h-[3px] w-[3px] rounded-full bg-[var(--text-muted)]/45 sm:inline-block"
-                            aria-hidden="true"
-                          />
-                          <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
-                            <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span>{officeAnchor}</span>
-                          </span>
-                        </>
-                      )}
                     </div>
                   </div>
 
@@ -713,7 +664,16 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     const activeGuides = response?.matchedGuides ?? msg.liveMatchedGuides ?? [];
                     const activeCitations = response?.citations ?? msg.liveCitations ?? [];
                     const activeRelatedMatters = response?.relatedMatters ?? msg.liveRelatedMatters;
-                    const isCrisis = response?.guardrail?.category === 'mental_health_care';
+                    const activeMentalHealthAlert =
+                      response?.mentalHealthAlert ?? msg.liveMentalHealthAlert;
+                    const isCrisis =
+                      response?.guardrail?.category === 'mental_health_care' ||
+                      activeMentalHealthAlert?.level === 'crisis';
+                    const isCampusGuidance = response?.mode === 'campus_guidance';
+                    const isMentalSupportTurn =
+                      isCampusGuidance &&
+                      (activeMentalHealthAlert?.level === 'concern' ||
+                        response?.focusTopic?.matterId === 'campus-guidance-mental_support');
                     const isConciseRefusal =
                       !msg.isStreaming &&
                       Boolean(response) &&
@@ -721,10 +681,14 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                       (response?.mode === 'guardrail_blocked' ||
                         (response?.mode === 'refusal_no_evidence' &&
                           !response?.counselorFallback?.show));
+                    const resolvedDisclaimer = isCampusGuidance
+                      ? '以上建议仅供校园成长与求职参考；涉及具体校规与官方通知，请以学校最新正式文件为准。'
+                      : response?.disclaimer;
                     const showDisclaimer =
                       !msg.isStreaming &&
-                      Boolean(response?.disclaimer) &&
+                      Boolean(resolvedDisclaimer) &&
                       !isCrisis &&
+                      !isMentalSupportTurn &&
                       !isConciseRefusal;
                     const citationsOpen = Boolean(expandedCitationMsgIds[msg.id]);
                     const hasHighlightPayload = Boolean(
@@ -840,7 +804,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
                         {showDisclaimer && (
                           <p className="px-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
-                            {response?.disclaimer}
+                            {resolvedDisclaimer}
                           </p>
                         )}
                       </div>
@@ -851,7 +815,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
             </div>
           </div>
 
-          {/* Bottom Floating Capsule Composer + Quiet Office Caption */}
+          {/* Bottom Floating Capsule Composer */}
           <div className="pb-safe relative z-10 shrink-0 bg-gradient-to-t from-[var(--bg-canvas)] via-[var(--bg-canvas)]/95 to-transparent px-3.5 pt-3 sm:px-6 sm:pt-3.5">
             <div className="mx-auto max-w-[680px] space-y-2">
               {errorBanner && (
@@ -875,12 +839,6 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 loading={loading}
                 variant="student"
               />
-
-              {composerCaption && (
-                <p className="truncate px-2 text-center text-[11px] text-[var(--text-muted)] sm:text-[11.5px]">
-                  {composerCaption}
-                </p>
-              )}
             </div>
           </div>
         </section>

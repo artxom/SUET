@@ -204,6 +204,7 @@ export function useChatSession(options: UseChatSessionOptions) {
                   liveFilteredPolicies: res.filteredOutExpiredDocs ?? m.liveFilteredPolicies,
                   liveExpiredDocs: res.filteredOutExpiredDocs ?? m.liveExpiredDocs,
                   liveSuggestedForm: res.suggestedForm ?? m.liveSuggestedForm,
+                  liveMentalHealthAlert: res.mentalHealthAlert ?? m.liveMentalHealthAlert,
                   liveMode: res.mode,
                   liveLlmMode: res.llmMode,
                   liveLlmProvider: res.llmProvider,
@@ -215,6 +216,7 @@ export function useChatSession(options: UseChatSessionOptions) {
         if (
           res.mode === 'guardrail_blocked' ||
           res.mode === 'pii_redirect' ||
+          Boolean(res.mentalHealthAlert) ||
           (res.usage && res.usage.totalTokens > 0)
         ) {
           onRefreshStatusRef.current?.();
@@ -255,6 +257,7 @@ export function useChatSession(options: UseChatSessionOptions) {
                         liveHighlights: ev.highlights ?? m.liveHighlights,
                         liveRelatedMatters: ev.relatedMatters ?? m.liveRelatedMatters,
                         liveScopingTrace: ev.scopingTrace ?? m.liveScopingTrace,
+                        liveMentalHealthAlert: ev.mentalHealthAlert ?? m.liveMentalHealthAlert,
                       }
                     : m,
                 ),

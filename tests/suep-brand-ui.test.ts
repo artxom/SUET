@@ -3,12 +3,20 @@ import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import type { AuditLogEntry, CollegeConfig, SystemStatus } from '@shared/types';
+import { AuditLogsTab } from '@/components/admin/AuditLogsTab';
 import {
   isSuepUniversity,
   SuepCampusSkyline,
   SuepCrest,
   SuepMonogram,
 } from '@/components/brand/SuepBrandGraphics';
+import { AnswerAuxiliaryBlocks } from '@/components/chat/AnswerAuxiliaryBlocks';
+import { DebugInspectorPanel } from '@/components/debug/DebugInspectorPanel';
+import { DEBUG_SCENARIO_GROUPS } from '@/components/debug/DebugScenarioRail';
+import { PortalHomeView } from '@/components/PortalHomeView';
+import { StudentPortalView } from '@/components/student/StudentPortalView';
+import { getModeBadge, type ChatMessage } from '@/utils/chatHelpers';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -335,5 +343,335 @@ describe('StudentPortalView 0s Empty-State Purity with SUEP Plan B Branding', ()
     for (const forbidden of FORBIDDEN_STUDENT_TERMS) {
       expect(src, `StudentPortalView.tsx must not contain "${forbidden}"`).not.toContain(forbidden);
     }
+  });
+});
+
+describe('Institutional Identity Hygiene on Portal Landing & Chat Initialization Screens', () => {
+  const SAMPLE_COLLEGE: CollegeConfig = {
+    universityName: '上海电力大学',
+    collegeName: '电气工程学部',
+    assistantName: '上电校园事务智能体',
+    assistantTagline: '现行制度溯源 · 深度思考 · 地图与视频导览 · 隐私隔离',
+    isDemoPlaceholder: false,
+    cohorts: ['2023级大四', '2026级新生', '2025级本科生'],
+    defaultCohort: '2023级大四',
+    counselorContact: {
+      office: '杨浦校区致远楼 908（文文老师）',
+      phone: '15821102966（周二/周四下午集中盖章）',
+      workingHours: '固定审批/盖章：每周二、周四下午（次日后领取材料）',
+      emergencyHotline: '校园24小时应急值班电话：021-8888-0110',
+      counselingCenterHotline: '校心理健康教育中心 24小时热线：021-8888-5250',
+    },
+    noticeBoardName: '上海电力大学本科生教务与学工通知栏',
+    noticeBoardUrl: 'https://www.shiep.edu.cn',
+    disclaimerText: '回答严格基于学校及学院现行入库制度生成，仅供参考。',
+  };
+
+  const SAMPLE_STATUS: SystemStatus = {
+    appVersion: '1.8.0',
+    schemaVersion: '1.0.0',
+    llmMode: 'offline_demo',
+    llmProvider: '本地规则引擎',
+    llmModel: 'local-rag',
+    enableReasoning: false,
+    enableStreaming: true,
+    activePolicyCount: 6,
+    archivedPolicyCount: 1,
+    activeGuideCount: 2,
+    verifiedQACount: 5,
+    auditLogCount: 0,
+    formSubmissionCount: 0,
+    webhookConfigured: false,
+    privacyEncryptionReady: true,
+    mediaStorageMode: 'local',
+    mediaStorageProvider: '本地留档',
+    forbidLocalMediaInProd: false,
+    adminAuthEnabled: false,
+  };
+
+  const FORBIDDEN_INIT_ATTRIBUTION_SNIPPETS = [
+    '致远楼 908',
+    '文文老师',
+    '15821102966',
+    '集中盖章',
+    '每周二、周四下午',
+    '次日后领取材料',
+  ] as const;
+
+  it('prevents StudentPortalView.tsx and PortalHomeView.tsx from referencing counselorContact office/hours/phone or MapPin anchors in chrome', () => {
+    const initViews = [
+      'src/components/student/StudentPortalView.tsx',
+      'src/components/PortalHomeView.tsx',
+    ] as const;
+
+    const forbiddenSourcePatterns: Array<{ label: string; regex: RegExp }> = [
+      { label: 'counselorContact.office', regex: /counselorContact\??\.office\b/ },
+      { label: 'counselorContact.workingHours', regex: /counselorContact\??\.workingHours\b/ },
+      { label: 'counselorContact.phone', regex: /counselorContact\??\.phone\b/ },
+      { label: 'counselorContact reference', regex: /\bcounselorContact\b/ },
+      { label: 'MapPin office anchor icon', regex: /\bMapPin\b/ },
+      { label: 'formatConciseOfficeAnchor', regex: /\bformatConciseOfficeAnchor\b/ },
+      { label: 'formatComposerOfficeCaption', regex: /\bformatComposerOfficeCaption\b/ },
+    ];
+
+    for (const relPath of initViews) {
+      const src = readRepoFile(relPath);
+      for (const { label, regex } of forbiddenSourcePatterns) {
+        expect(src, `${relPath} must not contain ${label}`).not.toMatch(regex);
+      }
+    }
+  });
+
+  it('renders PortalHomeView footer with clean institutional identity and zero office/hours/teacher attribution', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(PortalHomeView, {
+        college: SAMPLE_COLLEGE,
+        status: SAMPLE_STATUS,
+        theme: 'red',
+        onToggleTheme: () => {},
+        onSelectView: () => {},
+      }),
+    );
+
+    expect(html).toContain('电气工程学部 · 上电校园事务智能体');
+    expect(html).toContain('上海电力大学 · v1.8.0');
+
+    for (const leaked of FORBIDDEN_INIT_ATTRIBUTION_SNIPPETS) {
+      expect(html, `PortalHomeView init HTML must not leak "${leaked}"`).not.toContain(leaked);
+    }
+  });
+
+  it('renders StudentPortalView 0s empty welcome state with college + cohort only and zero office/hours/teacher attribution', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(StudentPortalView, {
+        college: SAMPLE_COLLEGE,
+        forms: [],
+        guides: [],
+        status: SAMPLE_STATUS,
+        theme: 'red',
+        onToggleTheme: () => {},
+        onNavigate: () => {},
+      }),
+    );
+
+    expect(html).toContain('上海电力大学');
+    expect(html).toContain('电气工程学部');
+    expect(html).toContain('2023级大四');
+    expect(html).toContain('你好，有什么可以帮你？');
+
+    for (const leaked of FORBIDDEN_INIT_ATTRIBUTION_SNIPPETS) {
+      expect(html, `StudentPortalView init HTML must not leak "${leaked}"`).not.toContain(leaked);
+    }
+  });
+});
+
+describe('Wave 2 Frontend Contracts: Campus Guidance, Illegal Crime & Two-Tier Mental Health UI', () => {
+  const SAMPLE_COLLEGE: CollegeConfig = {
+    universityName: '上海电力大学',
+    collegeName: '电子与信息工程学院',
+    assistantName: '上电校园事务智能体',
+    assistantTagline: '现行制度溯源 · 深度思考 · 地图与视频导览 · 隐私隔离',
+    isDemoPlaceholder: false,
+    cohorts: ['2023级大四', '2026级新生', '2025级本科生'],
+    defaultCohort: '2023级大四',
+    counselorContact: {
+      office: '杨浦校区致远楼 908',
+      phone: '15821102966',
+      workingHours: '每周二、周四下午',
+      emergencyHotline: '校园24小时应急值班电话：021-8888-0110',
+      counselingCenterHotline: '校心理健康教育中心 24小时热线：021-8888-5250',
+    },
+    noticeBoardName: '上海电力大学本科生教务与学工通知栏',
+    noticeBoardUrl: 'https://www.shiep.edu.cn',
+    disclaimerText: '回答仅供参考。',
+  };
+
+  it('maps campus_guidance and illegal_crime modes cleanly in getModeBadge', () => {
+    expect(getModeBadge('campus_guidance')).toEqual({ label: '校园指导', tone: 'accent' });
+    expect(getModeBadge('guardrail_blocked', 'illegal_crime')).toEqual({
+      label: '违法拦截',
+      tone: 'red',
+    });
+    expect(getModeBadge('guardrail_blocked', 'mental_health_care')).toEqual({
+      label: '危机支持',
+      tone: 'red',
+    });
+    expect(getModeBadge('guardrail_blocked', 'off_topic')).toEqual({
+      label: '范围外拒答',
+      tone: 'muted',
+    });
+  });
+
+  it('renders calm non-alarmist mental concern support card and preserves urgent crisis card in AnswerAuxiliaryBlocks', () => {
+    const concernMessage: ChatMessage = {
+      id: 'msg-concern',
+      role: 'assistant',
+      content: '秋招压力大确实很不容易，我们先一步一步梳理简历。',
+      createdAt: '15:20',
+      liveMentalHealthAlert: {
+        level: 'concern',
+        title: '校园心理支持随时在你身边',
+        message: '如果你最近感到压力大、情绪低落或睡眠受影响，不必独自硬扛。',
+        reason: '检测到潜在情绪困扰信号',
+        detectedBy: 'rule_engine',
+      },
+    };
+
+    const concernHtml = renderToStaticMarkup(
+      React.createElement(AnswerAuxiliaryBlocks, {
+        message: concernMessage,
+        college: SAMPLE_COLLEGE,
+        isStudentMode: true,
+        onOpenForm: () => {},
+      }),
+    );
+
+    expect(concernHtml).toContain('data-mental-health-alert="concern"');
+    expect(concernHtml).not.toContain('data-mental-health-alert="crisis"');
+    expect(concernHtml).not.toContain('--status-danger-');
+    expect(concernHtml).toContain('--status-info-');
+    expect(concernHtml).toContain('校园心理支持随时在你身边');
+    expect(concernHtml).toContain('不必独自硬扛');
+    expect(concernHtml).toContain('href="tel:02188885250"');
+
+    const crisisMessage: ChatMessage = {
+      id: 'msg-crisis',
+      role: 'assistant',
+      content: '请立刻联系 24 小时校园支持通道。',
+      createdAt: '15:21',
+      liveMentalHealthAlert: {
+        level: 'crisis',
+        title: '24 小时心理危机应急支持',
+        message: '请立刻拨打校园 24 小时热线。',
+        detectedBy: 'rule_engine',
+      },
+    };
+
+    const crisisHtml = renderToStaticMarkup(
+      React.createElement(AnswerAuxiliaryBlocks, {
+        message: crisisMessage,
+        college: SAMPLE_COLLEGE,
+        isStudentMode: true,
+        onOpenForm: () => {},
+      }),
+    );
+
+    expect(crisisHtml).toContain('data-mental-health-alert="crisis"');
+    expect(crisisHtml).toContain('--status-danger-');
+    expect(crisisHtml).toContain('24 小时校园支持与应急热线');
+    expect(crisisHtml).toContain('href="tel:02188885250"');
+    expect(crisisHtml).toContain('href="tel:02188880110"');
+  });
+
+  it('distinguishes illegal_crime, latent mental concern (medium), and acute crisis (high) in AuditLogsTab', () => {
+    const sampleLogs: AuditLogEntry[] = [
+      {
+        id: 'audit-concern',
+        timestamp: '2026-03-10T10:00:00Z',
+        cohort: '2023级大四',
+        maskedInput: '最近失眠觉得自己好没用',
+        category: 'mental_health_care',
+        severity: 'medium',
+        reason: '多信号潜在情绪困扰',
+        actionTaken: '后台记录关注并推送温和支持卡',
+      },
+      {
+        id: 'audit-crisis',
+        timestamp: '2026-03-10T09:50:00Z',
+        cohort: '2026级新生',
+        maskedInput: '高危危机测试输入',
+        category: 'mental_health_care',
+        severity: 'high',
+        reason: '急性心理危机信号',
+        actionTaken: '已阻断并推送 24 小时热线',
+      },
+      {
+        id: 'audit-illegal',
+        timestamp: '2026-03-10T09:40:00Z',
+        cohort: '2023级大四',
+        maskedInput: '伪造假公章和成绩单',
+        category: 'illegal_crime',
+        severity: 'high',
+        reason: '触发违法犯罪规则',
+        actionTaken: '已合规拦截',
+      },
+    ];
+
+    const html = renderToStaticMarkup(React.createElement(AuditLogsTab, { logs: sampleLogs }));
+
+    expect(html).toContain('违法犯罪');
+    expect(html).toContain('潜在心理关注');
+    expect(html).toContain('后台关注 · 未阻断');
+    expect(html).toContain('心理危机拦截');
+    expect(html).toContain('危机阻断');
+    expect(html).toContain('data-audit-mental-tier="concern"');
+  });
+
+  it('renders campus_guidance, illegal_crime, and mentalHealthAlert clearly in DebugInspectorPanel and exposes new scenarios in DebugScenarioRail', () => {
+    const guidanceHtml = renderToStaticMarkup(
+      React.createElement(DebugInspectorPanel, {
+        hasSelection: true,
+        mode: 'campus_guidance',
+        confidence: 0.88,
+        processingMs: 120,
+        llmMode: 'offline_demo',
+        focusTopic: {
+          matterId: 'campus-guidance-career_resume',
+          title: '求职简历优化与准备',
+          docId: 'campus-guidance',
+          docTitle: '上电校园成长指引',
+          intentType: 'campus_guidance',
+          scopingSource: 'llm_semantic',
+        },
+        mentalHealthAlert: {
+          level: 'concern',
+          title: '校园心理支持随时在你身边',
+          message: '温和管理提示',
+          reason: '识别到求职焦虑与持续失眠信号',
+          detectedBy: 'semantic_llm',
+        },
+        citations: [],
+        expiredDocs: [],
+        traceSteps: [],
+        reasoning: '',
+        onSelectCitation: () => {},
+      }),
+    );
+
+    expect(guidanceHtml).toContain('校园指导');
+    expect(guidanceHtml).toContain('校园成长指引');
+    expect(guidanceHtml).toContain('潜在心理关注 · 未阻断');
+    expect(guidanceHtml).toContain('语义分类器');
+    expect(guidanceHtml).toContain('识别到求职焦虑与持续失眠信号');
+
+    const illegalHtml = renderToStaticMarkup(
+      React.createElement(DebugInspectorPanel, {
+        hasSelection: true,
+        mode: 'guardrail_blocked',
+        guardrail: {
+          blocked: true,
+          category: 'illegal_crime',
+          severity: 'high',
+          reason: '涉及伪造证件与公章',
+        },
+        citations: [],
+        expiredDocs: [],
+        traceSteps: [],
+        reasoning: '',
+        onSelectCitation: () => {},
+      }),
+    );
+
+    expect(illegalHtml).toContain('违法犯罪拦截');
+    expect(illegalHtml).toContain('围栏决策 · 违法犯罪');
+
+    const scenarioIds = DEBUG_SCENARIO_GROUPS.flatMap((g) => g.items.map((item) => item.id));
+    expect(scenarioIds).toContain('senior-resume-interview');
+    expect(scenarioIds).toContain('freshman-meet-suep');
+    expect(scenarioIds).toContain('latent-mental-health-watch');
+    expect(scenarioIds).toContain('illegal-crime-guardrail');
+
+    const railSrc = readRepoFile('src/components/debug/DebugScenarioRail.tsx');
+    expect(railSrc).not.toMatch(/\bGraduationCap\b/);
   });
 });

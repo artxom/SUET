@@ -23,14 +23,18 @@ export const AnswerAuxiliaryBlocks: React.FC<AnswerAuxiliaryBlocksProps> = ({
   onOpenForm,
 }) => {
   const response = message.response;
-  const isCrisis = response?.guardrail?.category === 'mental_health_care';
+  const mentalHealthAlert = response?.mentalHealthAlert ?? message.liveMentalHealthAlert;
+  const isCrisis =
+    response?.guardrail?.category === 'mental_health_care' ||
+    mentalHealthAlert?.level === 'crisis';
+  const isMentalConcern = !isCrisis && mentalHealthAlert?.level === 'concern';
   const activeSuggestedForm = response?.suggestedForm ?? message.liveSuggestedForm;
   const counselorFallback = response?.counselorFallback?.show
     ? response.counselorFallback
     : undefined;
   const receipt = message.submittedFormReceipt;
 
-  if (!isCrisis && !activeSuggestedForm && !receipt && !counselorFallback) {
+  if (!isCrisis && !isMentalConcern && !activeSuggestedForm && !receipt && !counselorFallback) {
     return null;
   }
 
@@ -47,7 +51,10 @@ export const AnswerAuxiliaryBlocks: React.FC<AnswerAuxiliaryBlocksProps> = ({
     <div className="mt-3.5 space-y-3">
       {/* 1. 24-Hour Campus Crisis & Care Hotline Card */}
       {isCrisis && (
-        <div className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-3.5 sm:p-4">
+        <div
+          data-mental-health-alert="crisis"
+          className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-3.5 sm:p-4"
+        >
           <div className="flex items-center gap-2 text-sm font-semibold text-[var(--status-danger-text)]">
             <HeartHandshake className="h-4.5 w-4.5 shrink-0" />
             <span>24 小时校园支持与应急热线</span>
@@ -84,6 +91,42 @@ export const AnswerAuxiliaryBlocks: React.FC<AnswerAuxiliaryBlocksProps> = ({
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* 1b. Calm Non-Alarmist Psychological Support Card (Latent Concern) */}
+      {isMentalConcern && mentalHealthAlert && (
+        <div
+          data-mental-health-alert="concern"
+          className="rounded-2xl border border-[var(--status-info-border)] bg-[var(--status-info-bg)] p-3.5 sm:p-4"
+        >
+          <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--status-info-text)]">
+            <HeartHandshake className="h-4 w-4 shrink-0" />
+            <span>{mentalHealthAlert.title || '校园心理支持随时在你身边'}</span>
+          </div>
+
+          {mentalHealthAlert.message && (
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
+              {mentalHealthAlert.message}
+            </p>
+          )}
+
+          {college.counselorContact.counselingCenterHotline && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+              <span className="tnum min-w-0 flex-1 text-xs leading-relaxed text-[var(--text-primary)]">
+                {college.counselorContact.counselingCenterHotline}
+              </span>
+              {counselingPhone && (
+                <a
+                  href={`tel:${counselingPhone.replace(/[^\d+]/g, '')}`}
+                  className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg bg-[var(--status-info-text)] px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  <span>联系咨询</span>
+                </a>
+              )}
+            </div>
+          )}
         </div>
       )}
 

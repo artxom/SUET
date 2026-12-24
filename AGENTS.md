@@ -8,7 +8,7 @@ description: "SUET 学院新生事务智能助手项目架构记忆、模块边�
 
 ## 1. 项目定位与核心原则
 
-- **项目名称与形态**：`campus-counselor-agent-h5`（学院新生事务智能助手，PC 工作台 / 手机浏览器 / 微信 H5 自适应 Web 应用；TypeScript + React 19 + Vite 6 + Tailwind CSS 4 + Express 5 + Vercel AI SDK v7 + Node.js ESM）。
+- **项目名称与形态**：`campus-counselor-agent-h5`（上海电力大学**电气工程学部**新生/校园事务智能助手，默认目标部门名称固定为**「电气工程学部」**；PC 工作台 / 手机浏览器 / 微信 H5 自适应 Web 应用；TypeScript + React 19 + Vite 6 + Tailwind CSS 4 + Express 5 + Vercel AI SDK v7 + Node.js ESM）。
 - **发布产物**：干净的 Node.js 运行时压缩包 `release/campus-counselor-agent-h5-v<ver>.tar.gz` 与校验文件 `release/SHA256SUMS.txt`（不含 Dockerfile）。
 - **核心工程防线与能力**：
   1. **防幻觉、单事项聚焦与强制溯源**：人工核准 QA 库具备最高匹配优先级（先于非校园闲聊拦截与规章检索，默认零 Token 逐字直出，可选开启模型润色）；未命中时执行现行条款检索与单事项聚焦（`matterScoper` / `answerOrganizer` / `mediaGuides/scoper` 自动锁定单事项、剥离同文档无关兄弟事项并将兄弟事项收纳为底部轻胶囊，显式多事项提问保留并集），在线模式下启用容错 LLM 语义路由并接收脱敏多轮上下文（最多 8 轮 / 1200 字）；置信度低于 `0.34` 或语义路由确认无依据时单句拒答并按需转接学工办联系方式；回答按「亮点在上、结构化文字在下」组织并附带可点击核验的条款原文与合规免责声明。

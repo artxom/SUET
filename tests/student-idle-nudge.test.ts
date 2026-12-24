@@ -28,7 +28,7 @@ const FORBIDDEN_SYSTEM_JARGON = [
 
 const SUET_COLLEGE = {
   universityName: '上海电力大学',
-  collegeName: '电子与信息工程学院',
+  collegeName: '电气工程学部',
 };
 
 const tempDirs: string[] = [];
