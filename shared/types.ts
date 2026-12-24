@@ -469,6 +469,7 @@ export interface AnswerHighlights {
 
 export interface StructuredAnswerStep {
   stepNo: number;
+  /** 步骤短标题；无独立小标题时置为空字符串 ""，由前端直接呈现 detail 正文，避免合成“步骤 5”等占位标题 */
   title: string;
   detail?: string;
   location?: string;
@@ -479,6 +480,10 @@ export interface StructuredAnswerStep {
 export interface StructuredAnswer {
   summary: string;
   steps?: StructuredAnswerStep[];
+  /** 可选：列表区块标题（如“办理步骤”“建议要点”“核心要点”），默认“办理步骤” */
+  stepsLabel?: string;
+  /** 可选：列表项计数单位（如“步”“条”“项”），默认“步” */
+  stepsUnit?: string;
   materials?: MaterialCheckItem[];
   notes?: string[];
   onlineEntry?: string;

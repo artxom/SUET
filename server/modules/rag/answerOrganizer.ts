@@ -281,7 +281,124 @@ function extractInlineNotes(chunks: PolicyChunk[], scopedGuides: CampusProcessGu
 
 const LEADING_STEP_INDEX_REGEX = /^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\d+[.、）)])\s*/;
 
-function parseStepsFromClauseText(content: string): StructuredAnswerStep[] {
+const GENERIC_STEP_TITLE_REGEX =
+  /^(?:(?:步骤|要点|建议|事项|条目|第)\s*[\d一二三四五六七八九十百]+(?:\s*[步条项点])?|step\s*\d+)$/i;
+
+const LEADING_GENERIC_STEP_PREFIX_REGEX =
+  /^(?:(?:步骤|要点)\s*\d+|第\s*[\d一二三四五六七八九十]+\s*步|step\s*\d+)\s*[：:、—–-]\s*/i;
+
+const STANDARD_STRUCTURED_HEADING_REGEX =
+  /^(?:办理步骤|操作步骤|办理流程|流程|核心结论|结论|所需材料|必备材料|办理要点|要点|建议要点)[：:]?$/;
+
+const NOTES_SECTION_HEADING_REGEX = /^(?:注意事项|重要提醒|温馨提示|提醒|备注)[：:]?$/;
+
+const PROCEDURAL_CLAUSE_HINT_REGEX = /流程|步骤|登录|提交|领取|盖章|审核|打印|申请|办理/;
+
+export function isGenericStepTitle(title: string): boolean {
+  return GENERIC_STEP_TITLE_REGEX.test(title.trim());
+}
+
+/**
+ * 查找用于切分“短标题：详情”的安全冒号位置：
+ * 忽略 URL（https://）、时刻/比例（23:30、1:2）、未闭合括号内冒号及跨句文本。
+ */
+function findSafeColonIndex(text: string, maxIndex = 28): number {
+  const limit = Math.min(text.length, maxIndex + 1);
+  for (let i = 0; i < limit; i += 1) {
+    const ch = text[i];
+    if (ch !== '：' && ch !== ':') continue;
+    if (i <= 1) continue;
+    if (ch === ':' && text.slice(i, i + 3) === '://') continue;
+    if (ch === ':' && /\d/.test(text[i - 1] ?? '') && /\d/.test(text[i + 1] ?? '')) continue;
+    const prefix = text.slice(0, i);
+    if (/[。！？!?；;]/.test(prefix)) return -1;
+    const openParens = (prefix.match(/[（(【「《]/g) || []).length;
+    const closeParens = (prefix.match(/[）)】」》]/g) || []).length;
+    if (openParens > closeParens) continue;
+    if (!text.slice(i + 1).trim()) return -1;
+    return i;
+  }
+  return -1;
+}
+
+/**
+ * 将单条列表文本解析为结构化步骤：
+ * 仅在存在明确加粗小标题或安全冒号前缀时提取 title；无独立小标题时置 title=""，绝不合成“步骤 5”或“要点 1”。
+ */
+function parseListItemToStep(body: string, stepNo: number): StructuredAnswerStep {
+  const trimmed = body.trim();
+
+  // 1. 识别行首加粗小标题（要求与正文之间有冒号、破折号、空白分隔，或整行即加粗小标题，防止误拆行首加粗日期/名词）
+  const boldMatch = trimmed.match(/^\*\*([^*\n]{2,38})\*\*(.*)$/);
+  if (boldMatch) {
+    const rawTitle = boldMatch[1].trim();
+    const afterBold = boldMatch[2];
+    const titleEndsWithSep = /[：:—–-]$/.test(rawTitle);
+    const afterStartsWithSep = /^[：:\s—–-]/.test(afterBold);
+    const isStandaloneBold = afterBold.trim().length === 0;
+
+    if (titleEndsWithSep || afterStartsWithSep || isStandaloneBold) {
+      const cleanedTitle = rawTitle
+        .replace(LEADING_STEP_INDEX_REGEX, '')
+        .replace(LEADING_GENERIC_STEP_PREFIX_REGEX, '')
+        .replace(/[：:、—–-]+$/, '')
+        .trim();
+      const cleanedDetail = afterBold.replace(/^[：:\s—–-]+/, '').trim();
+
+      if (cleanedTitle && !GENERIC_STEP_TITLE_REGEX.test(cleanedTitle)) {
+        return {
+          stepNo,
+          title: cleanedTitle,
+          detail: cleanedDetail || undefined,
+        };
+      }
+      if (cleanedDetail) {
+        return {
+          stepNo,
+          title: '',
+          detail: cleanedDetail,
+        };
+      }
+    }
+  }
+
+  // 2. 识别安全冒号分隔的短标题（过滤 23:30、https:// 与括号内冒号）
+  const colonIdx = findSafeColonIndex(trimmed, 28);
+  if (colonIdx > 1) {
+    const candidateTitle = trimmed
+      .slice(0, colonIdx)
+      .replace(/\*\*/g, '')
+      .replace(LEADING_STEP_INDEX_REGEX, '')
+      .trim();
+    const detail = trimmed.slice(colonIdx + 1).trim();
+    if (candidateTitle && !GENERIC_STEP_TITLE_REGEX.test(candidateTitle)) {
+      return {
+        stepNo,
+        title: candidateTitle,
+        detail,
+      };
+    }
+    if (detail) {
+      return {
+        stepNo,
+        title: '',
+        detail,
+      };
+    }
+  }
+
+  // 3. 纯正文条目：不合成“步骤 N”占位标题，由前端直接对齐序号渲染正文
+  return {
+    stepNo,
+    title: '',
+    detail: trimmed,
+  };
+}
+
+function parseStepsFromClauseText(content: string): {
+  steps: StructuredAnswerStep[];
+  isNumbered: boolean;
+} {
   const cleaned = content.replace(/【注】[^。\n]+。?/g, '').trim();
   const steps: StructuredAnswerStep[] = [];
 
@@ -298,27 +415,12 @@ function parseStepsFromClauseText(content: string): StructuredAnswerStep[] {
         .replace(/[；;]+$/, '')
         .trim();
       if (!stripped) return;
-      const colonIdx = stripped.search(/[：:]/);
-      if (colonIdx > 1 && colonIdx <= 28) {
-        steps.push({
-          stepNo: idx + 1,
-          title: stripped.slice(0, colonIdx).replace(LEADING_STEP_INDEX_REGEX, '').trim(),
-          detail: stripped.slice(colonIdx + 1).trim(),
-        });
-      } else {
-        const shortTitle =
-          stripped.length <= 24 ? stripped : `${stripped.slice(0, 18).replace(/[，,；;。].*$/, '')}`;
-        steps.push({
-          stepNo: idx + 1,
-          title: shortTitle || `步骤 ${idx + 1}`,
-          detail: stripped,
-        });
-      }
+      steps.push(parseListItemToStep(stripped, idx + 1));
     });
-    return steps;
+    return { steps, isNumbered: true };
   }
 
-  // 2. 按句号/分号拆分为紧凑要点（<= 4 条），同时剥离句首可能残留的序号前缀
+  // 2. 按句号/分号拆分为紧凑要点（<= 4 条），同时剥离句首可能残留的序号前缀（不合成“要点 N”占位标题）
   const sentences = cleaned
     .split(/[。；;\n]+/)
     .map((s) => s.replace(LEADING_STEP_INDEX_REGEX, '').trim())
@@ -326,24 +428,11 @@ function parseStepsFromClauseText(content: string): StructuredAnswerStep[] {
 
   if (sentences.length >= 2) {
     sentences.slice(0, 4).forEach((sent, idx) => {
-      const colonIdx = sent.search(/[：:]/);
-      if (colonIdx > 1 && colonIdx <= 28) {
-        steps.push({
-          stepNo: idx + 1,
-          title: sent.slice(0, colonIdx).replace(LEADING_STEP_INDEX_REGEX, '').trim(),
-          detail: sent.slice(colonIdx + 1).trim(),
-        });
-      } else {
-        steps.push({
-          stepNo: idx + 1,
-          title: `要点 ${idx + 1}`,
-          detail: sent,
-        });
-      }
+      steps.push(parseListItemToStep(sent, idx + 1));
     });
   }
 
-  return steps;
+  return { steps, isNumbered: false };
 }
 
 function buildOnlineEntry(chunks: PolicyChunk[], quickFacts?: MatterQuickFact[]): string | undefined {
@@ -395,6 +484,8 @@ export function synthesizeOfflineStructuredAndMarkdown(params: {
 
   // 2. 紧凑步骤（优先使用已按单事项裁剪好的导览步骤；无导览步骤则从命中条款解析）
   let steps: StructuredAnswerStep[] = [];
+  let stepsLabel: string | undefined;
+  let stepsUnit: string | undefined;
   if (primaryGuide && primaryGuide.steps.length > 0 && focusTopic.intentType !== 'multi_matter_explicit') {
     steps = primaryGuide.steps.map((s, idx) => ({
       stepNo: s.stepNo || idx + 1,
@@ -404,6 +495,8 @@ export function synthesizeOfflineStructuredAndMarkdown(params: {
       channel: s.channel,
       durationHint: s.durationHint,
     }));
+    stepsLabel = '办理步骤';
+    stepsUnit = '步';
   } else if (primaryGuide && primaryGuide.steps.length > 0 && primaryChunks.length <= 2) {
     steps = primaryGuide.steps.map((s, idx) => ({
       stepNo: s.stepNo || idx + 1,
@@ -413,11 +506,17 @@ export function synthesizeOfflineStructuredAndMarkdown(params: {
       channel: s.channel,
       durationHint: s.durationHint,
     }));
+    stepsLabel = '办理步骤';
+    stepsUnit = '步';
   } else {
+    let anyNumberedProcedural = false;
     for (const chunk of primaryChunks) {
       const parsed = parseStepsFromClauseText(chunk.content);
-      if (parsed.length > 0) {
-        steps.push(...parsed);
+      if (parsed.steps.length > 0) {
+        if (parsed.isNumbered && PROCEDURAL_CLAUSE_HINT_REGEX.test(chunk.content)) {
+          anyNumberedProcedural = true;
+        }
+        steps.push(...parsed.steps);
       } else {
         steps.push({
           stepNo: steps.length + 1,
@@ -427,6 +526,10 @@ export function synthesizeOfflineStructuredAndMarkdown(params: {
       }
     }
     steps = steps.map((s, idx) => ({ ...s, stepNo: idx + 1 }));
+    if (steps.length > 0) {
+      stepsLabel = anyNumberedProcedural ? '办理步骤' : '核心要点';
+      stepsUnit = anyNumberedProcedural ? '步' : '条';
+    }
   }
 
   // 3. 精简材料清单（来自已裁剪的导览）
@@ -440,6 +543,8 @@ export function synthesizeOfflineStructuredAndMarkdown(params: {
   const structuredAnswer: StructuredAnswer = {
     summary,
     steps: steps.length > 0 ? steps : undefined,
+    stepsLabel: steps.length > 0 ? stepsLabel : undefined,
+    stepsUnit: steps.length > 0 ? stepsUnit : undefined,
     materials,
     notes: notes.length > 0 ? notes : undefined,
     onlineEntry,
@@ -482,6 +587,7 @@ export function synthesizeOfflineStructuredAndMarkdown(params: {
 
 /**
  * 从在线 Live LLM 的自然语言 Markdown 回复中提炼 StructuredAnswer（流式零 JSON 闪烁，完成后结构化呈现）。
+ * 严禁合成“步骤 5”“要点 1”等机械占位标题，亦严禁静默丢弃多节小标题、续行说明或收尾段落。
  */
 export function extractStructuredAnswerFromLiveLlm(params: {
   llmText: string;
@@ -495,85 +601,171 @@ export function extractStructuredAnswerFromLiveLlm(params: {
   const nonGeneralChunks = keptChunks.filter((c) => !c.isGeneralContext);
   const primaryChunks = nonGeneralChunks.length > 0 ? nonGeneralChunks : keptChunks;
 
-  const rawLines = (llmText || '')
-    .replace(/\r\n/g, '\n')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
+  const normalizedText = (llmText || '').replace(/\r\n/g, '\n').trim();
+  const rawLines = normalizedText.split('\n');
+  const materials: MaterialCheckItem[] | undefined =
+    primaryGuide && primaryGuide.materials.length > 0 ? primaryGuide.materials : undefined;
+  const inlineNotes = extractInlineNotes(keptChunks, scopedGuides);
+  const onlineEntry = buildOnlineEntry(primaryChunks, highlights?.quickFacts);
 
-  let summary = '';
+  // 0. 若包含代码块、表格或 2 个以上自定义章节小标题，直接完整保留原生 Markdown 结构，避免拍平多章节并丢失层级
+  const hasCodeFenceOrTable = rawLines.some((raw) => {
+    const t = raw.trim();
+    return t.startsWith('```') || /^\|.+\|$/.test(t);
+  });
+  let customHeadingCount = 0;
+  for (const raw of rawLines) {
+    const trimmed = raw.trim();
+    if (!/^#{1,4}\s+/.test(trimmed)) continue;
+    const cleanHeading = trimmed.replace(/^#{1,4}\s*/, '').replace(/\*\*/g, '').trim();
+    if (
+      !STANDARD_STRUCTURED_HEADING_REGEX.test(cleanHeading) &&
+      !NOTES_SECTION_HEADING_REGEX.test(cleanHeading)
+    ) {
+      customHeadingCount += 1;
+    }
+  }
+  if (hasCodeFenceOrTable || customHeadingCount >= 2) {
+    const extraGuideNotes = inlineNotes.filter((note) => {
+      const key = note.replace(/[。！!.，,\s]+/g, '').slice(0, 16);
+      return key.length > 0 && !normalizedText.replace(/[。！!.，,\s]+/g, '').includes(key);
+    });
+    return {
+      summary: normalizedText || `关于「${focusTopic.title}」的说明如下。`,
+      materials,
+      notes: extraGuideNotes.length > 0 ? extraGuideNotes.slice(0, 4) : undefined,
+      onlineEntry,
+    };
+  }
+
+  const summaryLines: string[] = [];
+  const extraLines: string[] = [];
   const extractedSteps: StructuredAnswerStep[] = [];
   const extractedNotes: string[] = [];
   let inNotesSection = false;
+  let seenAnyStep = false;
+  let numberedStepCount = 0;
+  let lastLineWasBlank = false;
+  let hasInterleavedSections = false;
 
-  for (const line of rawLines) {
+  for (const rawLine of rawLines) {
+    const line = rawLine.trim();
+    if (!line) {
+      lastLineWasBlank = true;
+      continue;
+    }
+    const leadingSpaces = rawLine.length - rawLine.trimStart().length;
     const cleanHeading = line.replace(/^#{1,4}\s*/, '').replace(/\*\*/g, '').trim();
 
-    if (/^(?:注意事项|重要提醒|温馨提示|提醒|备注)[：:]?$/.test(cleanHeading)) {
+    if (NOTES_SECTION_HEADING_REGEX.test(cleanHeading)) {
       inNotesSection = true;
+      lastLineWasBlank = false;
       continue;
     }
-    if (/^(?:办理步骤|操作步骤|办理流程|流程|核心结论|结论|所需材料|必备材料)[：:]?$/.test(cleanHeading)) {
+    if (STANDARD_STRUCTURED_HEADING_REGEX.test(cleanHeading)) {
       inNotesSection = false;
+      lastLineWasBlank = false;
       continue;
     }
 
-    const notePrefixMatch = line.match(/^(?:[-*•]\s*)?(?:\*\*)?(?:注意|提醒|温馨提示|【注】)[：:]?(?:\*\*)?\s*(.+)$/);
+    const notePrefixMatch = line.match(
+      /^(?:[-*•]\s*)?(?:\*\*)?(?:注意|提醒|温馨提示|【注】)[：:]?(?:\*\*)?\s*(.+)$/
+    );
     if (inNotesSection || notePrefixMatch) {
       const content = (notePrefixMatch ? notePrefixMatch[1] : line.replace(/^[-*•\d.、）)]+\s*/, '')).trim();
       if (content) extractedNotes.push(content);
+      lastLineWasBlank = false;
       continue;
     }
 
-    const stepMatch = line.match(/^(?:(\d+)[.、）)]|[①②③④⑤⑥⑦⑧⑨⑩]|[-*•])\s+(.+)$/);
+    // 缩进子条目：归并至上一条步骤的 detail 中，绝不提升为顶层“步骤 5 / 步骤 6”
+    const subItemMatch =
+      leadingSpaces >= 2 && extractedSteps.length > 0
+        ? line.match(/^(?:[-*•]|(?:\d+[.、）)]))\s+(.+)$/)
+        : null;
+    if (subItemMatch) {
+      const prevStep = extractedSteps[extractedSteps.length - 1];
+      const subText = `- ${subItemMatch[1].trim()}`;
+      prevStep.detail = prevStep.detail ? `${prevStep.detail}\n${subText}` : subText;
+      lastLineWasBlank = false;
+      continue;
+    }
+
+    const stepMatch = line.match(/^(?:(\d+)[.、）)]|([①②③④⑤⑥⑦⑧⑨⑩])|[-*•])\s+(.+)$/);
     if (stepMatch) {
-      const body = stepMatch[2].trim();
-      const boldTitleMatch = body.match(/^\*\*([^*]{2,28})\*\*[：:\s]*(.*)$/);
-      if (boldTitleMatch) {
-        extractedSteps.push({
-          stepNo: extractedSteps.length + 1,
-          title: boldTitleMatch[1].trim(),
-          detail: boldTitleMatch[2].trim() || undefined,
-        });
-      } else {
-        const colonIdx = body.search(/[：:]/);
-        if (colonIdx > 1 && colonIdx <= 24) {
-          extractedSteps.push({
-            stepNo: extractedSteps.length + 1,
-            title: body.slice(0, colonIdx).replace(/\*\*/g, '').trim(),
-            detail: body.slice(colonIdx + 1).trim(),
-          });
-        } else {
-          extractedSteps.push({
-            stepNo: extractedSteps.length + 1,
-            title: `步骤 ${extractedSteps.length + 1}`,
-            detail: body,
-          });
-        }
+      // 若列表中间已被自定义小标题或正文段落打断，后面又出现新列表，则放弃拍平以免错序
+      if (extraLines.length > 0) {
+        hasInterleavedSections = true;
+        break;
       }
+      const isNumberedItem = Boolean(stepMatch[1] || stepMatch[2]);
+      if (isNumberedItem) numberedStepCount += 1;
+      const body = stepMatch[3].trim();
+      extractedSteps.push(parseListItemToStep(body, extractedSteps.length + 1));
+      seenAnyStep = true;
+      lastLineWasBlank = false;
       continue;
     }
 
-    // 首段非列表文字作为一句话核心结论
-    if (!summary) {
-      summary = line
-        .replace(/^#{1,4}\s*/, '')
-        .replace(/^(?:\*\*)?(?:核心结论|结论|直接结论)[：:]\s*(?:\*\*)?/, '')
-        .trim();
+    // 紧跟在“仅有小标题”的步骤之后的续行说明，或明确缩进的续行，归并入该步骤的 detail
+    if (
+      seenAnyStep &&
+      extractedSteps.length > 0 &&
+      !/^#{1,4}\s+/.test(line) &&
+      (leadingSpaces >= 2 ||
+        (!lastLineWasBlank &&
+          extractedSteps[extractedSteps.length - 1].title.length > 0 &&
+          !extractedSteps[extractedSteps.length - 1].detail))
+    ) {
+      const prevStep = extractedSteps[extractedSteps.length - 1];
+      prevStep.detail = prevStep.detail ? `${prevStep.detail}\n${line}` : line;
+      lastLineWasBlank = false;
+      continue;
     }
+
+    if (!seenAnyStep) {
+      const cleanedLead =
+        summaryLines.length === 0
+          ? line
+              .replace(/^#{1,4}\s*/, '')
+              .replace(/^(?:\*\*)?(?:核心结论|结论|直接结论)[：:]\s*(?:\*\*)?/, '')
+              .trim()
+          : line;
+      if (cleanedLead) summaryLines.push(cleanedLead);
+    } else {
+      extraLines.push(line);
+    }
+    lastLineWasBlank = false;
   }
 
+  if (hasInterleavedSections) {
+    const extraGuideNotes = inlineNotes.filter((note) => {
+      const key = note.replace(/[。！!.，,\s]+/g, '').slice(0, 16);
+      return key.length > 0 && !normalizedText.replace(/[。！!.，,\s]+/g, '').includes(key);
+    });
+    return {
+      summary: normalizedText || `关于「${focusTopic.title}」的说明如下。`,
+      materials,
+      notes: extraGuideNotes.length > 0 ? extraGuideNotes.slice(0, 4) : undefined,
+      onlineEntry,
+    };
+  }
+
+  let summary = summaryLines.join('\n\n').trim();
   if (!summary) {
+    const firstNonEmpty = rawLines.map((l) => l.trim()).find(Boolean) ?? '';
     summary =
       primaryChunks[0]?.directConclusion?.trim() ||
-      rawLines[0]?.replace(/^#{1,4}\s*/, '').trim() ||
+      firstNonEmpty.replace(/^#{1,4}\s*/, '').trim() ||
       `关于「${focusTopic.title}」的办理说明如下。`;
   }
 
   // 若模型输出为极简段落而裁剪导览含明确步骤，则保留模型结论并补充单事项导览步骤
   let finalSteps: StructuredAnswerStep[] | undefined =
     extractedSteps.length > 0 ? extractedSteps : undefined;
+  let stepsFromGuide = false;
   if (!finalSteps && primaryGuide && primaryGuide.steps.length > 0) {
+    stepsFromGuide = true;
     finalSteps = primaryGuide.steps.map((s, idx) => ({
       stepNo: s.stepNo || idx + 1,
       title: s.title,
@@ -584,19 +776,33 @@ export function extractStructuredAnswerFromLiveLlm(params: {
     }));
   }
 
-  const materials: MaterialCheckItem[] | undefined =
-    primaryGuide && primaryGuide.materials.length > 0 ? primaryGuide.materials : undefined;
+  let stepsLabel: string | undefined;
+  let stepsUnit: string | undefined;
+  if (finalSteps && finalSteps.length > 0) {
+    if (focusTopic.intentType === 'campus_guidance') {
+      stepsLabel = '建议要点';
+      stepsUnit = '条';
+    } else if (stepsFromGuide || numberedStepCount > 0) {
+      stepsLabel = '办理步骤';
+      stepsUnit = '步';
+    } else {
+      stepsLabel = '核心要点';
+      stepsUnit = '条';
+    }
+  }
 
-  const mergedNotes = Array.from(
-    new Set([...extractedNotes, ...extractInlineNotes(keptChunks, scopedGuides)])
-  ).slice(0, 4);
+  const mergedNotes = Array.from(new Set([...extractedNotes, ...inlineNotes])).slice(0, 4);
+  const extraMarkdown = extraLines.join('\n\n').trim() || undefined;
 
   return {
     summary,
     steps: finalSteps,
+    stepsLabel,
+    stepsUnit,
     materials,
     notes: mergedNotes.length > 0 ? mergedNotes : undefined,
-    onlineEntry: buildOnlineEntry(primaryChunks, highlights?.quickFacts),
+    onlineEntry,
+    extraMarkdown,
   };
 }
 

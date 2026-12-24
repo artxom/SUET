@@ -30,6 +30,19 @@ function isSafeHttpUrl(url?: string): boolean {
   return Boolean(url && /^https?:\/\//i.test(url.trim()));
 }
 
+const GENERIC_STEP_TITLE_REGEX =
+  /^(?:(?:步骤|要点|建议|事项|条目|第)\s*[\d一二三四五六七八九十百]+(?:\s*[步条项点])?|step\s*\d+)$/i;
+
+function resolveDisplayStepTitle(title?: string, detail?: string): string {
+  const trimmedTitle = (title ?? '').trim();
+  const trimmedDetail = (detail ?? '').trim();
+  if (!trimmedTitle) return '';
+  if (trimmedDetail && GENERIC_STEP_TITLE_REGEX.test(trimmedTitle)) {
+    return '';
+  }
+  return trimmedTitle;
+}
+
 export const StructuredAnswerBody: React.FC<StructuredAnswerBodyProps> = ({
   structuredAnswer,
   fallbackMarkdown,
@@ -83,7 +96,11 @@ export const StructuredAnswerBody: React.FC<StructuredAnswerBodyProps> = ({
   }
 
   const steps = structuredAnswer.steps ?? [];
+  const stepsLabel = structuredAnswer.stepsLabel?.trim() || '办理步骤';
+  const stepsUnit = structuredAnswer.stepsUnit?.trim() || '步';
   const notes = structuredAnswer.notes ?? [];
+  const isMultiBlockSummary =
+    steps.length === 0 && Boolean(structuredAnswer.summary?.trim().includes('\n'));
 
   const toggleMaterial = (id: string) => {
     setCheckedMaterials((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -91,12 +108,16 @@ export const StructuredAnswerBody: React.FC<StructuredAnswerBodyProps> = ({
 
   return (
     <div className={compact ? 'space-y-3' : 'space-y-3.5'}>
-      {/* 1. Direct One-Sentence Core Conclusion */}
+      {/* 1. Direct One-Sentence Core Conclusion (or Full Multi-Section Markdown) */}
       {structuredAnswer.summary?.trim() && (
         <RichText
           content={structuredAnswer.summary}
           onCitationClick={onCitationClick}
-          className="!text-[15px] !leading-[1.68] font-medium text-[var(--text-primary)]"
+          className={
+            isMultiBlockSummary
+              ? '!text-[15px] !leading-[1.72] text-[var(--text-primary)]'
+              : '!text-[15px] !leading-[1.68] font-medium text-[var(--text-primary)]'
+          }
         />
       )}
 
@@ -126,59 +147,83 @@ export const StructuredAnswerBody: React.FC<StructuredAnswerBodyProps> = ({
       {steps.length > 0 && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between px-0.5 text-[11.5px] font-medium text-[var(--text-muted)]">
-            <span>办理步骤</span>
-            <span className="tnum">{steps.length} 步</span>
+            <span>{stepsLabel}</span>
+            <span className="tnum">
+              {steps.length} {stepsUnit}
+            </span>
           </div>
 
           <ol className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/30">
-            {steps.map((step) => (
-              <li
-                key={step.stepNo}
-                className={`flex items-start gap-2.5 ${compact ? 'px-3 py-2.5' : 'px-3.5 py-3'}`}
-              >
-                <span className="tnum mt-0.5 flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[11px] font-semibold text-[var(--accent)]">
-                  {step.stepNo}
-                </span>
+            {steps.map((step) => {
+              const trimmedDetail = (step.detail ?? '').trim();
+              const displayTitle = resolveDisplayStepTitle(step.title, trimmedDetail);
+              const hasDistinctDetail = Boolean(trimmedDetail && trimmedDetail !== displayTitle);
+              const metaBadges =
+                step.channel || step.durationHint ? (
+                  <div className="flex shrink-0 items-center gap-1">
+                    {step.channel && (
+                      <span className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--text-muted)]">
+                        {channelLabel(step.channel)}
+                      </span>
+                    )}
+                    {step.durationHint && (
+                      <span className="tnum rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--accent)]">
+                        {step.durationHint}
+                      </span>
+                    )}
+                  </div>
+                ) : null;
 
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-[13.5px] font-semibold leading-snug text-[var(--text-primary)]">
-                      {step.title}
-                    </span>
+              return (
+                <li
+                  key={step.stepNo}
+                  className={`flex items-start gap-2.5 ${compact ? 'px-3 py-2.5' : 'px-3.5 py-3'}`}
+                >
+                  <span className="tnum mt-0.5 flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[11px] font-semibold text-[var(--accent)]">
+                    {step.stepNo}
+                  </span>
 
-                    {(step.channel || step.durationHint) && (
-                      <div className="flex shrink-0 items-center gap-1">
-                        {step.channel && (
-                          <span className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--text-muted)]">
-                            {channelLabel(step.channel)}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {displayTitle ? (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="text-[13.5px] font-semibold leading-snug text-[var(--text-primary)]">
+                            {displayTitle}
                           </span>
+                          {metaBadges}
+                        </div>
+
+                        {hasDistinctDetail && (
+                          <RichText
+                            content={trimmedDetail}
+                            onCitationClick={onCitationClick}
+                            className="!space-y-1 !text-[13px] !leading-relaxed !text-[var(--text-secondary)]"
+                          />
                         )}
-                        {step.durationHint && (
-                          <span className="tnum rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--accent)]">
-                            {step.durationHint}
-                          </span>
+                      </>
+                    ) : (
+                      <div className="space-y-1">
+                        {trimmedDetail && (
+                          <RichText
+                            content={trimmedDetail}
+                            onCitationClick={onCitationClick}
+                            className="!space-y-1 !text-[13.5px] !leading-relaxed !text-[var(--text-primary)]"
+                          />
                         )}
+                        {metaBadges && <div className="pt-0.5">{metaBadges}</div>}
+                      </div>
+                    )}
+
+                    {step.location && (
+                      <div className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent)]">
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        <span>{step.location}</span>
                       </div>
                     )}
                   </div>
-
-                  {step.detail?.trim() && (
-                    <RichText
-                      content={step.detail}
-                      onCitationClick={onCitationClick}
-                      className="!space-y-1 !text-[13px] !leading-relaxed !text-[var(--text-secondary)]"
-                    />
-                  )}
-
-                  {step.location && (
-                    <div className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent)]">
-                      <MapPin className="h-3 w-3 shrink-0" />
-                      <span>{step.location}</span>
-                    </div>
-                  )}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ol>
         </div>
       )}
