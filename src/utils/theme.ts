@@ -1,12 +1,10 @@
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'red' | 'blue';
 export type AppView = 'home' | 'student' | 'debug' | 'admin';
-export type ThemeSurface = 'portal' | 'admin';
 
-export const PORTAL_THEME_STORAGE_KEY = 'suet-theme-mode:portal';
-export const ADMIN_THEME_STORAGE_KEY = 'suet-theme-mode:admin';
+export const BRAND_THEME_STORAGE_KEY = 'suet-brand-theme';
 
-export const THEME_COLOR_LIGHT = '#F4F6FA';
-export const THEME_COLOR_DARK = '#080D16';
+export const THEME_COLOR_RED = '#FAF7F6';
+export const THEME_COLOR_BLUE = '#F4F6FA';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -31,23 +29,17 @@ export function viewToHash(view: AppView): string {
   return '#/';
 }
 
-export function getThemeSurface(view: AppView): ThemeSurface {
-  return view === 'admin' ? 'admin' : 'portal';
-}
-
-export function getThemeStorageKey(view: AppView): string {
-  return getThemeSurface(view) === 'admin'
-    ? ADMIN_THEME_STORAGE_KEY
-    : PORTAL_THEME_STORAGE_KEY;
+export function getThemeStorageKey(_view?: AppView): string {
+  return BRAND_THEME_STORAGE_KEY;
 }
 
 /**
- * Explicit default theme per portal surface (never overridden by OS prefers-color-scheme):
- * - Student (`#/student`), Debug (`#/debug`), Home (`#/`) default to crisp light mode.
- * - Counselor Admin Workbench (`#/admin`) defaults to sleek dark mode.
+ * Explicit default brand color theme across all 4 portals (never overridden by OS prefers-color-scheme):
+ * - Home (`#/`), Student (`#/student`), Debug (`#/debug`), and Admin (`#/admin`) all default to official SUEP Red (`red`).
+ * - Clicking the theme switcher toggles to SUEP Blue (`blue`). Both themes use light surfaces (`color-scheme: light`).
  */
-export function getDefaultThemeForView(view: AppView): ThemeMode {
-  return view === 'admin' ? 'dark' : 'light';
+export function getDefaultThemeForView(_view?: AppView): ThemeMode {
+  return 'red';
 }
 
 function resolveStorage(explicit?: StorageLike | null): StorageLike | null {
@@ -63,14 +55,14 @@ function resolveStorage(explicit?: StorageLike | null): StorageLike | null {
 }
 
 export function getStoredThemeForView(
-  view: AppView,
+  view?: AppView,
   storage?: StorageLike | null,
 ): ThemeMode | null {
   const store = resolveStorage(storage);
   if (!store) return null;
   try {
     const saved = store.getItem(getThemeStorageKey(view));
-    if (saved === 'light' || saved === 'dark') {
+    if (saved === 'red' || saved === 'blue') {
       return saved;
     }
   } catch {
@@ -80,7 +72,7 @@ export function getStoredThemeForView(
 }
 
 export function getInitialThemeForView(
-  view: AppView,
+  view?: AppView,
   storage?: StorageLike | null,
 ): ThemeMode {
   return getStoredThemeForView(view, storage) ?? getDefaultThemeForView(view);
@@ -101,7 +93,7 @@ export function persistThemeForView(
 }
 
 export function clearStoredThemeForView(
-  view: AppView,
+  view?: AppView,
   storage?: StorageLike | null,
 ): void {
   const store = resolveStorage(storage);
@@ -125,12 +117,12 @@ export function applyTheme(
     if (themeColorMeta) {
       themeColorMeta.setAttribute(
         'content',
-        theme === 'dark' ? THEME_COLOR_DARK : THEME_COLOR_LIGHT,
+        theme === 'blue' ? THEME_COLOR_BLUE : THEME_COLOR_RED,
       );
     }
     const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
     if (colorSchemeMeta) {
-      colorSchemeMeta.setAttribute('content', theme);
+      colorSchemeMeta.setAttribute('content', 'light');
     }
   }
   if (persist) {
@@ -145,7 +137,7 @@ export function toggleThemeForView(
   currentTheme: ThemeMode,
   storage?: StorageLike | null,
 ): ThemeMode {
-  const next: ThemeMode = currentTheme === 'dark' ? 'light' : 'dark';
+  const next: ThemeMode = currentTheme === 'blue' ? 'red' : 'blue';
   applyTheme(next, true, view, storage);
   return next;
 }

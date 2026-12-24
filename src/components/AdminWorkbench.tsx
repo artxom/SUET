@@ -9,13 +9,11 @@ import {
   Lock,
   LogOut,
   Monitor,
-  Moon,
   PanelLeft,
   RefreshCw,
   Settings,
   ShieldAlert,
   Smartphone,
-  Sun,
   Terminal,
   X,
 } from 'lucide-react';
@@ -48,6 +46,7 @@ import {
   loginAdmin,
   logoutAdmin,
 } from '../api/client';
+import type { ThemeMode } from '../utils/theme';
 import { PolicyGovernanceTab } from './admin/PolicyGovernanceTab';
 import { MediaGuidesTab } from './admin/MediaGuidesTab';
 import { LlmConfigTab } from './admin/LlmConfigTab';
@@ -65,7 +64,7 @@ export interface AdminWorkbenchProps {
   onDataUpdated: () => void;
   onCollegeUpdated: (college: CollegeConfig) => void;
   onNavigate?: (view: 'home' | 'student' | 'debug' | 'admin') => void;
-  theme?: 'light' | 'dark';
+  theme?: ThemeMode;
   onToggleTheme?: () => void;
 }
 
@@ -116,7 +115,7 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
   onDataUpdated,
   onCollegeUpdated,
   onNavigate,
-  theme = 'light',
+  theme = 'red',
   onToggleTheme,
 }) => {
   const [tab, setTab] = useState<AdminTab>('policies');
@@ -520,9 +519,9 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
   const renderSidebarContent = (showCloseButton: boolean) => (
     <div className="flex h-full flex-col">
       {/* Sidebar Top Brand Block */}
-      <div className="flex min-h-[60px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-gradient-to-r from-[#003a75]/[0.08] via-transparent to-transparent px-3.5 py-2.5">
+      <div className="flex min-h-[60px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-gradient-to-r from-[var(--accent-soft)] via-transparent to-transparent px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e4be74]/45 bg-gradient-to-br from-[#004799] to-[#002859] shadow-xs">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--canopy-brass)]/45 bg-gradient-to-br from-[var(--medallion-bg-start)] to-[var(--medallion-bg-end)] shadow-xs">
             <SuepMonogram
               size={32}
               variant="reversed"
@@ -660,15 +659,15 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
               <button
                 type="button"
                 onClick={onToggleTheme}
-                title={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-                aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+                title={theme === 'red' ? '切换上电蓝配色' : '切换上电红配色'}
+                aria-label={theme === 'red' ? '切换上电蓝配色' : '切换上电红配色'}
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
               >
-                {theme === 'dark' ? (
-                  <Sun className="h-3.5 w-3.5" />
-                ) : (
-                  <Moon className="h-3.5 w-3.5" />
-                )}
+                <span
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15"
+                  style={{ backgroundColor: theme === 'red' ? '#004C97' : '#B01C1E' }}
+                />
               </button>
             )}
           </div>
@@ -722,9 +721,10 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
           onSubmit={handleUnlockSubmit}
           className="w-full max-w-sm overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-elevated)]"
         >
-          {/* SUEP Deep-Blue Top Accent Bar */}
+          {/* SUEP Brand Top Accent Bar */}
           <div
-            className="h-1.5 w-full bg-gradient-to-r from-[#002857] via-[#004c97] to-[#0e7c9e]"
+            className="h-1.5 w-full"
+            style={{ background: 'var(--featured-cap-gradient)' }}
             aria-hidden="true"
           />
 
@@ -742,7 +742,7 @@ export const AdminWorkbench: React.FC<AdminWorkbenchProps> = ({
               </div>
               {isSuepUniversity(college.universityName) && (
                 <div
-                  className="mt-2 h-[1.5px] w-11 rounded-full bg-gradient-to-r from-transparent via-[#b4843e] to-transparent opacity-80"
+                  className="mt-2 h-[1.5px] w-11 rounded-full bg-gradient-to-r from-transparent via-[var(--brass)] to-transparent opacity-80"
                   aria-hidden="true"
                 />
               )}

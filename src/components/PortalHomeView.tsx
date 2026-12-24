@@ -3,10 +3,8 @@ import {
   ArrowRight,
   Check,
   Monitor,
-  Moon,
   SlidersHorizontal,
   Smartphone,
-  Sun,
 } from 'lucide-react';
 import type { CollegeConfig, SystemStatus } from '@shared/types';
 import type { ThemeMode } from '../utils/theme';
@@ -95,12 +93,12 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <main className="subtle-scroll flex flex-1 flex-col overflow-y-auto">
-        {/* Full-bleed Plan B Deep-Blue Executive University Masthead */}
+        {/* Full-bleed Plan B SUEP Brand Executive University Masthead */}
         <section className="suep-home-masthead-b pt-safe relative min-h-[268px] shrink-0 overflow-hidden pb-16 text-white sm:min-h-[276px] sm:pb-20">
           {/* Twin-campus vector skyline backdrop */}
           <SuepCampusSkyline layout="banner" />
 
-          {/* Left-side deep navy gradient scrim for crisp white typography contrast */}
+          {/* Left-side gradient scrim for crisp white typography contrast */}
           <div
             className="suep-home-masthead-scrim pointer-events-none absolute inset-0 z-[2]"
             aria-hidden="true"
@@ -109,7 +107,7 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
           {/* Top frosted nav row inside masthead */}
           <header className="relative z-[4] mx-auto flex h-13 max-w-5xl items-center justify-between gap-3 border-b border-white/10 px-4 sm:h-14 sm:px-6">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E4BE74]/42 bg-white/10">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--canopy-brass)]/45 bg-white/10">
                 <SuepMonogram
                   size={24}
                   variant="reversed"
@@ -127,23 +125,23 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
             <button
               type="button"
               onClick={onToggleTheme}
-              aria-label={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
-              title={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
-              className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-[10px] border border-white/22 bg-white/10 px-3 text-xs font-medium text-white/92 transition hover:bg-white/18"
+              aria-label={theme === 'red' ? '切换上电蓝配色' : '切换上电红配色'}
+              title={theme === 'red' ? '切换上电蓝配色' : '切换上电红配色'}
+              className="inline-flex h-[34px] shrink-0 items-center gap-2 rounded-[10px] border border-white/22 bg-white/10 px-3 text-xs font-medium text-white/92 transition hover:bg-white/18"
             >
-              {theme === 'dark' ? (
-                <Sun className="h-3.5 w-3.5" />
-              ) : (
-                <Moon className="h-3.5 w-3.5" />
-              )}
-              <span className="hidden sm:inline">{theme === 'dark' ? '浅色' : '深色'}</span>
+              <span
+                aria-hidden="true"
+                className="h-3 w-3 shrink-0 rounded-full ring-[1.5px] ring-white/85 shadow-xs"
+                style={{ backgroundColor: theme === 'red' ? '#2578DB' : '#DC2F33' }}
+              />
+              <span className="hidden sm:inline">{theme === 'red' ? '上电蓝' : '上电红'}</span>
             </button>
           </header>
 
           {/* Masthead institutional lockup row */}
           <div className="relative z-[4] mx-auto flex max-w-5xl flex-col items-start justify-between gap-5 px-4 pt-6 pb-2 sm:flex-row sm:items-center sm:gap-7 sm:px-6 sm:pt-9 sm:pb-4">
             <div className="flex min-w-0 items-start gap-3.5 sm:items-center sm:gap-5">
-              <div className="flex h-[66px] w-[66px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#E4BE74]/46 bg-[#001C40]/45 shadow-[0_12px_28px_rgba(0,0,0,0.28)] sm:h-[84px] sm:w-[84px]">
+              <div className="flex h-[66px] w-[66px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-[var(--canopy-brass)]/46 bg-[var(--masthead-badge-bg)] shadow-[0_12px_28px_rgba(0,0,0,0.28)] sm:h-[84px] sm:w-[84px]">
                 <SuepCrest
                   size={60}
                   variant="reversed"
@@ -160,11 +158,11 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
 
               <div className="min-w-0">
                 {isSuep ? (
-                  <p className="tnum text-[10px] font-semibold tracking-[0.14em] text-[#DFB66C] uppercase sm:text-[10.5px] sm:tracking-[0.16em]">
+                  <p className="tnum text-[10px] font-semibold tracking-[0.14em] text-[var(--canopy-brass)] uppercase sm:text-[10.5px] sm:tracking-[0.16em]">
                     SHANGHAI UNIVERSITY OF ELECTRIC POWER · EST. 1951
                   </p>
                 ) : (
-                  <p className="text-[11px] font-semibold tracking-[0.12em] text-[#DFB66C]">
+                  <p className="text-[11px] font-semibold tracking-[0.12em] text-[var(--canopy-brass)]">
                     {college.assistantName}
                   </p>
                 )}
@@ -173,7 +171,7 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
                   {college.universityName} · {college.collegeName}
                 </h1>
 
-                <p className="mt-2 max-w-[540px] text-[13px] leading-relaxed text-[#ECF4FF]/84 sm:text-[13.5px]">
+                <p className="mt-2 max-w-[540px] text-[13px] leading-relaxed text-[var(--masthead-subtext)]/84 sm:text-[13.5px]">
                   校园事务智能服务入口 — 按角色进入正式学生端、调试台或管理后台
                 </p>
               </div>
@@ -181,10 +179,12 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
 
             {isSuep && (
               <div className="hidden shrink-0 flex-col items-end gap-1.5 border-l border-white/18 pl-6 text-right lg:flex">
-                <span className="font-suep-serif text-[15.5px] font-bold tracking-[0.24em] text-[#DFB66C]">
+                <span className="font-suep-serif text-[15.5px] font-bold tracking-[0.24em] text-[var(--canopy-brass)]">
                   爱国 · 勤学 · 务实 · 奋进
                 </span>
-                <span className="text-xs text-[#E2EEFF]/78">杨浦 · 临港双校区服务</span>
+                <span className="text-xs text-[var(--masthead-subtext)]/78">
+                  杨浦 · 临港双校区服务
+                </span>
               </div>
             )}
           </div>
@@ -211,7 +211,7 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
                     <div
                       className={`flex h-[42px] w-[42px] items-center justify-center rounded-xl ${
                         card.featured
-                          ? 'bg-[var(--accent-solid,var(--accent))] text-[var(--accent-text)] shadow-[0_4px_12px_-2px_rgba(0,76,151,0.32)]'
+                          ? 'bg-[var(--accent-solid,var(--accent))] text-[var(--accent-text)] shadow-[var(--accent-shadow-sm)]'
                           : 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
                       }`}
                     >
@@ -264,7 +264,7 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
                       onClick={() => onSelectView(card.id)}
                       className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm transition active:scale-[0.99] ${
                         card.featured
-                          ? 'bg-[var(--accent-solid,var(--accent))] font-semibold text-[var(--accent-text)] shadow-[0_4px_14px_-4px_rgba(0,76,151,0.42)] hover:bg-[var(--accent-hover)]'
+                          ? 'bg-[var(--accent-solid,var(--accent))] font-semibold text-[var(--accent-text)] shadow-[var(--accent-shadow-cta)] hover:bg-[var(--accent-hover)]'
                           : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >

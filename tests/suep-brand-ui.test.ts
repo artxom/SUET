@@ -14,10 +14,15 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
 const OFFICIAL_CREST_PNG_FILES = [
   'src/assets/brand/suep-crest-white.png',
+  'src/assets/brand/suep-crest-red.png',
   'src/assets/brand/suep-crest-blue.png',
-  'src/assets/brand/suep-crest-sky.png',
   'src/assets/brand/suep-crest-white-sm.png',
+  'src/assets/brand/suep-crest-red-sm.png',
   'src/assets/brand/suep-crest-blue-sm.png',
+] as const;
+
+const REMOVED_DARK_CREST_PNG_FILES = [
+  'src/assets/brand/suep-crest-sky.png',
   'src/assets/brand/suep-crest-sky-sm.png',
 ] as const;
 
@@ -48,7 +53,7 @@ describe('SUEP University Detection, Official Extracted PNG Assets & Rebrand Fal
     expect(isSuepUniversity('')).toBe(false);
   });
 
-  it('ships all 6 official extracted SUEP crest PNG assets with valid PNG magic headers', () => {
+  it('ships all 6 official SUEP crest PNG assets (white/red/blue) and removes unused dark sky assets', () => {
     for (const relPath of OFFICIAL_CREST_PNG_FILES) {
       const absPath = path.join(REPO_ROOT, relPath);
       expect(fs.existsSync(absPath), `Missing brand asset ${relPath}`).toBe(true);
@@ -59,9 +64,14 @@ describe('SUEP University Detection, Official Extracted PNG Assets & Rebrand Fal
         `${relPath} must begin with valid PNG magic bytes`,
       ).toBe(true);
     }
+
+    for (const relPath of REMOVED_DARK_CREST_PNG_FILES) {
+      const absPath = path.join(REPO_ROOT, relPath);
+      expect(fs.existsSync(absPath), `Obsolete dark asset ${relPath} should be removed`).toBe(false);
+    }
   });
 
-  it('renders official extracted PNGs for SUEP and clean inline SVG fallback for non-SUEP universities', () => {
+  it('renders official extracted PNGs for SUEP (red/blue dual standard + white reversed) and inline SVG fallback for non-SUEP', () => {
     // SUEP reversed crest -> official white PNG <img>
     const suepCrestReversedHtml = renderToStaticMarkup(
       React.createElement(SuepCrest, {
@@ -74,7 +84,7 @@ describe('SUEP University Detection, Official Extracted PNG Assets & Rebrand Fal
     expect(suepCrestReversedHtml).toContain('data-suep-crest="official-png"');
     expect(suepCrestReversedHtml).toContain('alt="上海电力大学校徽"');
 
-    // SUEP standard crest -> theme-aware dual PNG wrapper (light #004C97 + dark #4DA3FF)
+    // SUEP standard crest -> dual brand PNG wrapper (default red #B01C1E + secondary blue #004C97)
     const suepCrestStandardHtml = renderToStaticMarkup(
       React.createElement(SuepCrest, {
         size: 60,
@@ -83,8 +93,9 @@ describe('SUEP University Detection, Official Extracted PNG Assets & Rebrand Fal
       }),
     );
     expect(suepCrestStandardHtml).toContain('data-suep-crest="official-png"');
-    expect(suepCrestStandardHtml).toContain('suep-crest-light-only');
-    expect(suepCrestStandardHtml).toContain('suep-crest-dark-only');
+    expect(suepCrestStandardHtml).toContain('suep-crest-red-only');
+    expect(suepCrestStandardHtml).toContain('suep-crest-blue-only');
+    expect(suepCrestStandardHtml).not.toContain('suep-crest-dark-only');
     expect((suepCrestStandardHtml.match(/<img\b/g) ?? []).length).toBe(2);
 
     // SUEP optical-weighted monogram -> official -sm PNGs
@@ -106,8 +117,9 @@ describe('SUEP University Detection, Official Extracted PNG Assets & Rebrand Fal
       }),
     );
     expect(suepMonoStandardHtml).toContain('data-suep-monogram="official-png"');
-    expect(suepMonoStandardHtml).toContain('suep-crest-light-only');
-    expect(suepMonoStandardHtml).toContain('suep-crest-dark-only');
+    expect(suepMonoStandardHtml).toContain('suep-crest-red-only');
+    expect(suepMonoStandardHtml).toContain('suep-crest-blue-only');
+    expect(suepMonoStandardHtml).not.toContain('suep-crest-dark-only');
     expect((suepMonoStandardHtml.match(/<img\b/g) ?? []).length).toBe(2);
 
     // Non-SUEP fallback -> pure inline vector shield/book <svg>, zero SUEP PNG/text leakage
@@ -139,7 +151,7 @@ describe('SUEP University Detection, Official Extracted PNG Assets & Rebrand Fal
   });
 });
 
-describe('Inline Vector Skyline Hygiene, useId() Safety & Zero External Assets', () => {
+describe('Inline Vector Skyline Hygiene, Theme-Aware CSS Variables & Zero External Assets', () => {
   it('uses React useId() in SuepBrandGraphics.tsx and generates strictly unique SVG IDs across multiple SuepCampusSkyline instances', () => {
     const src = readRepoFile('src/components/brand/SuepBrandGraphics.tsx');
     expect(src).toMatch(/\buseId\b/);
@@ -159,6 +171,30 @@ describe('Inline Vector Skyline Hygiene, useId() Safety & Zero External Assets',
     const ids = extractSvgIds(combinedMarkup);
     expect(ids.length).toBeGreaterThanOrEqual(4);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('themes SuepCampusSkyline via --skyline-* CSS variables with zero hardcoded blue/cyan skyline colors', () => {
+    const src = readRepoFile('src/components/brand/SuepBrandGraphics.tsx');
+    expect(src).toContain('var(--skyline-stroke');
+    expect(src).toContain('var(--skyline-energy');
+    expect(src).toContain('var(--skyline-brass');
+    expect(src).toContain('var(--skyline-beacon-yangpu');
+    expect(src).toContain('var(--skyline-beacon-lingang');
+
+    const forbiddenSkylineHardcodes = [
+      '#38BDF8',
+      '#38bdf8',
+      '#93C5FD',
+      '#93c5fd',
+      'rgba(186, 222, 255',
+      'rgba(191, 224, 255',
+    ];
+    for (const color of forbiddenSkylineHardcodes) {
+      expect(
+        src,
+        `SuepBrandGraphics.tsx must not hardcode skyline color "${color}"`,
+      ).not.toContain(color);
+    }
   });
 
   it('contains zero external http(s) asset links and zero unsafe DOM sinks in SuepBrandGraphics.tsx', () => {
@@ -229,35 +265,47 @@ describe('Plan B Visual Unification Across All 4 Portals', () => {
   });
 });
 
-describe('HTML Official PNG Favicon, Pinch-Zoom Accessibility & SUEP CSS Design Tokens', () => {
-  it('index.html includes the official inline PNG data-URI favicon and preserves pinch-zoom accessibility', () => {
+describe('HTML Official Red PNG Favicon, Pinch-Zoom Accessibility & Dual Brand CSS Tokens', () => {
+  it('index.html includes the official inline PNG data-URI favicon, red theme-color, light color-scheme, and pinch-zoom accessibility', () => {
     const html = readRepoFile('index.html');
     expect(html).toMatch(
       /<link[\s\S]*?rel=["'][^"']*icon[^"']*["'][\s\S]*?href=["']data:image\/png;base64,[A-Za-z0-9+/=]+["'][\s\S]*?>/i,
     );
+    expect(html).toMatch(/<meta\s+name=["']theme-color["']\s+content=["']#FAF7F6["']\s*\/?>/i);
+    expect(html).toMatch(/<meta\s+name=["']color-scheme["']\s+content=["']light["']\s*\/?>/i);
     expect(html).not.toMatch(/user-scalable\s*=\s*no/i);
     expect(html).not.toMatch(/maximum-scale\s*=\s*1(\.0)?\b/i);
   });
 
-  it('src/index.css defines authentic SUEP Blue light (#004c97) & dark (#4da3ff) tokens and Plan B utilities', () => {
+  it('src/index.css defines dual light SUEP Red (#b01c1e) & SUEP Blue (#004c97) tokens with zero dark mode', () => {
     const css = readRepoFile('src/index.css');
 
-    // Light and Dark theme accents
-    const lightBlockMatch = css.match(/:root[\s\S]*?\[data-theme="light"\][\s\S]*?\{([\s\S]*?)\n\}/);
-    const darkBlockMatch = css.match(/\[data-theme="dark"\][\s\S]*?\{([\s\S]*?)\n\}/);
+    const redBlockMatch = css.match(/:root,\s*\n?\[data-theme="red"\]\s*\{([\s\S]*?)\n\}/);
+    const blueBlockMatch = css.match(/\[data-theme="blue"\]\s*\{([\s\S]*?)\n\}/);
 
-    expect(lightBlockMatch?.[1], 'Light theme block missing in src/index.css').toBeTruthy();
-    expect(darkBlockMatch?.[1], 'Dark theme block missing in src/index.css').toBeTruthy();
-    expect(lightBlockMatch?.[1]).toMatch(/--accent:\s*#004c97\b/i);
-    expect(darkBlockMatch?.[1]).toMatch(/--accent:\s*#4da3ff\b/i);
+    expect(redBlockMatch?.[1], 'Default SUEP Red theme block missing in src/index.css').toBeTruthy();
+    expect(blueBlockMatch?.[1], 'Secondary SUEP Blue theme block missing in src/index.css').toBeTruthy();
 
-    // Shared Plan B utilities & theme-aware official PNG visibility toggles
+    expect(redBlockMatch?.[1]).toMatch(/color-scheme:\s*light\s*;/i);
+    expect(redBlockMatch?.[1]).toMatch(/--accent:\s*#b01c1e\b/i);
+    expect(redBlockMatch?.[1]).toMatch(/--suep-cyan:\s*#00706b\b/i);
+    expect(redBlockMatch?.[1]).toMatch(/--status-danger-text:\s*#c23800\b/i);
+
+    expect(blueBlockMatch?.[1]).toMatch(/color-scheme:\s*light\s*;/i);
+    expect(blueBlockMatch?.[1]).toMatch(/--accent:\s*#004c97\b/i);
+
+    // Zero dark mode selectors
+    expect(css).not.toContain('[data-theme="dark"]');
+    expect(css).not.toMatch(/color-scheme\s*:\s*dark\b/i);
+
+    // Shared Plan B utilities & dual-brand official PNG visibility toggles
     expect(css).toContain('.suep-header-b');
     expect(css).toContain('.suep-canopy-b');
     expect(css).toContain('.suep-home-masthead-b');
     expect(css).toContain('.font-suep-serif');
-    expect(css).toContain('.suep-crest-light-only');
-    expect(css).toContain('.suep-crest-dark-only');
+    expect(css).toContain('.suep-crest-red-only');
+    expect(css).toContain('.suep-crest-blue-only');
+    expect(css).not.toContain('.suep-crest-dark-only');
   });
 });
 

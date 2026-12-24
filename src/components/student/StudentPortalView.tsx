@@ -5,9 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   MapPin,
-  Moon,
   RotateCcw,
-  Sun,
 } from 'lucide-react';
 import type {
   AnswerMapHighlight,
@@ -388,12 +386,11 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     attachFormReceipt(record, activeForm?.messageId, approvalHint);
   };
 
-  const optionToneClass =
-    theme === 'dark' ? 'bg-[#101726] text-[#F1F5FA]' : 'bg-white text-[#101828]';
+  const optionToneClass = 'bg-[var(--bg-surface)] text-[var(--text-primary)]';
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Unified Plan B Deep-Blue University Header */}
+      {/* Unified Plan B SUEP Brand University Header */}
       <header className="no-print suep-header-b pt-safe z-30 shrink-0 text-white">
         <div className="mx-auto flex h-[52px] max-w-[780px] items-center justify-between gap-1.5 px-2.5 sm:h-14 sm:gap-2.5 sm:px-5">
           {/* Left: Home back + monogram + university lockup (zero mobile truncation) */}
@@ -411,7 +408,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
             <span className="hidden h-4 w-px shrink-0 bg-white/20 sm:block" aria-hidden="true" />
 
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#E4BE74]/42 bg-white/10 sm:h-8 sm:w-8">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--canopy-brass)]/42 bg-white/10 sm:h-8 sm:w-8">
                 <SuepMonogram
                   size={20}
                   variant="reversed"
@@ -440,7 +437,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
             </div>
           </div>
 
-          {/* Right: Compact cohort pill + New Chat + Theme toggle */}
+          {/* Right: Compact cohort pill + New Chat + Brand Theme Switcher */}
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <label className="relative inline-flex items-center">
               <span className="sr-only">选择适用年级</span>
@@ -448,7 +445,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 value={cohort}
                 onChange={(e) => setCohort(e.target.value)}
                 aria-label="选择年级"
-                className="h-8 max-w-[108px] cursor-pointer appearance-none truncate rounded-full border border-white/24 bg-white/13 pr-6 pl-2.5 text-[12px] font-medium text-white transition focus:border-[#DFB66C] focus:ring-2 focus:ring-[#DFB66C]/25 focus:outline-none sm:h-[34px] sm:max-w-[144px] sm:pr-7 sm:pl-3 sm:text-[12.5px]"
+                className="h-8 max-w-[108px] cursor-pointer appearance-none truncate rounded-full border border-white/24 bg-white/13 pr-6 pl-2.5 text-[12px] font-medium text-white transition focus:border-[var(--canopy-brass)] focus:ring-2 focus:ring-[var(--canopy-brass)]/25 focus:outline-none sm:h-[34px] sm:max-w-[144px] sm:pr-7 sm:pl-3 sm:text-[12.5px]"
               >
                 {college.cohorts.map((c) => (
                   <option key={c} value={c} className={optionToneClass}>
@@ -478,11 +475,15 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
             <button
               type="button"
               onClick={onToggleTheme}
-              aria-label={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
-              title={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
+              aria-label={theme === 'red' ? '切换上电蓝配色' : '切换上电红配色'}
+              title={theme === 'red' ? '切换上电蓝配色' : '切换上电红配色'}
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-white/86 transition hover:bg-white/12 hover:text-white sm:h-9 sm:w-9"
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              <span
+                aria-hidden="true"
+                className="h-3.5 w-3.5 rounded-full ring-[1.5px] ring-white/85 shadow-xs"
+                style={{ backgroundColor: theme === 'red' ? '#2578DB' : '#DC2F33' }}
+              />
             </button>
           </div>
         </div>
@@ -491,7 +492,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
       {/* Main Content Workspace */}
       <main className="relative flex min-h-0 flex-1 overflow-hidden">
         <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Plan B Deep-Blue Heritage Canopy + Twin-Campus Skyline Backdrop */}
+          {/* Plan B SUEP Heritage Canopy + Twin-Campus Skyline Backdrop */}
           <div
             className={isEmptyWelcome ? 'suep-canopy-b' : 'suep-canopy-b suep-canopy-b-retracted'}
             aria-hidden="true"
@@ -518,7 +519,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 /* 0s Pure Floating Crest Welcome Card (Zero Preset Cards, Zero Telemetry) */
                 <div className="flex w-full max-w-[460px] flex-col items-center pt-24 pb-3 sm:pt-[58px] sm:pb-4">
                   <div className="relative w-full rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg-glass-card)] px-4.5 pt-12 pb-5.5 text-center shadow-[var(--shadow-hero-card)] backdrop-blur-xl sm:rounded-[28px] sm:px-9 sm:pt-[54px] sm:pb-7">
-                    {/* Straddling circular deep-blue crest medallion */}
+                    {/* Straddling circular brand crest medallion */}
                     <div className="suep-medallion-ring absolute -top-10 left-1/2 flex h-20 w-20 -translate-x-1/2 items-center justify-center rounded-full sm:-top-11 sm:h-[88px] sm:w-[88px]">
                       <SuepCrest
                         size={70}
@@ -546,7 +547,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
                     {/* Subtle brass hairline divider */}
                     <div
-                      className="mx-auto my-4 h-[1.5px] w-14 rounded-full bg-gradient-to-r from-transparent via-[var(--brass,#A87D3B)] to-transparent"
+                      className="mx-auto my-4 h-[1.5px] w-14 rounded-full bg-gradient-to-r from-transparent via-[var(--brass)] to-transparent"
                       aria-hidden="true"
                     />
 
@@ -608,7 +609,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                       className="counselor-opener-fade rounded-[20px] rounded-tl-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-4 shadow-[var(--shadow-card)] sm:rounded-[22px] sm:rounded-tl-[6px] sm:px-5 sm:py-4.5"
                     >
                       <div className="mb-3 flex items-center gap-2.5">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E4BE74]/45 bg-gradient-to-br from-[#004799] to-[#002859] shadow-[0_3px_8px_rgba(0,38,84,0.22)]">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--canopy-brass)]/45 bg-gradient-to-br from-[var(--medallion-bg-start)] to-[var(--medallion-bg-end)] shadow-[var(--accent-shadow-sm)]">
                           <SuepMonogram
                             size={22}
                             variant="reversed"
