@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-24
+
+### Added
+
+- **基于上海电力大学官方 VI 规范的红/蓝双主题色体系（默认上电红，次选上电蓝）**：
+  - 依据上电官方《视觉形象识别系统 / VI 设计规范》（校徽主色 `C26 M100 Y100 K0` / `#CC0000`、第二标准色能源青绿 `#00706B`、书法墨黑），在 `src/index.css` 新增 `:root, [data-theme="red"]` 默认浅色主题色板：主色校准为上电朱印红 `#B01C1E`（白底对比度 `6.93:1`，暖宣纸画布 `#FAF7F6`，暖墨字阶 `#1C1616` / `#4D3F3F` / `#6F6161`），信息色采用官方第二标准色能源青绿 `#00706B` / `#006863`，错误/危险态独立采用警示朱红 `#C23800`（与品牌红保持 `ΔE = 19.5` 视觉区分），全量 105 个 CSS 变量在红/蓝双主题间保持 1:1 对等覆盖。
+  - 新增由官方校徽透明 Alpha 通道无损重着色的 `src/assets/brand/suep-crest-red.png`（`384×384`）与 `suep-crest-red-sm.png`（`128×128`），并更新 `index.html` 为 `48×48` 上电红圆形校徽内联 PNG 图标及 `#FAF7F6` 默认 `theme-color`。
+- **双主题色与零暗色模式静态守卫测试（全量扩充至 14 套 150 项）**：
+  - 升级 `tests/theme-defaults.test.ts`（15 项）与 `tests/suep-brand-ui.test.ts`（11 项），覆盖四端默认 `red`、忽略历史 `light`/`dark` 键值与系统深浅色偏好、`meta[name="color-scheme"]` 恒为 `light`、`src/index.css` 零 `[data-theme="dark"]`、四端零 `Sun`/`Moon` 与夜间文案、6 份红/蓝/白校徽资产完整性以及 `SuepBrandGraphics.tsx` 零硬编码天际线蓝/青色值守卫。
+
+### Changed
+
+- **移除夜间/深色模式并统一四端双主题色切换体验**：
+  - `src/utils/theme.ts` 与 `src/App.tsx` 将 `ThemeMode` 迁移为 `'red' | 'blue'`，四端（`#/`、`#/student`、`#/debug`、`#/admin`）默认全部加载上电红，使用统一持久化键 `suet-brand-theme`（自动忽略历史 `suet-theme-mode*` 与 `light`/`dark` 值确保升级用户默认看到上电红），点击开关切换为保留原貌的上电蓝浅色主题（`#004C97` / `#F4F6FA`），`meta[name="color-scheme"]` 始终保持 `light`。
+  - `PortalHomeView`、`StudentPortalView`、`DebugWorkbenchView` 与 `AdminWorkbench` 移除全部 `Sun`/`Moon` 图标、夜间/深色/浅色文案与 `theme === 'dark'` 分支，统一改为展示目标主题色的色点切换按钮（`切换上电蓝配色` / `切换上电红配色`），并将顶栏、天幕、校徽徽章、活跃按钮、卡片投影、后台侧栏与解锁页渐变全部接入 CSS 语义变量；`VideoGuideModal` 章节标记点调整为中性黄铜色。
+  - `SuepBrandGraphics.tsx` 与 `src/index.css` 将双校区矢量天际线全部改为 `--skyline-*` CSS 变量自适应（红版香槟金光弧、蓝版青蓝光弧），将 `.suep-crest-{light,dark}-only` 重命名为 `.suep-crest-{red,blue}-only`，并同步更新红/蓝双主题 `@media print` 样式。
+
+### Removed
+
+- 删除 `src/index.css` 中全部 `[data-theme="dark"]` 暗色样式块及仅用于夜间模式的 `src/assets/brand/suep-crest-sky.png`、`src/assets/brand/suep-crest-sky-sm.png`。
+
 ## [1.7.0] - 2026-12-24
 
 ### Added
